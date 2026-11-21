@@ -14,3 +14,9 @@ The React Compiler is not enabled on this template because of its impact on dev 
 ## Expanding the ESLint configuration
 
 If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+
+## Tailwind
+
+index.html 的 Tailwind 改為本機 `public/tw.css`（Tailwind CLI v3 編譯，含 preflight），
+不再從 CDN 載入，所以斷網也能正常顯示。
+若之後在 JSX 新增 Tailwind class，要執行 `npm run css` 重新產生。
