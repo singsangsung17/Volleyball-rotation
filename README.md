@@ -1,3 +1,14 @@
+## 資料夾結構
+
+| 資料夾 | Layer | 內容 |
+|---|---|---|
+| `src/foundation/` | Foundation | 共用常數：角色、模式、號位、顏色、字型（`constants.js`） |
+| `src/domain/` | Problem Domain | 排球規則與計算：定點（`anchors.js`）、輪轉與站位（`rotation.js`）、比賽記錄與統計（`match.js`）、手勢辨識（`gesture.js`）、團隊預設值（`team.js`） |
+| `src/data/` | Data Management | 存檔讀寫與舊版存檔升級（`storage.js`） |
+| `src/ui/` | Human–Computer Interaction | 畫面元件（`components/Court.jsx`、`components/CourtEditor.jsx`）；主畫面 `src/App.jsx` |
+
+依賴方向只能由上往下：ui → data → domain → foundation。data 不依賴 ui，domain 不依賴 data 與 ui。
+
 # React + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.

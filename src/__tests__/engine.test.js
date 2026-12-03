@@ -1,17 +1,9 @@
 import { describe, it, expect } from "vitest";
-import {
-  PRESETS,
-  DEFAULT_ANCHORS,
-  formation,
-  occupancy,
-  backOrder,
-  backConflicts,
-  checkLegal,
-  applyAction,
-  recognize,
-  upgradeSave,
-  STORAGE_V,
-} from "../App.jsx";
+import { PRESETS, formation, occupancy, backOrder, backConflicts, checkLegal } from "../domain/rotation.js";
+import { DEFAULT_ANCHORS } from "../domain/anchors.js";
+import { applyAction } from "../domain/match.js";
+import { recognize } from "../domain/gesture.js";
+import { upgradeSave, STORAGE_V } from "../data/storage.js";
 
 const MODES = Object.keys(PRESETS);
 const SCENE_IDS = ["serve", "recv", "d1", "d2", "d3"];
