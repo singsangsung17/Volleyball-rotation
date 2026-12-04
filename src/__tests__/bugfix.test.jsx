@@ -35,3 +35,18 @@ describe("bug 1：紅圈要用 effRole 判斷前排舉球", () => {
     expect(hasRed(editor("砲中(雙)"))).toBe(true);
   });
 });
+
+describe("bug 2：位置錯誤警告要跟著微調即時更新", () => {
+  it("issues 的計算沒有漏掉任何依賴（ESLint exhaustive-deps）", async () => {
+    const { ESLint } = await import("eslint");
+    const { readFileSync } = await import("node:fs");
+    const file = "src/App.jsx";
+    const lines = readFileSync(file, "utf8").split(/\r?\n/);
+    const start = lines.findIndex((l) => l.includes("const issues ="));
+    expect(start).toBeGreaterThanOrEqual(0);
+    const end = lines.findIndex((l, i) => i > start && /^ {2}\}/.test(l));
+    const [res] = await new ESLint().lintFiles([file]);
+    const hits = res.messages.filter((m) => m.ruleId === "react-hooks/exhaustive-deps" && m.line >= start + 1 && m.line <= end + 1);
+    expect(hits.map((m) => m.message)).toEqual([]);
+  }, 30000);
+});

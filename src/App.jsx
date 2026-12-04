@@ -197,7 +197,7 @@ export default function RotationBoard() {
   const zoneEntry = (p) => byId[court[p - 1]];
   const zoneOf = (id) => court.indexOf(id) + 1; // 0 = 板凳
 
-  const issues = useMemo(() => {
+  const issues = (() => {
     const out = [];
     for (let r = 0; r < 6; r++) {
       const fm = form(lineup, r, "recv");
@@ -206,7 +206,7 @@ export default function RotationBoard() {
       if (bad.length) out.push(`第 ${r + 1} 輪接發：${bad[0]}`);
     }
     return out;
-  }, [lineup, anchors, recvMode, teamMode]);
+  })();
 
   const clashes = backConflicts(lineup, backMode, teamMode); // 六輪 × 三人，直接算就好
 
