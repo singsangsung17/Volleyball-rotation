@@ -63,7 +63,7 @@ export default function RotationBoard() {
 
   // 目前團隊的名單／場上陣容；setRoster / setCourt 只改到這一隊
   const team = teams.find((t) => t.id === activeId) || null;
-  const roster = team ? team.roster : [];
+  const roster = useMemo(() => (team ? team.roster : []), [team]);
   const court = team ? team.court : EMPTY_COURT;
   const patchTeam = (fn) => setTeams((T) => T.map((t) => (t.id === activeId ? fn(t) : t)));
   const pri = (team && team.pri) || {};
@@ -234,6 +234,8 @@ export default function RotationBoard() {
     setMatch((m) => applyAction(m, stamped));
     setInk(null);
   };
+  const actRef = useRef(act);
+  useEffect(() => { actRef.current = act; });
   const undoAll = () => { setInk(null); setPending(null); setNote(""); setBFlash(null); };
   // 結束時把這一局收進清單，統計才看得到歷史
   const finishMatch = () => {
@@ -257,11 +259,12 @@ export default function RotationBoard() {
   };
   const clearInk = () => setInk(null);
   const ralliesDone = match ? match.rallies.length : 0;
-  useEffect(() => { setBlockBy(null); }, [ralliesDone]); // 換下一球就重選攔網球員
+  const [blockRally, setBlockRally] = useState(ralliesDone);
+  if (blockRally !== ralliesDone) { setBlockRally(ralliesDone); setBlockBy(null); } // 換下一球就重選攔網球員
   // 攔網按鈕：先把「按到什麼」顯示出來，過一下才真的送出
   useEffect(() => {
     if (!bFlash) return;
-    const t = setTimeout(() => { act(bFlash.a); setBFlash(null); }, 420);
+    const t = setTimeout(() => { actRef.current(bFlash.a); setBFlash(null); }, 420);
     return () => clearTimeout(t);
   }, [bFlash]);
   // 送出前先讓記號停留一下，使用者才看得到自己畫的被認成什麼
@@ -269,7 +272,7 @@ export default function RotationBoard() {
     if (!pending) return;
     const t = setTimeout(() => {
       // 攔網手勢會自己帶動作（touch／得分），其餘就是把記號送出去
-      act(pending.act || { page: pending.page, mark: pending.mark });
+      actRef.current(pending.act || { page: pending.page, mark: pending.mark });
       setPending(null);
     }, 420);
     return () => clearTimeout(t);
@@ -1508,8 +1511,8 @@ export default function RotationBoard() {
                             {list.map((o) => (
                               <div key={o.i} style={{ marginBottom: NO_BLAME.includes(k) && id === "__none" ? 5 : 0 }}>
                                 <span style={{ fontFamily: MONO }}>
-                                  {o.us}:{o.them}　R{o.rot + 1}
-                                  {o.at && o.base ? `　${clock(o.at - o.base)}` : ""}
+                                  {o.us}:{o.them}{"　"}R{o.rot + 1}
+                                  {o.at && o.base ? "　" + clock(o.at - o.base) : ""}
                                 </span>
                                 {NO_BLAME.includes(k) && id === "__none" && (
                                   <span className="flex gap-1 flex-wrap" style={{ marginTop: 2 }}>
@@ -1683,8 +1686,8 @@ export default function RotationBoard() {
                                     <span style={{ color: o.kind === "v" ? C.green : o.kind === "x" ? C.red : C.blue, fontWeight: 800 }}>
                                       {o.kind === "v" ? "得分" : o.kind === "x" ? "失誤" : "過網"}
                                     </span>
-                                    　{o.us}:{o.them}　R{o.rot + 1}
-                                    {o.at && o.base ? `　${clock(o.at - o.base)}` : ""}
+                                    {"　"}{o.us}:{o.them}{"　"}R{o.rot + 1}
+                                    {o.at && o.base ? "　" + clock(o.at - o.base) : ""}
                                   </div>
                                 ))}
                               </div>
@@ -2149,7 +2152,7 @@ export default function RotationBoard() {
                 )}
               </div>
               <div style={{ fontSize: 11, color: C.muted, marginTop: 4 }}>
-                紅圈＝前排舉球　深色底＝自由球員
+                紅圈＝前排舉球{"　"}深色底＝自由球員
               </div>
             </div>
           </div>

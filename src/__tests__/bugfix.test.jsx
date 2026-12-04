@@ -73,3 +73,12 @@ describe("bug 4：網頁圖示", () => {
     expect(svg.endsWith("</svg>")).toBe(true);
   });
 });
+
+describe("bug 5：lint", () => {
+  it("整個專案沒有任何 lint error", async () => {
+    const { ESLint } = await import("eslint");
+    const results = await new ESLint().lintFiles(["."]);
+    const errors = results.flatMap((r) => r.messages.filter((m) => m.severity === 2).map((m) => `${r.filePath}:${m.line} ${m.ruleId}`));
+    expect(errors).toEqual([]);
+  }, 60000);
+});
