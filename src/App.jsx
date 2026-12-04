@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef, useEffect } from "react";
-import { ROLE_LIST, MODE_VARIANTS, MODE_KEYS, ROLE_ABBR, RECV_N, FRONT, BACK, ZONE_NAME, C, FONT, MONO, VB_H, BALL_X } from "./foundation/constants.js";
+import { ROLE_LIST, MODE_VARIANTS, MODE_KEYS, MODE_LABEL, MODE_DESC, ROLE_ABBR, RECV_N, FRONT, BACK, ZONE_NAME, C, FONT, MONO, VB_H, BALL_X } from "./foundation/constants.js";
 import { DEFAULT_ANCHORS, DEF_MAP, anchorsOf, defAnchors } from "./domain/anchors.js";
 import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, backConflicts, slotRoleAt, fillSlots, occupancy, roleTagsAt, formation, checkLegal, SCENES, recvZoneLabels, PRESETS, DEF_VAR_NAME, MODE_RECV_POS, anchorSetKeys } from "./domain/rotation.js";
 import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, clock, attackByPlayer, attackOf, labelOf, applyAction } from "./domain/match.js";
@@ -871,7 +871,7 @@ export default function RotationBoard() {
                   background: team.mode === k ? C.ink : C.panel,
                   color: team.mode === k ? C.paper : C.ink,
                 }}>
-                {k}
+                {MODE_LABEL[k] || k}
               </button>
             ))}
             <button onClick={pressClearCourt}
@@ -879,6 +879,9 @@ export default function RotationBoard() {
               {clearArmed ? "再按一次確認清除" : "清除場上"}
             </button>
           </div>
+          {MODE_DESC[team.mode] && (
+            <div style={{ fontSize: 10.5, color: C.muted, marginTop: 4, lineHeight: 1.8 }}>{MODE_DESC[team.mode]}</div>
+          )}
 
           <div className="flex items-center gap-1 flex-wrap mt-2">
             <span style={{ fontSize: 11, color: C.muted }}>後排防守：</span>
@@ -1988,7 +1991,7 @@ export default function RotationBoard() {
             {MODE_KEYS.map((m) => (
               <button key={m} onClick={() => switchAnchorMode(m)}
                 style={{ ...btn, fontSize: 11, padding: "5px 8px", background: aMode === m ? C.ink : C.panel, color: aMode === m ? C.paper : C.ink }}>
-                {m}
+                {MODE_LABEL[m] || m}
               </button>
             ))}
             <span style={{ fontSize: 10.5, color: C.muted, marginLeft: 4 }}>只是挑要編哪一套，不會改到隊伍設定</span>
@@ -2031,7 +2034,7 @@ export default function RotationBoard() {
               <div style={{ fontSize: 12, fontWeight: 800 }}>輪轉排序</div>
               <div style={{ fontSize: 10.5, color: C.muted, marginTop: 2, marginBottom: 8 }}>
                 {/* 接發那幾套跟著上面選到的模式，防守那幾套只標自己的套別 */}
-                {aMode}・{DEF_VAR_NAME[defVar] ? `${DEF_VAR_NAME[defVar]}・` : ""}{cur.label}
+                {MODE_LABEL[aMode] || aMode}・{DEF_VAR_NAME[defVar] ? `${DEF_VAR_NAME[defVar]}・` : ""}{cur.label}
               </div>
               {recvLab ? (
                 <>
