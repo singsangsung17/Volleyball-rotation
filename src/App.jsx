@@ -663,7 +663,7 @@ export default function RotationBoard() {
             選擇團隊
           </div>
           <div style={{ fontSize: 11, color: C.muted, marginTop: 6, marginBottom: 10 }}>
-            每個團隊有自己的隊員名單與輪轉順序；定點與後排防守位置全部團隊共用。點兩下團隊名稱可改名。
+            每個團隊有自己的隊員名單、輪轉順序與定點。點兩下團隊名稱可改名。
           </div>
 
           {teams.length === 0 && (

@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { C } from "../foundation/constants.js";
 import { Court } from "../ui/components/Court.jsx";
 import { CourtEditor } from "../ui/components/CourtEditor.jsx";
+import RotationBoard from "../App.jsx";
 
 const B2 = "砲中背(雙)";
 const setter = { id: "s1", name: "舉", role: "舉球" };
@@ -49,4 +50,12 @@ describe("bug 2：位置錯誤警告要跟著微調即時更新", () => {
     const hits = res.messages.filter((m) => m.ruleId === "react-hooks/exhaustive-deps" && m.line >= start + 1 && m.line <= end + 1);
     expect(hits.map((m) => m.message)).toEqual([]);
   }, 30000);
+});
+
+describe("bug 3：選團隊畫面的說明文字", () => {
+  it("說明定點是每隊一份，不再寫全部團隊共用", () => {
+    const html = renderToStaticMarkup(<RotationBoard />);
+    expect(html).toContain("每個團隊有自己的隊員名單、輪轉順序與定點。點兩下團隊名稱可改名。");
+    expect(html).not.toContain("全部團隊共用");
+  });
 });
