@@ -1,5 +1,6 @@
-import { GROUP, MODE_VARIANTS, MODE_B2, ROLE_ABBR, FRONT, BACK } from "../foundation/constants.js";
-import { SERVE_GRID, DEF_MAP, defAnchors } from "./anchors.js";
+import { GROUP, MODE_VARIANTS, MODE_B2, ROLE_ABBR, FRONT, BACK } from "../../foundation/constants.js";
+import { SERVE_GRID, DEF_MAP, defAnchors } from "../team/anchors.js";
+import { PRESETS, slotRoleAt } from "../team/team.js";
 
 /* ============================================================
    PART 2 — 純引擎
@@ -118,11 +119,6 @@ export function backConflicts(lineup, mode, teamMode) {
    有指定球員就用本人；沒有人但模式排得出位置，就生一個只存在於計算過程的虛擬球員。
    它永遠不會被寫進 team.court／team.roster，存檔裡看不到它。 */
 const slotEntry = (pos, role) => ({ id: `slot-${pos}`, name: null, role, placeholder: true });
-/* rot＝這一隊「位置對號位」的偏移量（team.slotRot，0–5）。
-   有名字的人輪轉時是人在 court 裡移動，位置跟著人走；
-   沒有名字的格子沒有東西可以移動，所以改由這個偏移量帶著轉。
-   兩者一起轉，號位與位置的對應才不會錯開。 */
-export const slotRoleAt = (seq, zoneIdx, rot) => seq[(zoneIdx + (rot || 0)) % 6];
 export const fillSlots = (entries, teamMode, rot) => {
   const seq = (teamMode && PRESETS[teamMode]) || null;
   if (!seq || entries.every(Boolean)) return entries;
@@ -267,14 +263,6 @@ export const recvZoneLabels = (mode, sp) => {
   return null;
 };
 
-export const PRESETS = {
-  "砲中(雙)": ["舉球", "大砲", "攔中", "舉球", "大砲", "攔中"],
-  "砲背(雙)": ["舉球", "副攻", "大砲", "舉球", "副攻", "大砲"],
-  // 砲中背(雙)：兩位舉球輪到前排時當副攻打（見 effRole），所以舉球永遠只在後排
-  [MODE_B2]: ["舉球", "大砲", "攔中", "舉球", "大砲", "攔中"],
-  // 單舉：全隊只有一位舉球，有三輪舉球會在後排
-  單舉: ["舉球", "大砲", "攔中", "副攻", "大砲", "攔中"],
-};
 // 三套防守定點的名稱（前排三點的排法）
 export const DEF_VAR_NAME = { M: "砲中", A: "砲背", B: "砲中背" };
 // 每個模式的接發要編哪些號位（舉球會站到的位置）；防守看 MODE_VARIANTS

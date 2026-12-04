@@ -1,4 +1,4 @@
-import { setterPos } from "../../domain/rotation.js";
+import { setterPos } from "../../domain/rotation/rotation.js";
 import { ROLE_ABBR, BACK, C, FONT, MONO, VB_H, BALL_X, toPx, toPy } from "../../foundation/constants.js";
 
 export function Court({ spots, ball, size = 96, fluid, svgRef, onDown, labels, flag, byRole, marks, onCourtTap, dimSlots, ink, onInk, rowColor = true, teamMode }) {

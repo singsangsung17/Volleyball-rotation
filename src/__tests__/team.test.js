@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { switchMode, clearCourt } from "../domain/team.js";
-import { formation } from "../domain/rotation.js";
-import { DEFAULT_ANCHORS } from "../domain/anchors.js";
+import { switchMode, clearCourt } from "../domain/team/team.js";
+import { formation } from "../domain/rotation/rotation.js";
+import { DEFAULT_ANCHORS } from "../domain/team/anchors.js";
 
 const NAMES = ["安", "佾", "羊", "蓁", "宋", "妙"];
 const ABBR = { 舉球: "舉", 大砲: "砲", 攔中: "中", 副攻: "背" };

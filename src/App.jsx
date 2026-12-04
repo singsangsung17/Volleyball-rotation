@@ -1,10 +1,10 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import { ROLE_LIST, MODE_VARIANTS, MODE_KEYS, MODE_LABEL, MODE_DESC, ROLE_ABBR, RECV_N, FRONT, BACK, ZONE_NAME, C, FONT, MONO, VB_H, BALL_X } from "./foundation/constants.js";
-import { DEFAULT_ANCHORS, DEF_MAP, anchorsOf, defAnchors } from "./domain/anchors.js";
-import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, backConflicts, slotRoleAt, fillSlots, occupancy, roleTagsAt, formation, checkLegal, SCENES, recvZoneLabels, PRESETS, DEF_VAR_NAME, MODE_RECV_POS, anchorSetKeys } from "./domain/rotation.js";
-import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, clock, attackByPlayer, attackOf, labelOf, applyAction } from "./domain/match.js";
-import { recognize } from "./domain/gesture.js";
-import { EMPTY_COURT, uid, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt } from "./domain/team.js";
+import { DEFAULT_ANCHORS, DEF_MAP, anchorsOf, defAnchors } from "./domain/team/anchors.js";
+import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, backConflicts, fillSlots, occupancy, roleTagsAt, formation, checkLegal, SCENES, recvZoneLabels, DEF_VAR_NAME, MODE_RECV_POS, anchorSetKeys } from "./domain/rotation/rotation.js";
+import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, clock, attackByPlayer, attackOf, labelOf, applyAction } from "./domain/match/match.js";
+import { recognize } from "./domain/match/gesture.js";
+import { EMPTY_COURT, uid, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, PRESETS, slotRoleAt } from "./domain/team/team.js";
 import { STORAGE_KEY, STORAGE_V, store, upgradeSave } from "./data/storage.js";
 import { Court } from "./ui/components/Court.jsx";
 import { CourtEditor } from "./ui/components/CourtEditor.jsx";

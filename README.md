@@ -1,13 +1,15 @@
 ## 資料夾結構
 
-| 資料夾 | Layer | 內容 |
-|---|---|---|
-| `src/foundation/` | Foundation | 共用常數：角色、模式、號位、顏色、字型（`constants.js`） |
-| `src/domain/` | Problem Domain | 排球規則與計算：定點（`anchors.js`）、輪轉與站位（`rotation.js`）、比賽記錄與統計（`match.js`）、手勢辨識（`gesture.js`）、團隊預設值（`team.js`） |
-| `src/data/` | Data Management | 存檔讀寫與舊版存檔升級（`storage.js`） |
-| `src/ui/` | Human–Computer Interaction | 畫面元件（`components/Court.jsx`、`components/CourtEditor.jsx`）；主畫面 `src/App.jsx` |
+| 資料夾 | Layer | Package | 內容 |
+|---|---|---|---|
+| `src/ui/`、`src/App.jsx` | 人機互動層 | 畫面 | 畫面元件（`components/Court.jsx`、`components/CourtEditor.jsx`）與主畫面 `App.jsx` |
+| `src/domain/team/` | 問題領域層 | 隊伍與陣容 | 模式與位置表、切換模式、團隊預設值（`team.js`）；定點（`anchors.js`） |
+| `src/domain/rotation/` | 問題領域層 | 輪轉站位 | 輪轉、站位計算、合法性檢查（`rotation.js`） |
+| `src/domain/match/` | 問題領域層 | 比賽記錄 | 比賽記錄與統計（`match.js`）、手勢辨識（`gesture.js`） |
+| `src/data/` | 資料管理層 | 資料存取 | 存檔讀寫與舊版存檔升級（`storage.js`） |
+| `src/foundation/` | 基礎層 | 基礎 | 共用常數：角色、模式、號位、顏色、字型（`constants.js`） |
 
-依賴方向只能由上往下：ui → data → domain → foundation。data 不依賴 ui，domain 不依賴 data 與 ui。
+依賴方向只能由上往下：畫面 → 資料存取 → 問題領域 → 基礎。問題領域層裡，「輪轉站位」與「比賽記錄」可以依賴「隊伍與陣容」，「隊伍與陣容」只依賴基礎層。這些規則由 `src/__tests__/architecture.test.js` 檢查。
 
 # React + Vite
 

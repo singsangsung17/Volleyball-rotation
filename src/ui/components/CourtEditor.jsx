@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { setterPos } from "../../domain/rotation.js";
+import { setterPos } from "../../domain/rotation/rotation.js";
 import { C, FONT, MONO } from "../../foundation/constants.js";
 
 /* ---- 球場式名單編輯器 ---- */

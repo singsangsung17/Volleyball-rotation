@@ -1,4 +1,4 @@
-import { MODE_VARIANTS, MODE_KEYS, VARIANT_HOME } from "../foundation/constants.js";
+import { MODE_VARIANTS, MODE_KEYS, VARIANT_HOME } from "../../foundation/constants.js";
 
 /* ============================================================
    PART 1 — 定點表（全系統的座標真相）

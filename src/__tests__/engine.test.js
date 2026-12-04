@@ -1,8 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { PRESETS, formation, occupancy, backOrder, backConflicts, checkLegal } from "../domain/rotation.js";
-import { DEFAULT_ANCHORS } from "../domain/anchors.js";
-import { applyAction } from "../domain/match.js";
-import { recognize } from "../domain/gesture.js";
+import { formation, occupancy, backOrder, backConflicts, checkLegal } from "../domain/rotation/rotation.js";
+import { PRESETS } from "../domain/team/team.js";
+import { DEFAULT_ANCHORS } from "../domain/team/anchors.js";
+import { applyAction } from "../domain/match/match.js";
+import { recognize } from "../domain/match/gesture.js";
 import { upgradeSave, STORAGE_V } from "../data/storage.js";
 
 const MODES = Object.keys(PRESETS);

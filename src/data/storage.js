@@ -1,6 +1,6 @@
 import { MODE_KEYS } from "../foundation/constants.js";
-import { normalizeAnchors } from "../domain/anchors.js";
-import { DEFAULT_TEAMS, DEFAULT_ROLE_MAP } from "../domain/team.js";
+import { normalizeAnchors } from "../domain/team/anchors.js";
+import { DEFAULT_TEAMS, DEFAULT_ROLE_MAP } from "../domain/team/team.js";
 
 export const STORAGE_KEY = "volley-squad-v1";
 export const STORAGE_V = 18; // 每次改變存檔結構就 +1，並在 MIGRATIONS 補一步

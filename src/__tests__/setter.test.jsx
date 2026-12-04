@@ -1,8 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { C, toPx, toPy } from "../foundation/constants.js";
-import { PRESETS, occupancy, setterPos, formation } from "../domain/rotation.js";
-import { DEFAULT_ANCHORS } from "../domain/anchors.js";
+import { occupancy, setterPos, formation } from "../domain/rotation/rotation.js";
+import { PRESETS } from "../domain/team/team.js";
+import { DEFAULT_ANCHORS } from "../domain/team/anchors.js";
 import { Court } from "../ui/components/Court.jsx";
 import { CourtEditor } from "../ui/components/CourtEditor.jsx";
 
