@@ -1,6 +1,7 @@
+import { effRole } from "../../domain/rotation.js";
 import { ROLE_ABBR, FRONT, BACK, C, FONT, MONO, VB_H, BALL_X, toPx, toPy } from "../../foundation/constants.js";
 
-export function Court({ spots, ball, size = 96, fluid, svgRef, onDown, labels, flag, byRole, marks, onCourtTap, dimSlots, ink, onInk, rowColor = true }) {
+export function Court({ spots, ball, size = 96, fluid, svgRef, onDown, labels, flag, byRole, marks, onCourtTap, dimSlots, ink, onInk, rowColor = true, teamMode }) {
   const toCourt = (ev, el) => {
     const r = el.getBoundingClientRect();
     return [(ev.clientX - r.left) / r.width, (((ev.clientY - r.top) / r.height) * VB_H - 30) / 100];
@@ -53,7 +54,7 @@ export function Court({ spots, ball, size = 96, fluid, svgRef, onDown, labels, f
         );
       })}
       {spots.map((s, i) => {
-        const isFrontSetter = s.e && s.e.role === "舉球" && FRONT.includes(s.pos);
+        const isFrontSetter = s.e && effRole(s.e, s.pos, teamMode) === "舉球" && FRONT.includes(s.pos);
         const label = labels
           ? (s.label || s.key)
           : byRole ? (s.lib ? "L" : s.tag || ROLE_ABBR[s.e.role] || "？")

@@ -746,7 +746,7 @@ export default function RotationBoard() {
           </div>
           <span style={{ fontSize: 11, color: C.muted, marginLeft: 8 }}>點一下編輯，拖曳可互換位置</span>
 
-          <CourtEditor zoneEntry={zoneEntry} selZone={selZone} onTap={setSelZone} onSwap={swapZones} zoneRole={zoneRole} />
+          <CourtEditor teamMode={teamMode} zoneEntry={zoneEntry} selZone={selZone} onTap={setSelZone} onSwap={swapZones} zoneRole={zoneRole} />
 
           {selOpen && (
             <div onClick={(ev) => ev.stopPropagation()}
@@ -1136,7 +1136,7 @@ export default function RotationBoard() {
                       <span style={{ fontSize: 11, color: C.muted, marginLeft: 8 }}>本輪已發 {match.serveCount} 球</span>
                     </div>
                     <div style={{ maxWidth: 300, margin: "0 auto" }}>
-                      {fm.ok ? <Court spots={fm.spots} fluid rowColor={false} /> : <div style={{ fontSize: 12, color: C.warn }}>{fm.reason}</div>}
+                      {fm.ok ? <Court teamMode={teamMode} spots={fm.spots} fluid rowColor={false} /> : <div style={{ fontSize: 12, color: C.warn }}>{fm.reason}</div>}
                     </div>
                     <div className="flex gap-2 mt-3">
                       <button onClick={() => act({ page: "serve", kind: "in", serverId: server.id })}
@@ -1258,7 +1258,7 @@ export default function RotationBoard() {
                             <div key={d} style={{ flex: "1 1 0", minWidth: 0 }}>
                               <div style={{ fontSize: 10.5, color: C.muted, textAlign: "center", marginBottom: 2 }}>{l}</div>
                               {fm.ok ? (
-                                <Court spots={fm.spots} fluid ball={d}
+                                <Court teamMode={teamMode} spots={fm.spots} fluid ball={d}
                                   marks={pending && pending.mark.dir === d ? [pending.mark] : null}
                                   ink={ink && ink.dir === d ? ink.pts : null}
                                   onInk={pending ? null : inkHandler(d)} />
@@ -1272,7 +1272,7 @@ export default function RotationBoard() {
                       return (
                         <div style={{ maxWidth: 320, margin: "0 auto" }}>
                           {fm.ok ? (
-                            <Court spots={fm.spots} fluid dimSlots={isAtk ? ["BL", "BR"] : null}
+                            <Court teamMode={teamMode} spots={fm.spots} fluid dimSlots={isAtk ? ["BL", "BR"] : null}
                               marks={pending ? [pending.mark] : null}
                               ink={ink ? ink.pts : null}
                               onInk={pending ? null : inkHandler(null)} />
@@ -1765,7 +1765,7 @@ export default function RotationBoard() {
                             <div style={{ fontSize: 10.5, color: C.muted, textAlign: "center", marginBottom: 2 }}>
                               {l}<span style={{ fontFamily: MONO, marginLeft: 3 }}>{mk.length}</span>
                             </div>
-                            {fm.ok ? <Court spots={fm.spots} fluid ball={d} marks={mk} />
+                            {fm.ok ? <Court teamMode={teamMode} spots={fm.spots} fluid ball={d} marks={mk} />
                               : <div style={{ fontSize: 10, color: C.warn }}>名單未滿</div>}
                           </div>
                         );
@@ -1776,7 +1776,7 @@ export default function RotationBoard() {
                     const mk = rallies.flatMap((ra) => (ra.marks || []).filter((q) => q.src === "recv"));
                     return (
                       <div style={{ maxWidth: 300, margin: "0 auto" }}>
-                        {fm.ok ? <Court spots={fm.spots} fluid marks={mk} />
+                        {fm.ok ? <Court teamMode={teamMode} spots={fm.spots} fluid marks={mk} />
                           : <div style={{ fontSize: 12, color: C.warn }}>還有格子沒排位置：到①名單按一個模式，或把人排進場上。</div>}
                         <div style={{ fontSize: 10.5, color: C.muted, marginTop: 4, textAlign: "center" }}>
                           共 {mk.length} 個記號
@@ -1834,7 +1834,7 @@ export default function RotationBoard() {
                                       {SRC_LABEL[srcK]}
                                       {srcK === "def" && mk[0].dir ? `・${{ L: "副攻", C: "中間", R: "大砲" }[mk[0].dir]}` : ""}
                                     </div>
-                                    {fm.ok && <Court spots={fm.spots} fluid marks={mk} ball={srcK === "def" ? mk[0].dir : null} />}
+                                    {fm.ok && <Court teamMode={teamMode} spots={fm.spots} fluid marks={mk} ball={srcK === "def" ? mk[0].dir : null} />}
                                   </div>
                                 );
                               })}
@@ -1923,7 +1923,7 @@ export default function RotationBoard() {
                     <button key={s.id} onClick={() => setZoom({ r, scene: s })}
                       style={{ width: 100, marginLeft: gap, background: "none", border: "none", padding: "0 2px" }}>
                       <div style={{ position: "relative" }}>
-                        <Court spots={fm.spots} byRole={showRole} ball={s.ball && DEF_MAP[s.id]} size={96}
+                        <Court teamMode={teamMode} spots={fm.spots} byRole={showRole} ball={s.ball && DEF_MAP[s.id]} size={96}
                           flag={viol.length > 0} rowColor={s.id !== "serve"} />
                         {hasTweak(r, s.id) && (
                           <span style={{
@@ -2013,7 +2013,7 @@ export default function RotationBoard() {
           <div style={{ display: "flex", gap: 16, alignItems: "flex-start", flexWrap: "wrap", justifyContent: "center" }}>
             <div className="flex justify-center" onPointerMove={onPointerMove}
               onPointerUp={() => setDrag(null)} onPointerLeave={() => setDrag(null)}>
-              <Court spots={editSpots} labels ball={cur.ball} size={260}
+              <Court teamMode={teamMode} spots={editSpots} labels ball={cur.ball} size={260}
                 svgRef={svgRef} onDown={(e, k) => { e.preventDefault(); setDrag(k); }} />
             </div>
             {/* 輪轉排序：跟著目前選到的那一套走（recvLab 就是 recvZoneLabels 的結果）。
@@ -2126,7 +2126,7 @@ export default function RotationBoard() {
                     ]);
                   }}
                   onPointerUp={() => setZDrag(null)} onPointerLeave={() => setZDrag(null)}>
-                  <Court spots={fm.spots} byRole={showRole} svgRef={zRef}
+                  <Court teamMode={teamMode} spots={fm.spots} byRole={showRole} svgRef={zRef}
                     ball={zoom.scene.ball && DEF_MAP[zoom.scene.id]} size={250} flag={viol.length > 0}
                     rowColor={zoom.scene.id !== "serve"}
                     onDown={(ev, k) => { ev.preventDefault(); setZDrag(k); }} />

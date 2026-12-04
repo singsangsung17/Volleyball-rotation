@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { effRole } from "../../domain/rotation.js";
 import { C, FONT, MONO } from "../../foundation/constants.js";
 
 /* ---- 球場式名單編輯器 ---- */
@@ -7,7 +8,7 @@ const ZONES = [
   { p: 5, x: 21, y: 62 }, { p: 6, x: 50, y: 62 }, { p: 1, x: 79, y: 62 },
 ];
 
-export function CourtEditor({ zoneEntry, selZone, onTap, onSwap, zoneRole }) {
+export function CourtEditor({ zoneEntry, selZone, onTap, onSwap, zoneRole, teamMode }) {
   const wrapRef = useRef(null);
   const dragRef = useRef(null);
   const [dragFrom, setDragFrom] = useState(null);
@@ -87,7 +88,7 @@ export function CourtEditor({ zoneEntry, selZone, onTap, onSwap, zoneRole }) {
       {ZONES.map((z) => {
         const e = zoneEntry(z.p);
         const selected = selZone === z.p;
-        const isFrontSetter = e && e.role === "舉球" && [2, 3, 4].includes(z.p);
+        const isFrontSetter = e && effRole(e, z.p, teamMode) === "舉球" && [2, 3, 4].includes(z.p);
         return (
           <button key={z.p}
             onPointerDown={(ev) => downZone(ev, z.p)}

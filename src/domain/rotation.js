@@ -7,7 +7,7 @@ import { SERVE_GRID, DEF_MAP, defAnchors } from "./anchors.js";
 /* 砲中背(雙)：兩位舉球都是雙重身份——輪到前排時當副攻打，輪到後排才是舉球。
    名單上他們的位置一律是「舉球」，引擎要看的是「這一輪實際打什麼」，
    所以全檔一律用 effRole(e, pos, mode) 取角色，不要直接讀 e.role。 */
-const effRole = (e, pos, mode) =>
+export const effRole = (e, pos, mode) =>
   (!e ? null
     : mode === MODE_B2 && e.role === "舉球" && FRONT.includes(pos) ? "副攻"
       : e.role);
