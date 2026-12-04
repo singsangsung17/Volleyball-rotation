@@ -135,6 +135,9 @@ export function occupancy(lineup, r) {
   return occ;
 }
 
+export const setterPos = (occ, mode) =>
+  [...FRONT, ...BACK].find((p) => effRole(occ[p], p, mode) === "舉球") ?? null;
+
 // 位置簡寫的編號：同位置有兩人時標 1／2（砲1／砲2）。
 // 砲中背(雙)的兩位舉球不編號——他們一前一後，簡寫本來就會是「背」與「舉」
 /* 某一輪的位置簡寫（id → 「砲」「砲1」…）。

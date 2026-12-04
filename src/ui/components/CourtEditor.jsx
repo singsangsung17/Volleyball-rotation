@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { effRole } from "../../domain/rotation.js";
+import { setterPos } from "../../domain/rotation.js";
 import { C, FONT, MONO } from "../../foundation/constants.js";
 
 /* ---- 球場式名單編輯器 ---- */
@@ -13,6 +13,7 @@ export function CourtEditor({ zoneEntry, selZone, onTap, onSwap, zoneRole, teamM
   const dragRef = useRef(null);
   const [dragFrom, setDragFrom] = useState(null);
   const [dropOn, setDropOn] = useState(null);
+  const sp = setterPos(Object.fromEntries(ZONES.map((z) => [z.p, zoneEntry(z.p)])), teamMode);
 
   // 指標落在哪一個號位上（同一套 ZONES 座標，取最近且在半徑內的）
   const zoneAt = (cx, cy) => {
@@ -88,7 +89,7 @@ export function CourtEditor({ zoneEntry, selZone, onTap, onSwap, zoneRole, teamM
       {ZONES.map((z) => {
         const e = zoneEntry(z.p);
         const selected = selZone === z.p;
-        const isFrontSetter = e && effRole(e, z.p, teamMode) === "舉球" && [2, 3, 4].includes(z.p);
+        const isSetter = sp != null && z.p === sp;
         return (
           <button key={z.p}
             onPointerDown={(ev) => downZone(ev, z.p)}
@@ -104,7 +105,7 @@ export function CourtEditor({ zoneEntry, selZone, onTap, onSwap, zoneRole, teamM
               opacity: dragFrom === z.p ? 0.45 : 1,
               background: selected ? C.ink : C.panel,
               color: selected ? C.paper : C.ink,
-              border: `2px solid ${dropOn === z.p && dragFrom !== z.p ? C.blue : isFrontSetter ? C.red : selected ? C.ink : C.edge}`,
+              border: `2px solid ${dropOn === z.p && dragFrom !== z.p ? C.blue : isSetter ? C.red : selected ? C.ink : C.edge}`,
               boxShadow: "0 1px 3px rgba(34,29,23,0.18)",
               display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
               padding: 0, fontFamily: FONT, lineHeight: 1.15,

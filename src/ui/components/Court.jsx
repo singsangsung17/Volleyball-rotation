@@ -1,7 +1,8 @@
-import { effRole } from "../../domain/rotation.js";
-import { ROLE_ABBR, FRONT, BACK, C, FONT, MONO, VB_H, BALL_X, toPx, toPy } from "../../foundation/constants.js";
+import { setterPos } from "../../domain/rotation.js";
+import { ROLE_ABBR, BACK, C, FONT, MONO, VB_H, BALL_X, toPx, toPy } from "../../foundation/constants.js";
 
 export function Court({ spots, ball, size = 96, fluid, svgRef, onDown, labels, flag, byRole, marks, onCourtTap, dimSlots, ink, onInk, rowColor = true, teamMode }) {
+  const sp = setterPos(Object.fromEntries(spots.filter((s) => s.pos).map((s) => [s.pos, s.e])), teamMode);
   const toCourt = (ev, el) => {
     const r = el.getBoundingClientRect();
     return [(ev.clientX - r.left) / r.width, (((ev.clientY - r.top) / r.height) * VB_H - 30) / 100];
@@ -54,7 +55,7 @@ export function Court({ spots, ball, size = 96, fluid, svgRef, onDown, labels, f
         );
       })}
       {spots.map((s, i) => {
-        const isFrontSetter = s.e && effRole(s.e, s.pos, teamMode) === "舉球" && FRONT.includes(s.pos);
+        const isSetter = sp != null && s.pos === sp;
         const label = labels
           ? (s.label || s.key)
           : byRole ? (s.lib ? "L" : s.tag || ROLE_ABBR[s.e.role] || "？")
@@ -69,7 +70,7 @@ export function Court({ spots, ball, size = 96, fluid, svgRef, onDown, labels, f
             style={{ cursor: onDown ? "grab" : "default" }}>
             <circle cx={toPx(s.xy[0])} cy={toPy(s.xy[1])} r={labels ? r + 1 : r}
               fill={s.lib ? C.ink : labels ? C.panel : rowColor && BACK.includes(s.pos) ? C.back : C.court}
-              stroke={isFrontSetter ? C.red : labels ? C.ink : "none"} strokeWidth="1.4" />
+              stroke={isSetter ? C.red : labels ? C.ink : "none"} strokeWidth="1.4" />
             <text x={toPx(s.xy[0])} y={toPy(s.xy[1]) + 3.4} textAnchor="middle"
               fontSize={labels ? (String(label).length > 1 ? 6.5 : 8) : String(label).length > 1 ? 8 : 10}
               fontFamily={s.lib ? MONO : FONT}
