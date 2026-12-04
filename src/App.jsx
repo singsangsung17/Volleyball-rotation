@@ -4,7 +4,7 @@ import { DEFAULT_ANCHORS, DEF_MAP, anchorsOf, defAnchors } from "./domain/anchor
 import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, backConflicts, slotRoleAt, fillSlots, occupancy, roleTagsAt, formation, checkLegal, SCENES, recvZoneLabels, PRESETS, DEF_VAR_NAME, MODE_RECV_POS, anchorSetKeys } from "./domain/rotation.js";
 import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, clock, attackByPlayer, attackOf, labelOf, applyAction } from "./domain/match.js";
 import { recognize } from "./domain/gesture.js";
-import { EMPTY_COURT, uid, newTeam, DEFAULT_TEAMS } from "./domain/team.js";
+import { EMPTY_COURT, uid, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt } from "./domain/team.js";
 import { STORAGE_KEY, STORAGE_V, store, upgradeSave } from "./data/storage.js";
 import { Court } from "./ui/components/Court.jsx";
 import { CourtEditor } from "./ui/components/CourtEditor.jsx";
@@ -330,25 +330,24 @@ export default function RotationBoard() {
       n[p - 1] = id;
       return n;
     });
-  // 套用模式：場上六格依號位填好位置，名字清空等待重填（板凳球員不動）
-  // 按模式：只清空場上陣容，隊員名單原封不動；之後填進哪個號位就套用該號位的位置
-  const applyPreset = (key) =>
-    patchTeam((t) => ({ ...t, mode: key, court: [...EMPTY_COURT], slotRot: 0 }));
+  // 按模式：場上的人保留，依對角三組搬到新模式對應的號位，位置跟著人走（見 switchMode）
+  const applyPreset = (key) => patchTeam((t) => switchMode(t, key));
+  const [clearArmed, setClearArmed] = useState(false);
+  useEffect(() => {
+    if (!clearArmed) return;
+    const t = setTimeout(() => setClearArmed(false), 3000);
+    return () => clearTimeout(t);
+  }, [clearArmed]);
+  const pressClearCourt = () => {
+    if (!clearArmed) { setClearArmed(true); return; }
+    setClearArmed(false);
+    patchTeam(clearCourt);
+  };
   const zoneRole = (p) => (
     (teamMode && PRESETS[teamMode]) ? slotRoleAt(PRESETS[teamMode], p - 1, slotRot) : null);
   // 改動場上陣容時，若有模式就把位置同步成該號位應有的角色
-  const setCourtSynced = (fn) =>
-    patchTeam((t) => {
-      const nextCourt = fn(t.court);
-      const seq = t.mode && PRESETS[t.mode];
-      if (!seq) return { ...t, court: nextCourt };
-      const roster = t.roster.map((e) => {
-        const z = nextCourt.indexOf(e.id);
-        // 位置要跟「這一格現在顯示的位置」一致，所以同樣要算上偏移量
-        return z >= 0 ? { ...e, role: slotRoleAt(seq, z, t.slotRot) } : e;
-      });
-      return { ...t, court: nextCourt, roster };
-    });
+  // 位置要跟「這一格現在顯示的位置」一致，所以同樣要算上偏移量（見 syncCourtRoles）
+  const setCourtSynced = (fn) => patchTeam((t) => syncCourtRoles({ ...t, court: fn(t.court) }));
   /* 輪轉：場上的人往前挪一格（1→6→5→4→3→2→1），
      沒有指定球員的格子沒有東西可挪，靠 slotRot 帶著位置一起轉。
      court 本身仍然只存球員 id 或 null，不會被塞進虛擬球員。 */
@@ -875,6 +874,10 @@ export default function RotationBoard() {
                 {k}
               </button>
             ))}
+            <button onClick={pressClearCourt}
+              style={{ ...btn, background: clearArmed ? C.red : C.panel, color: clearArmed ? C.paper : C.ink }}>
+              {clearArmed ? "再按一次確認清除" : "清除場上"}
+            </button>
           </div>
 
           <div className="flex items-center gap-1 flex-wrap mt-2">
