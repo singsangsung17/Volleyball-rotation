@@ -1,0 +1,54 @@
+/* ============================================================
+   PART 0 — 角色
+   引擎只看「組」：舉球=S、攔中/副攻=M、大砲/自由=X（同組可互為對角）
+   前排中間那位是攔中或副攻，決定防守用「砲中」還是「砲背」那一套定點
+   ============================================================ */
+// 名單頁能選的位置。「自由」已改用每位球員的 libero 開關指定，這裡不再列出，
+// 但 GROUP／DEFAULT_BACK_ROLE 仍保留它，舊存檔裡的「自由」不會壞掉
+export const ROLE_LIST = ["舉球", "大砲", "副攻", "攔中"];
+export const GROUP = { 舉球: "S", 攔中: "M", 副攻: "M", 大砲: "X", 自由: "X" };
+/* 四種模式，以及每個模式會用到哪幾套防守定點（M＝砲中、A＝砲背、B＝砲中背）。
+   這張表是模式清單的單一來源：定點頁的按鈕、防守排、存檔裡的 anchors.def 都看它。
+   單舉六輪前排會在 砲中舉／砲中背 之間交替，所以是兩套。 */
+export const MODE_VARIANTS = {
+  "砲中(雙)": ["M"],
+  "砲背(雙)": ["A"],
+  "砲中背(雙)": ["B"],
+  單舉: ["M", "B"],
+};
+export const MODE_KEYS = Object.keys(MODE_VARIANTS);
+export const MODE_LABEL = {
+  "砲中(雙)": "4-2 攔中",
+  "砲背(雙)": "4-2 副攻",
+  "砲中背(雙)": "6-2",
+  單舉: "5-1",
+};
+export const MODE_DESC = {
+  "砲中(雙)": "兩位舉球，輪到前排的那位負責舉球，後排的那位負責防守；攻擊手是大砲×2、攔中×2。",
+  "砲背(雙)": "兩位舉球，輪到前排的那位負責舉球，後排的那位負責防守；攻擊手是大砲×2、副攻×2。",
+  "砲中背(雙)": "兩位舉球，只有後排的那位負責舉球，前排的那位改當副攻進攻；前排永遠有三位攻擊手。",
+  單舉: "一位舉球打滿六輪；舉球在後排時前排有三位攻擊手。",
+};
+export const MODE_B2 = "砲中背(雙)"; // 只有這個模式的舉球會在前排改打副攻（見 effRole）
+// 每一套防守定點的「原生」模式：查不到指定模式時從這裡退回
+export const VARIANT_HOME = { M: "砲中(雙)", A: "砲背(雙)", B: "砲中背(雙)" };
+// 全圖切到「位置」模式時圈圈裡顯示的簡稱
+export const ROLE_ABBR = { 舉球: "舉", 大砲: "砲", 攔中: "中", 副攻: "背", 自由: "自" };
+// 接發模式 → 接發人數（畫面標題用）
+export const RECV_N = { R3: "3", R4: "4", R5: "5" };
+export const FRONT = [4, 3, 2]; // 左4 中3 右2
+export const BACK = [5, 6, 1];  // 左5 中6 右1
+export const ZONE_NAME = { 1: "右後・先發球", 2: "右前", 3: "中前", 4: "左前", 5: "左後", 6: "中後" };
+export const C = {
+  paper: "#E7E3D9", dot: "#C6C0B0", court: "#DAB596", courtDeep: "#CDA889",
+  line: "#F6F1E8", ink: "#221D17", red: "#C4402B", blue: "#4C9FD4",
+  panel: "#FBF9F5", edge: "#D8D2C4", muted: "#7B7365", warn: "#B5552F", green: "#4F8A3F",
+  back: "#C9DCE4",
+};
+export const FONT = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif';
+export const MONO = 'ui-monospace,Menlo,monospace';
+export const VB_H = 148;
+// 對方進攻點（藍球）在網另一側的位置：左右兩點靠近邊線
+export const BALL_X = { L: 0.12, C: 0.5, R: 0.88 };
+export const toPx = (x) => x * 100;
+export const toPy = (y) => 30 + y * 100;
