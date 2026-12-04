@@ -59,3 +59,17 @@ describe("bug 3：選團隊畫面的說明文字", () => {
     expect(html).not.toContain("全部團隊共用");
   });
 });
+
+describe("bug 4：網頁圖示", () => {
+  it("index.html 的 icon 指向 public 裡實際存在的 SVG 檔", async () => {
+    const { readFileSync, existsSync } = await import("node:fs");
+    const html = readFileSync("index.html", "utf8");
+    const m = html.match(/<link[^>]*rel="icon"[^>]*href="\/([^"]+)"/);
+    expect(m).not.toBeNull();
+    const file = `public/${m[1]}`;
+    expect(existsSync(file)).toBe(true);
+    const svg = readFileSync(file, "utf8").trim();
+    expect(svg.startsWith("<svg")).toBe(true);
+    expect(svg.endsWith("</svg>")).toBe(true);
+  });
+});
