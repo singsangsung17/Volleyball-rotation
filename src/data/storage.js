@@ -1,5 +1,5 @@
-import { MODE_KEYS } from "../foundation/constants.js";
-import { normalizeAnchors } from "../domain/team/anchors.js";
+import { MODE_KEYS, MODE_VARIANTS } from "../foundation/constants.js";
+import { normalizeAnchors, defAnchors } from "../domain/team/anchors.js";
 import { DEFAULT_TEAMS, DEFAULT_ROLE_MAP } from "../domain/team/team.js";
 
 export const STORAGE_KEY = "volley-squad-v1";
@@ -169,5 +169,23 @@ export function upgradeSave(raw) {
     if (!step) { d = { ...d, v: STORAGE_V }; break; } // 缺步驟就跳到最新，不中斷
     d = { ...step(d), v: d.v + 1 };
   }
-  return d.v > STORAGE_V ? null : d;
+  return d.v > STORAGE_V ? null : fillMissingModes(d);
 }
+
+const fillMissingModes = (d) => {
+  if (!Array.isArray(d.teams)) return d;
+  let changed = false;
+  const teams = d.teams.map((t) => {
+    const A = t && t.anchors;
+    if (!A || !A.def) return t;
+    const missing = MODE_KEYS.filter((m) => !A.def[m]);
+    if (!missing.length) return t;
+    changed = true;
+    const def = { ...A.def };
+    missing.forEach((m) => {
+      def[m] = Object.fromEntries(MODE_VARIANTS[m].map((v) => [v, JSON.parse(JSON.stringify(defAnchors(A, m, v)))]));
+    });
+    return { ...t, anchors: { ...A, def } };
+  });
+  return changed ? { ...d, teams } : d;
+};
