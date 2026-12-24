@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef, useEffect } from "react";
-import { ROLE_LIST, MODE_VARIANTS, MODE_KEYS, MODE_LABEL, MODE_DESC, ROLE_ABBR, RECV_N, FRONT, BACK, ZONE_NAME, C, FONT, MONO, VB_H, BALL_X } from "./foundation/constants.js";
+import { ROLE_LIST, MODE_VARIANTS, MODE_KEYS, MODE_ORDER, MODE_LABEL, MODE_DESC, ROLE_ABBR, RECV_N, FRONT, BACK, ZONE_NAME, C, FONT, MONO, VB_H, BALL_X } from "./foundation/constants.js";
 import { DEFAULT_ANCHORS, DEF_MAP, anchorsOf, defAnchors } from "./domain/team/anchors.js";
 import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, backConflicts, fillSlots, occupancy, roleTagsAt, formation, checkLegal, SCENES, recvZoneLabels, DEF_VAR_NAME, MODE_RECV_POS, anchorSetKeys } from "./domain/rotation/rotation.js";
 import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, clock, attackByPlayer, attackOf, labelOf, applyAction } from "./domain/match/match.js";
@@ -961,7 +961,7 @@ export default function RotationBoard() {
 
           <div className="flex items-center gap-1 flex-wrap mt-3">
             <span style={{ fontSize: 11, color: C.muted }}>模式：</span>
-            {Object.keys(PRESETS).map((k) => (
+            {MODE_ORDER.map((k) => (
               <button key={k} onClick={() => applyPreset(k)}
                 style={{
                   ...btn,
@@ -2085,7 +2085,7 @@ export default function RotationBoard() {
           {/* 第一行：要編哪一組定點。純篩選，不會動到 team.mode、場上陣容與名單 */}
           <div className="flex items-center gap-1 mb-2 flex-wrap">
             <span style={{ fontSize: 11, color: C.muted, width: 72, flexShrink: 0, whiteSpace: "nowrap" }}>模式</span>
-            {MODE_KEYS.map((m) => (
+            {MODE_ORDER.map((m) => (
               <button key={m} onClick={() => switchAnchorMode(m)}
                 style={{ ...btn, fontSize: 11, padding: "5px 8px", background: aMode === m ? C.ink : C.panel, color: aMode === m ? C.paper : C.ink }}>
                 {MODE_LABEL[m] || m}
