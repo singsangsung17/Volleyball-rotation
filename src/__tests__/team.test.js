@@ -89,6 +89,18 @@ describe("switchMode：切換模式時人跟著位置走", () => {
     });
   });
 
+  it("砲中(雙) → 中砲(雙)：攔中和大砲對調，角色不變；切回去復原", () => {
+    const ids = ["p1", "p2", "p3", "p4", "p5", "p6"];
+    const roles = ["舉球", "大砲", "攔中", "舉球", "大砲", "攔中"];
+    const o = { ...makeTeam("砲中(雙)"), roster: ids.map((id, i) => ({ id, name: id, role: roles[i] })), court: [...ids] };
+    const t = switchMode(o, "中砲(雙)");
+    expect(t.court).toEqual(["p1", "p3", "p2", "p4", "p6", "p5"]);
+    expect(t.roster.map((e) => e.role)).toEqual(roles);
+    const back = switchMode(t, "砲中(雙)");
+    expect(back.court).toEqual(ids);
+    expect(back.roster.map((e) => e.role)).toEqual(roles);
+  });
+
   it("換成相同模式：team 完全不變", () => {
     const o = makeTeam("砲中(雙)");
     expect(switchMode(o, "砲中(雙)")).toBe(o);
