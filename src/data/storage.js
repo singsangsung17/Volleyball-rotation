@@ -220,3 +220,12 @@ export const writeSave = async ({ teams, activeId, match, sets }) => {
     return false;
   }
 };
+
+export const createSaveGate = (write = writeSave) => {
+  let paused = false;
+  return {
+    pause: () => { paused = true; },
+    isPaused: () => paused,
+    save: (payload) => (paused ? Promise.resolve(null) : write(payload)),
+  };
+};

@@ -5,7 +5,7 @@ import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, backConf
 import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, clock, attackByPlayer, attackOf, labelOf, applyAction } from "./domain/match/match.js";
 import { recognize } from "./domain/match/gesture.js";
 import { EMPTY_COURT, uid, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, PRESETS, slotRoleAt } from "./domain/team/team.js";
-import { STORAGE_KEY, STORAGE_V, store, upgradeSave, buildBackup, parseBackup, backupFileName, writeSave } from "./data/storage.js";
+import { STORAGE_KEY, store, upgradeSave, buildBackup, parseBackup, backupFileName, createSaveGate } from "./data/storage.js";
 import { Court } from "./ui/components/Court.jsx";
 import { CourtEditor } from "./ui/components/CourtEditor.jsx";
 
@@ -32,6 +32,8 @@ export default function RotationBoard() {
   const [saveFailed, setSaveFailed] = useState(false);
   const [otherTab, setOtherTab] = useState(false);
   const [backupMsg, setBackupMsg] = useState(null);
+  const [pendingImport, setPendingImport] = useState(null);
+  const [saveGate] = useState(() => createSaveGate());
   const importRef = useRef(null);
   const [zoom, setZoom] = useState(null);
   const [pngUrl, setPngUrl] = useState(null);
@@ -171,15 +173,25 @@ export default function RotationBoard() {
   useEffect(() => {
     if (!readyRef.current) return;
     const t = setTimeout(() => {
-      writeSave({ teams, activeId, match, sets }).then((ok) => setSaveFailed(!ok));
+      saveGate.save({ teams, activeId, match, sets }).then((ok) => { if (ok !== null) setSaveFailed(!ok); });
     }, 900);
     return () => clearTimeout(t);
-  }, [teams, activeId, match, sets]);
+  }, [teams, activeId, match, sets, saveGate]);
   useEffect(() => {
-    const onStorage = (ev) => { if (ev.key === STORAGE_KEY) setOtherTab(true); };
+    const onStorage = (ev) => {
+      if (ev.key !== STORAGE_KEY) return;
+      saveGate.pause();
+      setOtherTab(true);
+      setPendingImport(null);
+    };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, []);
+  }, [saveGate]);
+  useEffect(() => {
+    if (!pendingImport) return;
+    const t = setTimeout(() => setPendingImport(null), 3000);
+    return () => clearTimeout(t);
+  }, [pendingImport]);
   const exportBackup = () => {
     const blob = new Blob([buildBackup({ teams, activeId, match, sets })], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -197,9 +209,14 @@ export default function RotationBoard() {
     let text;
     try { text = await file.text(); } catch { setBackupMsg({ ok: false, text: "讀取檔案失敗" }); return; }
     const res = parseBackup(text);
-    if (!res.ok) { setBackupMsg({ ok: false, text: res.reason }); return; }
-    if (!window.confirm("匯入會覆蓋目前所有資料，確定嗎？")) { setBackupMsg(null); return; }
-    const d = res.data;
+    if (!res.ok) { setBackupMsg({ ok: false, text: res.reason }); setPendingImport(null); return; }
+    setBackupMsg(null);
+    setPendingImport(res.data);
+  };
+  const confirmImport = async () => {
+    const d = pendingImport;
+    if (!d || saveGate.isPaused()) return;
+    setPendingImport(null);
     const next = {
       teams: d.teams,
       activeId: d.activeId || null,
@@ -212,20 +229,22 @@ export default function RotationBoard() {
     setSets(next.sets);
     setHist([]);
     readyRef.current = true;
-    const ok = await writeSave(next);
+    const ok = await saveGate.save(next);
+    if (ok === null) { setBackupMsg({ ok: false, text: "已匯入，但這一頁已暫停存檔，請重新整理後再匯入一次" }); return; }
     setSaveFailed(!ok);
     setBackupMsg(ok ? { ok: true, text: "已匯入備份" } : { ok: false, text: "已匯入，但存檔失敗，請再匯出一次備份" });
   };
   const save = async () => {
+    if (saveGate.isPaused()) return;
     setSaveState("saving");
-    try {
-      const r = await store.set(STORAGE_KEY, JSON.stringify({ v: STORAGE_V, teams, activeId, match, sets }));
-      setSaveState(r ? "saved" : "error");
-      setSaveFailed(!r);
-    } catch { setSaveState("error"); setSaveFailed(true); }
+    const r = await saveGate.save({ teams, activeId, match, sets });
+    if (r === null) { setSaveState(""); return; }
+    setSaveState(r ? "saved" : "error");
+    setSaveFailed(!r);
     setTimeout(() => setSaveState(""), 1800);
   };
   const clearSaved = async () => {
+    if (saveGate.isPaused()) return;
     try { await store.remove(STORAGE_KEY); } catch { /* 沒有存檔 */ }
     setTeams(DEFAULT_TEAMS); setActiveId(null);
   };
@@ -689,7 +708,7 @@ export default function RotationBoard() {
       )}
       {otherTab && (
         <div className="no-print flex items-center gap-2 flex-wrap" style={{ ...card, borderColor: "#D9A621", background: "#F6E3A1", color: C.ink, marginBottom: 8, padding: 9, fontSize: 12, fontWeight: 700 }}>
-          <span style={{ flex: 1, minWidth: 0 }}>這份資料在另一個分頁被修改了，請重新整理這一頁，避免互相覆蓋</span>
+          <span style={{ flex: 1, minWidth: 0 }}>這份資料在另一個分頁被修改了，請重新整理這一頁，避免互相覆蓋（這一頁已暫停存檔）</span>
           <button onClick={() => window.location.reload()} style={{ ...btn, fontWeight: 700 }}>重新整理</button>
         </div>
       )}
@@ -786,10 +805,17 @@ export default function RotationBoard() {
             </div>
             <div className="flex gap-1 flex-wrap">
               <button onClick={exportBackup} style={{ ...btn, fontWeight: 700 }}>匯出備份</button>
-              <button onClick={() => importRef.current && importRef.current.click()} style={{ ...btn, fontWeight: 700 }}>匯入備份</button>
+              <button disabled={otherTab}
+                onClick={() => (pendingImport ? confirmImport() : importRef.current && importRef.current.click())}
+                style={{ ...btn, fontWeight: 700, opacity: otherTab ? 0.4 : 1, background: pendingImport ? C.red : C.panel, color: pendingImport ? C.paper : C.ink }}>
+                {pendingImport ? "再按一次確認匯入" : "匯入備份"}
+              </button>
               <input ref={importRef} type="file" accept=".json,application/json" style={{ display: "none" }}
                 onChange={(ev) => { const f = ev.target.files && ev.target.files[0]; ev.target.value = ""; importBackup(f); }} />
             </div>
+            {pendingImport && (
+              <div style={{ fontSize: 11, marginTop: 6, color: C.red, fontWeight: 700 }}>匯入會覆蓋目前所有資料，確定嗎？3 秒內再按一次確認。</div>
+            )}
             {backupMsg && (
               <div style={{ fontSize: 11, marginTop: 6, color: backupMsg.ok ? C.green : C.red, fontWeight: 700 }}>{backupMsg.text}</div>
             )}
@@ -1051,7 +1077,7 @@ export default function RotationBoard() {
                 </span>
               </div>
               <div className="flex gap-1">
-                <button onClick={save} style={{ ...btn, padding: "4px 9px" }}>
+                <button onClick={save} disabled={otherTab} style={{ ...btn, padding: "4px 9px", opacity: otherTab ? 0.4 : 1 }}>
                   {saveState === "saving" ? "儲存中…" : saveState === "saved" ? "已儲存 ✓" : saveState === "error" ? "儲存失敗" : "儲存"}
                 </button>
                 <button onClick={() => setRosterOpen((o) => !o)} style={{ ...btn, padding: "4px 9px" }}>
@@ -1095,7 +1121,7 @@ export default function RotationBoard() {
                     style={{ ...btn, opacity: roster.length >= 20 ? 0.4 : 1 }}>
                     ＋ 新增隊員
                   </button>
-                  <button onClick={clearSaved} style={{ ...btn, border: "none", background: "none", color: C.muted, fontSize: 11 }}>
+                  <button onClick={clearSaved} disabled={otherTab} style={{ ...btn, border: "none", background: "none", color: C.muted, fontSize: 11, opacity: otherTab ? 0.4 : 1 }}>
                     清除儲存並還原預設
                   </button>
                 </div>

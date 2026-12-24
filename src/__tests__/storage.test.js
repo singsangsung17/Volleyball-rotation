@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { upgradeSave, STORAGE_V, STORAGE_KEY, buildBackup, parseBackup, backupFileName, writeSave, BACKUP_APP } from "../data/storage.js";
+import { upgradeSave, STORAGE_V, STORAGE_KEY, buildBackup, parseBackup, backupFileName, writeSave, BACKUP_APP, createSaveGate } from "../data/storage.js";
 import { DEFAULT_TEAMS } from "../domain/team/team.js";
 import { DEFAULT_ANCHORS, normalizeAnchors } from "../domain/team/anchors.js";
 
@@ -116,5 +116,38 @@ describe("writeSave：自動存檔回報成功或失敗", () => {
   it("寫入丟錯（例如容量滿了）回傳 false，不會丟出例外", async () => {
     vi.stubGlobal("window", { localStorage: { setItem: () => { throw new Error("QuotaExceededError"); } } });
     expect(await writeSave(sample())).toBe(false);
+  });
+});
+
+describe("createSaveGate：另一個分頁修改後暫停存檔", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("暫停前照常寫入", async () => {
+    const write = vi.fn(async () => true);
+    const gate = createSaveGate(write);
+    expect(gate.isPaused()).toBe(false);
+    expect(await gate.save(sample())).toBe(true);
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+
+  it("暫停後不會寫入，回傳 null", async () => {
+    const write = vi.fn(async () => true);
+    const gate = createSaveGate(write);
+    gate.pause();
+    expect(gate.isPaused()).toBe(true);
+    expect(await gate.save(sample())).toBe(null);
+    expect(await gate.save(sample())).toBe(null);
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("暫停後 localStorage 完全沒有被寫入", async () => {
+    const setItem = vi.fn();
+    vi.stubGlobal("window", { localStorage: { setItem } });
+    const gate = createSaveGate();
+    expect(await gate.save(sample())).toBe(true);
+    expect(setItem).toHaveBeenCalledTimes(1);
+    gate.pause();
+    expect(await gate.save(sample())).toBe(null);
+    expect(setItem).toHaveBeenCalledTimes(1);
   });
 });
