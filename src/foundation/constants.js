@@ -18,12 +18,13 @@ export const MODE_VARIANTS = {
   單舉: ["M", "B"],
 };
 export const MODE_KEYS = Object.keys(MODE_VARIANTS);
+export const MODE_ORDER = ["砲中(雙)", "中砲(雙)", "砲背(雙)", "單舉", "砲中背(雙)"];
 export const MODE_LABEL = {
   "砲中(雙)": "4-2 舉砲中",
   "中砲(雙)": "4-2 舉中砲",
   "砲背(雙)": "4-2 兩邊",
   "砲中背(雙)": "6-2",
-  單舉: "5-1",
+  單舉: "5-1 單舉",
 };
 export const MODE_DESC = {
   "砲中(雙)": "兩位舉球，輪到前排的那位負責舉球，後排的那位負責防守；攻擊手是大砲×2、攔中×2。發球順序是 舉球→大砲→攔中。",
