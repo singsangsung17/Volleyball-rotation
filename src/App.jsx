@@ -5,7 +5,7 @@ import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, backConf
 import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, clock, attackByPlayer, attackOf, labelOf, applyAction } from "./domain/match/match.js";
 import { recognize } from "./domain/match/gesture.js";
 import { EMPTY_COURT, uid, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, PRESETS, slotRoleAt } from "./domain/team/team.js";
-import { STORAGE_KEY, STORAGE_V, store, upgradeSave } from "./data/storage.js";
+import { STORAGE_KEY, STORAGE_V, store, upgradeSave, buildBackup, parseBackup, backupFileName, writeSave } from "./data/storage.js";
 import { Court } from "./ui/components/Court.jsx";
 import { CourtEditor } from "./ui/components/CourtEditor.jsx";
 
@@ -29,6 +29,10 @@ export default function RotationBoard() {
   const [selZone, setSelZone] = useState(null);
   const [rosterOpen, setRosterOpen] = useState(true);
   const [saveState, setSaveState] = useState("");
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [otherTab, setOtherTab] = useState(false);
+  const [backupMsg, setBackupMsg] = useState(null);
+  const importRef = useRef(null);
   const [zoom, setZoom] = useState(null);
   const [pngUrl, setPngUrl] = useState(null);
   const [pngBusy, setPngBusy] = useState(false);
@@ -167,18 +171,58 @@ export default function RotationBoard() {
   useEffect(() => {
     if (!readyRef.current) return;
     const t = setTimeout(() => {
-      try {
-        store.set(STORAGE_KEY, JSON.stringify({ v: STORAGE_V, teams, activeId, match, sets })).catch(() => {});
-      } catch { /* 儲存失敗不影響操作 */ }
+      writeSave({ teams, activeId, match, sets }).then((ok) => setSaveFailed(!ok));
     }, 900);
     return () => clearTimeout(t);
   }, [teams, activeId, match, sets]);
+  useEffect(() => {
+    const onStorage = (ev) => { if (ev.key === STORAGE_KEY) setOtherTab(true); };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+  const exportBackup = () => {
+    const blob = new Blob([buildBackup({ teams, activeId, match, sets })], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = backupFileName();
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setBackupMsg({ ok: true, text: "已匯出備份" });
+  };
+  const importBackup = async (file) => {
+    if (!file) return;
+    let text;
+    try { text = await file.text(); } catch { setBackupMsg({ ok: false, text: "讀取檔案失敗" }); return; }
+    const res = parseBackup(text);
+    if (!res.ok) { setBackupMsg({ ok: false, text: res.reason }); return; }
+    if (!window.confirm("匯入會覆蓋目前所有資料，確定嗎？")) { setBackupMsg(null); return; }
+    const d = res.data;
+    const next = {
+      teams: d.teams,
+      activeId: d.activeId || null,
+      match: d.match || null,
+      sets: Array.isArray(d.sets) ? d.sets : [],
+    };
+    setTeams(next.teams);
+    setActiveId(next.activeId);
+    setMatch(next.match);
+    setSets(next.sets);
+    setHist([]);
+    readyRef.current = true;
+    const ok = await writeSave(next);
+    setSaveFailed(!ok);
+    setBackupMsg(ok ? { ok: true, text: "已匯入備份" } : { ok: false, text: "已匯入，但存檔失敗，請再匯出一次備份" });
+  };
   const save = async () => {
     setSaveState("saving");
     try {
       const r = await store.set(STORAGE_KEY, JSON.stringify({ v: STORAGE_V, teams, activeId, match, sets }));
       setSaveState(r ? "saved" : "error");
-    } catch { setSaveState("error"); }
+      setSaveFailed(!r);
+    } catch { setSaveState("error"); setSaveFailed(true); }
     setTimeout(() => setSaveState(""), 1800);
   };
   const clearSaved = async () => {
@@ -638,6 +682,17 @@ export default function RotationBoard() {
           .sheet-row { break-inside: avoid; }
         }
       `}</style>
+      {saveFailed && (
+        <div className="no-print" style={{ ...card, borderColor: C.red, background: C.red, color: C.paper, marginBottom: 8, padding: 9, fontSize: 12, fontWeight: 700 }}>
+          自動存檔失敗，資料可能沒有保存，請先匯出備份
+        </div>
+      )}
+      {otherTab && (
+        <div className="no-print flex items-center gap-2 flex-wrap" style={{ ...card, borderColor: "#D9A621", background: "#F6E3A1", color: C.ink, marginBottom: 8, padding: 9, fontSize: 12, fontWeight: 700 }}>
+          <span style={{ flex: 1, minWidth: 0 }}>這份資料在另一個分頁被修改了，請重新整理這一頁，避免互相覆蓋</span>
+          <button onClick={() => window.location.reload()} style={{ ...btn, fontWeight: 700 }}>重新整理</button>
+        </div>
+      )}
       <div className="flex items-baseline justify-between mb-2 no-print">
         <div>
           <div style={{ fontSize: 19, fontWeight: 800 }}>排球輪轉板</div>
@@ -722,6 +777,22 @@ export default function RotationBoard() {
               style={{ ...btn, fontWeight: 700, opacity: newName.trim() ? 1 : 0.4 }}>
               ＋ 建立團隊
             </button>
+          </div>
+
+          <div style={{ marginTop: 16, paddingTop: 10, borderTop: `1px solid ${C.edge}` }}>
+            <div style={{ fontSize: 12, fontWeight: 800 }}>資料備份</div>
+            <div style={{ fontSize: 11, color: C.muted, marginTop: 3, marginBottom: 6 }}>
+              資料只存在這台裝置的瀏覽器裡。匯出的檔案可以在別台裝置匯入，或在資料不見時還原。
+            </div>
+            <div className="flex gap-1 flex-wrap">
+              <button onClick={exportBackup} style={{ ...btn, fontWeight: 700 }}>匯出備份</button>
+              <button onClick={() => importRef.current && importRef.current.click()} style={{ ...btn, fontWeight: 700 }}>匯入備份</button>
+              <input ref={importRef} type="file" accept=".json,application/json" style={{ display: "none" }}
+                onChange={(ev) => { const f = ev.target.files && ev.target.files[0]; ev.target.value = ""; importBackup(f); }} />
+            </div>
+            {backupMsg && (
+              <div style={{ fontSize: 11, marginTop: 6, color: backupMsg.ok ? C.green : C.red, fontWeight: 700 }}>{backupMsg.text}</div>
+            )}
           </div>
         </div>
       )}

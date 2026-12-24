@@ -189,3 +189,34 @@ const fillMissingModes = (d) => {
   });
   return changed ? { ...d, teams } : d;
 };
+
+export const BACKUP_APP = "volleyball-rotation";
+const NOT_BACKUP = "這不是排球輪轉板的備份檔";
+const TOO_NEW = "備份檔版本比目前程式新，請先更新網頁";
+
+export const buildBackup = ({ teams, activeId, match, sets }, now = new Date()) =>
+  JSON.stringify({ app: BACKUP_APP, v: STORAGE_V, exportedAt: now.toISOString(), teams, activeId, match, sets });
+
+export const backupFileName = (now = new Date()) => {
+  const p = (n) => String(n).padStart(2, "0");
+  return `排球輪轉板備份-${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}.json`;
+};
+
+export const parseBackup = (text) => {
+  let raw;
+  try { raw = JSON.parse(text); } catch { return { ok: false, reason: NOT_BACKUP }; }
+  if (!raw || typeof raw !== "object" || raw.app !== BACKUP_APP || typeof raw.v !== "number") return { ok: false, reason: NOT_BACKUP };
+  let data;
+  try { data = upgradeSave(text); } catch { return { ok: false, reason: NOT_BACKUP }; }
+  if (data === null) return { ok: false, reason: TOO_NEW };
+  if (!Array.isArray(data.teams)) return { ok: false, reason: NOT_BACKUP };
+  return { ok: true, data };
+};
+
+export const writeSave = async ({ teams, activeId, match, sets }) => {
+  try {
+    return !!(await store.set(STORAGE_KEY, JSON.stringify({ v: STORAGE_V, teams, activeId, match, sets })));
+  } catch {
+    return false;
+  }
+};
