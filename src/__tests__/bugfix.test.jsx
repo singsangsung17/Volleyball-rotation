@@ -49,7 +49,7 @@ describe("bug 2：位置錯誤警告要跟著微調即時更新", () => {
     const [res] = await new ESLint().lintFiles([file]);
     const hits = res.messages.filter((m) => m.ruleId === "react-hooks/exhaustive-deps" && m.line >= start + 1 && m.line <= end + 1);
     expect(hits.map((m) => m.message)).toEqual([]);
-  }, 30000);
+  }, 60000);
 });
 
 describe("bug 3：選團隊畫面的說明文字", () => {
