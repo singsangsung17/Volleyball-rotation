@@ -1,3 +1,30 @@
+# 排球輪轉板
+
+給排球隊用的輪轉與站位工具。排好場上六個人、選一種攻守模式（4-2 攔中、4-2 副攻、6-2、5-1），就能看到六輪在發球、接發、防守時每個人該站哪裡，並自動檢查接發站位是否合法。也可以在定點頁微調每個站位、在比賽時用手畫記號記錄每一球，最後輸出整張輪轉表圖片。
+
+線上網址：https://volleyball-rotation-azure.vercel.app/
+
+## 在自己電腦上跑起來
+
+需要先安裝 [Node.js](https://nodejs.org/)（22 版以上）。
+
+```bash
+npm install
+npm run dev
+```
+
+終端機會顯示 `Local: http://localhost:5173/`，用瀏覽器打開這個網址就能使用。修改程式後畫面會自動更新。
+
+## 常用指令
+
+| 指令 | 用途 |
+|---|---|
+| `npm run dev` | 啟動開發用的網站（http://localhost:5173/） |
+| `npm test` | 執行所有測試（Vitest） |
+| `npm run lint` | 檢查程式寫法（ESLint） |
+| `npm run build` | 產生正式版網站到 `dist/`；會先自動執行 `npm run css` |
+| `npm run css` | 重新編譯 Tailwind，產生 `public/tw.css`；在 JSX 新增 Tailwind class 後要執行 |
+
 ## 資料夾結構
 
 | 資料夾 | Layer | Package | 內容 |
@@ -11,25 +38,8 @@
 
 依賴方向只能由上往下：畫面 → 資料存取 → 問題領域 → 基礎。問題領域層裡，「輪轉站位」與「比賽記錄」可以依賴「隊伍與陣容」，「隊伍與陣容」只依賴基礎層。這些規則由 `src/__tests__/architecture.test.js` 檢查。
 
-# React + Vite
+## 資料存在哪裡
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+所有資料（團隊、名單、定點、比賽記錄）都存在瀏覽器的 localStorage，**每台裝置、每個瀏覽器各自一份**，不會上傳到任何伺服器，也不會在裝置之間同步。清除瀏覽器的網站資料、或使用無痕模式，資料就會消失。
 
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
-
-## Tailwind
-
-index.html 的 Tailwind 改為本機 `public/tw.css`（Tailwind CLI v3 編譯，含 preflight），
-不再從 CDN 載入，所以斷網也能正常顯示。
-若之後在 JSX 新增 Tailwind class，要執行 `npm run css` 重新產生。
+目前還沒有匯出／匯入備份的功能。現在能匯出的只有「全圖」頁的輪轉表圖片（PNG），它不能拿來還原資料。

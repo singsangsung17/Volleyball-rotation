@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "css": "tailwindcss -c tailwind.config.cjs -i src/tw-in.css -o public/tw.css",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "prebuild": "npm run css"
   },
   "dependencies": {
     "react": "^19.2.7",
