@@ -21,7 +21,7 @@ export const MODE_KEYS = Object.keys(MODE_VARIANTS);
 export const MODE_LABEL = {
   "砲中(雙)": "4-2 舉砲中",
   "中砲(雙)": "4-2 舉中砲",
-  "砲背(雙)": "4-2 副攻",
+  "砲背(雙)": "4-2 兩邊",
   "砲中背(雙)": "6-2",
   單舉: "5-1",
 };
