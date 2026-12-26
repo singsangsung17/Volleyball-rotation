@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex">
+<title>影片小試驗</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #fff; color: #1f2937; font-family: system-ui, "Noto Sans TC", "Microsoft JhengHei", sans-serif; font-size: 16px; line-height: 1.5; }
+.row { display: flex; gap: 8px; padding: 8px 12px; }
+input { flex: 1; min-width: 0; height: 44px; padding: 0 12px; font-size: 16px; border: 1px solid #6b7280; border-radius: 6px; }
+button { height: 44px; padding: 0 16px; font-size: 16px; font-weight: 600; color: #fff; background: #1d4ed8; border: 0; border-radius: 6px; white-space: nowrap; }
+#error { margin: 0 12px 8px; padding: 8px 12px; color: #991b1b; background: #fef2f2; border: 1px solid #fca5a5; border-radius: 6px; }
+#error:empty { display: none; }
+#video { width: 100%; aspect-ratio: 16 / 9; background: #111827; }
+#video iframe, #video > div { display: block; width: 100%; height: 100%; border: 0; }
+#status { display: flex; justify-content: space-between; padding: 4px 12px; font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#pad { display: block; width: 100%; height: 50vh; background: #fef9c3; border-top: 2px solid #6b7280; border-bottom: 2px solid #6b7280; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
+#log { margin: 0; padding: 0 12px 24px 44px; }
+#log li { padding: 4px 0; }
+#copied { align-self: center; }
+#fallback { display: block; width: calc(100% - 24px); height: 160px; margin: 0 12px 12px; font-size: 16px; }
+#fallback[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div class="row">
+  <input id="url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="貼 YouTube 網址" aria-label="YouTube 網址">
+  <button id="load" type="button">放進來</button>
+</div>
+<p id="error" role="alert"></p>
+<div id="video"></div>
+<div id="status"><span id="state">還沒放影片</span><span id="time">0 分 00 秒</span></div>
+<canvas id="pad" aria-label="在這裡畫"></canvas>
+<div class="row">
+  <button id="copy" type="button">複製結果</button>
+  <span id="copied" role="status"></span>
+</div>
+<textarea id="fallback" readonly hidden aria-label="結果"></textarea>
+<ol id="log"></ol>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const STATE_TEXT = { '-1': '還沒開始', 0: '播完了', 1: '播放中', 2: '停住', 3: '載入中', 5: '還沒開始' };
+const ERROR_TEXT = {
+  2: '網址不對',
+  100: '影片不見了或是私人',
+  101: '影片主人不准嵌入',
+  150: '影片主人不准嵌入',
+  153: '網頁沒有報上自己是誰',
+};
+const STOP_WAIT = 3000;
+const RESUME_WAIT = 5000;
+
+let player = null;
+let ready = false;
+let loadCount = 0;
+let apiPromise = null;
+let activePointer = null;
+let lastPoint = null;
+let current = null;
+const strokes = [];
+const errors = [];
+
+function videoIdOf(text) {
+  const raw = text.trim();
+  if (!raw) return null;
+  let url;
+  try {
+    url = new URL(/^https?:\/\//i.test(raw) ? raw : 'https://' + raw);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase().replace(/^(www|m|music)\./, '');
+  const parts = url.pathname.split('/').filter(Boolean);
+  let id = null;
+  if (host === 'youtu.be') id = parts[0];
+  else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    id = ['live', 'shorts', 'embed'].includes(parts[0]) ? parts[1] : url.searchParams.get('v');
+  }
+  return id && /^[\w-]{11}$/.test(id) ? id : null;
+}
+
+function showError(message) {
+  $('error').textContent = message;
+  errors.push(message);
+}
+
+function loadApi() {
+  if (apiPromise) return apiPromise;
+  apiPromise = new Promise((resolve, reject) => {
+    window.onYouTubeIframeAPIReady = resolve;
+    const script = document.createElement('script');
+    script.src = 'https://www.youtube.com/iframe_api';
+    script.onerror = () => {
+      apiPromise = null;
+      script.remove();
+      reject(new Error('api'));
+    };
+    document.head.append(script);
+  });
+  return apiPromise;
+}
+
+function playerState() {
+  return ready ? player.getPlayerState() : null;
+}
+
+function formatTime(seconds) {
+  const whole = Math.floor(seconds || 0);
+  return `${Math.floor(whole / 60)} 分 ${String(whole % 60).padStart(2, '0')} 秒`;
+}
+
+async function loadVideo() {
+  const count = ++loadCount;
+  $('error').textContent = '';
+  if (player) player.destroy();
+  player = null;
+  ready = false;
+  current = null;
+  $('video').replaceChildren();
+  $('time').textContent = formatTime(0);
+
+  const videoId = videoIdOf($('url').value);
+  if (!videoId) {
+    $('state').textContent = '還沒放影片';
+    showError('影片放不進來：網址不對，認不出是哪一支 YouTube 影片（代碼 2，網頁自己檢查到的）');
+    return;
+  }
+
+  $('state').textContent = '載入中';
+  try {
+    await loadApi();
+  } catch {
+    if (count !== loadCount) return;
+    $('state').textContent = '放不進來';
+    showError('影片放不進來：連不到 YouTube，請檢查網路（沒有代碼）');
+    return;
+  }
+  if (count !== loadCount) return;
+
+  const holder = document.createElement('div');
+  $('video').append(holder);
+  const created = new YT.Player(holder, {
+    width: '100%',
+    height: '100%',
+    videoId,
+    playerVars: { playsinline: 1, fs: 0, rel: 0, origin: location.origin },
+    events: {
+      onReady: () => {
+        if (count === loadCount) ready = true;
+      },
+      onStateChange: (event) => {
+        if (count === loadCount) onState(event.data);
+      },
+      onError: (event) => {
+        if (count !== loadCount) return;
+        const reason = ERROR_TEXT[event.data] || '其他原因';
+        showError(`影片放不進來：${reason}（代碼 ${event.data}）`);
+      },
+    },
+  });
+  player = created;
+  setTimeout(() => {
+    if (count === loadCount && !ready && !$('error').textContent) {
+      showError('影片放不進來：等了 15 秒，YouTube 沒有回應（沒有代碼）');
+    }
+  }, 15000);
+}
+
+function onState(state) {
+  const now = performance.now();
+  if (!current || !current.wasPlaying) return;
+  if (state === 2 && current.stopMs === null) {
+    current.stopMs = Math.round(now - current.downAt);
+    current.stopNote = '';
+  }
+  if (state === 1 && current.upAt === null && current.stopMs === null) {
+    current.stopNote = '手還沒放開，影片就自己播了';
+  }
+  if (state === 1 && current.upAt !== null && current.resumeMs === null) {
+    current.resumeMs = Math.round(now - current.upAt);
+    current.resumeNote = '';
+  }
+  renderLog();
+}
+
+function strokeText(stroke) {
+  const stop = !stroke.wasPlaying
+    ? '本來就停著'
+    : stroke.stopMs !== null
+      ? `碰到以後 ${stroke.stopMs} 毫秒停住`
+      : stroke.stopNote || '等它停…';
+  const resume = stroke.resumeMs !== null
+    ? `放開以後有繼續播（${stroke.resumeMs} 毫秒）`
+    : stroke.resumeNote || (stroke.upAt === null ? '還沒放開' : '等它播…');
+  return `${formatTime(stroke.videoTime)}｜${stop}｜${resume}`;
+}
+
+function renderLog() {
+  $('log').replaceChildren(...strokes.map((stroke) => {
+    const item = document.createElement('li');
+    item.textContent = strokeText(stroke);
+    return item;
+  }));
+}
+
+function beginStroke() {
+  if (!ready) {
+    current = null;
+    return;
+  }
+  const state = playerState();
+  const previous = current;
+  const resuming = Boolean(previous && previous.wasPlaying && previous.upAt !== null
+    && previous.resumeMs === null && !previous.resumeNote && state !== 0);
+  if (resuming) previous.resumeNote = '還沒看到繼續播，就畫了下一筆';
+  const stroke = {
+    videoTime: player.getCurrentTime(),
+    wasPlaying: state === 1 || state === 3 || resuming,
+    downAt: performance.now(),
+    upAt: null,
+    stopMs: null,
+    stopNote: resuming && state !== 1 ? '碰到的時候影片還沒恢復播放' : '',
+    resumeMs: null,
+    resumeNote: '',
+  };
+  current = stroke;
+  strokes.push(stroke);
+  if (stroke.wasPlaying) {
+    player.pauseVideo();
+    const count = loadCount;
+    setTimeout(() => {
+      if (stroke.stopMs !== null || stroke.stopNote) return;
+      if (count !== loadCount || current !== stroke) stroke.stopNote = '沒有等到停住';
+      else if (playerState() === 2) stroke.stopNote = '是停著的，但是沒量到多久';
+      else stroke.stopNote = '3 秒內沒有停住';
+      renderLog();
+    }, STOP_WAIT);
+  }
+  renderLog();
+}
+
+function endStroke() {
+  const stroke = current;
+  if (!stroke || stroke.upAt !== null) return;
+  stroke.upAt = performance.now();
+  const count = loadCount;
+  if (stroke.wasPlaying) player.playVideo();
+  setTimeout(() => {
+    if (stroke.resumeMs !== null || stroke.resumeNote) return;
+    const playing = count === loadCount && current === stroke && playerState() === 1;
+    if (stroke.wasPlaying) {
+      stroke.resumeNote = playing ? '放開以後是播放中，但是沒量到多久' : '放開以後 5 秒內沒有繼續播';
+    } else {
+      stroke.resumeNote = playing ? '放開以後自己播了（不應該）' : '放開以後沒有自己播';
+    }
+    renderLog();
+  }, stroke.wasPlaying ? RESUME_WAIT : 1000);
+  renderLog();
+}
+
+const pad = $('pad');
+const ink = pad.getContext('2d');
+
+function sizePad() {
+  const ratio = window.devicePixelRatio || 1;
+  const width = Math.round(pad.clientWidth * ratio);
+  const height = Math.round(pad.clientHeight * ratio);
+  if (pad.width === width && pad.height === height) return;
+  pad.width = width;
+  pad.height = height;
+  ink.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ink.lineWidth = 4;
+  ink.lineCap = 'round';
+  ink.strokeStyle = '#1d4ed8';
+}
+
+function pointOf(event) {
+  const box = pad.getBoundingClientRect();
+  return { x: event.clientX - box.left - pad.clientLeft, y: event.clientY - box.top - pad.clientTop };
+}
+
+function drawTo(point) {
+  ink.beginPath();
+  ink.moveTo(lastPoint.x, lastPoint.y);
+  ink.lineTo(point.x, point.y);
+  ink.stroke();
+  lastPoint = point;
+}
+
+pad.addEventListener('pointerdown', (event) => {
+  if (activePointer !== null || event.button !== 0) return;
+  activePointer = event.pointerId;
+  beginStroke();
+  pad.setPointerCapture(event.pointerId);
+  lastPoint = pointOf(event);
+  drawTo(lastPoint);
+});
+
+pad.addEventListener('pointermove', (event) => {
+  if (event.pointerId === activePointer) drawTo(pointOf(event));
+});
+
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  pad.addEventListener(type, (event) => {
+    if (event.pointerId !== activePointer) return;
+    activePointer = null;
+    endStroke();
+  });
+}
+
+for (const type of ['touchstart', 'touchmove']) {
+  pad.addEventListener(type, (event) => event.preventDefault(), { passive: false });
+}
+pad.addEventListener('contextmenu', (event) => event.preventDefault());
+
+function resultText() {
+  return [
+    '影片小試驗結果',
+    `瀏覽器：${navigator.userAgent}`,
+    `螢幕：${screen.width} × ${screen.height}，網頁：${innerWidth} × ${innerHeight}，倍率 ${devicePixelRatio}`,
+    '',
+    `每一筆（共 ${strokes.length} 筆）：`,
+    ...(strokes.length ? strokes.map((stroke, index) => `${index + 1}. ${strokeText(stroke)}`) : ['沒有']),
+    '',
+    '放不進來的原因：',
+    ...(errors.length ? errors.map((message, index) => `${index + 1}. ${message}`) : ['沒有']),
+  ].join('\n');
+}
+
+$('copy').addEventListener('click', async () => {
+  const text = resultText();
+  try {
+    await navigator.clipboard.writeText(text);
+    $('fallback').hidden = true;
+    $('copied').textContent = '複製好了';
+  } catch {
+    $('fallback').value = text;
+    $('fallback').hidden = false;
+    $('fallback').select();
+    $('copied').textContent = '不能自動複製，請把下面的字選起來複製';
+  }
+});
+
+$('load').addEventListener('click', loadVideo);
+$('url').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && !event.isComposing) loadVideo();
+});
+window.addEventListener('resize', sizePad);
+sizePad();
+
+setInterval(() => {
+  if (!ready) return;
+  $('state').textContent = STATE_TEXT[playerState()] || '還沒開始';
+  $('time').textContent = formatTime(player.getCurrentTime());
+}, 100);
+</script>
+</body>
+</html>
