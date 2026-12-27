@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 772 1002" width="772" height="1002" font-family="'Noto Sans TC','Noto Sans CJK TC','PingFang TC','Microsoft JhengHei',sans-serif" font-size="13">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#333"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/><text x="16" y="20" font-weight="bold" font-size="15">U9 設賽制</text>
+<rect x="16" y="28" width="740" height="966" fill="none" stroke="#888"/><line x1="16" x2="756" y1="52" y2="52" stroke="#888"/>
+<text x="147" y="45" text-anchor="middle" font-weight="bold">懂排球的人</text>
+<line x1="278" x2="278" y1="28" y2="994" stroke="#888"/>
+<text x="517" y="45" text-anchor="middle" font-weight="bold">app</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="144,83 144,128"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="144,160 144,191"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="144,413 144,455"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="408,685 408,720"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" stroke-dasharray="5 4" marker-end="url(#a)" points="408,752 408,792"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" stroke-dasharray="5 4" marker-end="url(#a)" points="408,824 408,864"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="408,896 408,933"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="534,584 624,584 624,656"/>
+<rect x="542" y="587" width="128" height="32" fill="#fff" fill-opacity=".85"/>
+<text x="544" y="600" fill="#8a3b12">[說不通，例如最多</text>
+<text x="544" y="616" fill="#8a3b12">幾分比一局幾分還少]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="520,598 520,672 421,672"/>
+<rect x="458" y="605" width="58" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="460" y="618" fill="#8a3b12">[說得通]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="144,241 144,288 520,288 520,306"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="506,320 144,320 144,387"/>
+<rect x="402" y="301" width="97" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="404" y="314" fill="#8a3b12">[特殊比賽規則]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="144,505 144,552 520,552 520,570"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="520,334 520,344 408,344 408,659"/>
+<rect x="524" y="339" width="115" height="32" fill="#fff" fill-opacity=".85"/>
+<text x="526" y="352" fill="#8a3b12">[三局兩勝、五局三</text>
+<text x="526" y="368" fill="#8a3b12">勝]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="624,688 624,696 240,696 240,400 157,400"/>
+<circle cx="144" cy="72" r="10" fill="#222"/>
+<rect x="100" y="128" width="87" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="144" y="149" text-anchor="middle">選一支隊伍</text>
+<rect x="62" y="191" width="165" height="50" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="144" y="212" text-anchor="middle">選三局兩勝、五局三勝或</text>
+<text x="144" y="230" text-anchor="middle">特殊比賽規則</text>
+<path d="M520 306.0L534.0 320L520 334.0L506.0 320Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<text x="531" y="306" font-weight="600">選的是哪一種？</text>
+<path d="M144 387.0L157.0 400L144 413.0L131.0 400Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<rect x="62" y="455" width="165" height="50" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="144" y="476" text-anchor="middle">填打幾局、一局幾分、決</text>
+<text x="144" y="494" text-anchor="middle">勝局幾分、最多幾分</text>
+<path d="M520 570.0L534.0 584L520 598.0L506.0 584Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<text x="531" y="570" font-weight="600">填的說得通嗎？</text>
+<rect x="561" y="656" width="126" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="624" y="677" text-anchor="middle">說清楚哪一格不對</text>
+<path d="M408 659.0L421.0 672L408 685.0L395.0 672Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<rect x="371" y="720" width="74" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="408" y="741" text-anchor="middle">存下賽制</text>
+<rect x="358" y="792" width="100" height="32" rx="0" fill="#FFF7E0" stroke="#3B5B8C"/>
+<text x="408" y="813" text-anchor="middle" text-decoration="underline">隊伍（賽制）</text>
+<rect x="345" y="864" width="126" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="408" y="885" text-anchor="middle">顯示現在照哪一種</text>
+<circle cx="408" cy="944" r="11" fill="#fff" stroke="#222" stroke-width="1.5"/><circle cx="408" cy="944" r="6.5" fill="#222"/>
+</svg>

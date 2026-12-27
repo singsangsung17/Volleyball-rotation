@@ -1,0 +1,83 @@
+@startuml
+skinparam defaultFontName "Noto Sans CJK TC"
+skinparam shadowing false
+skinparam ArrowColor #333333
+hide footbox
+skinparam sequence {
+LifeLineBorderColor #888888
+ParticipantBackgroundColor #EAF1FB
+ParticipantBorderColor #3B5B8C
+ActorBackgroundColor #EAF1FB
+ActorBorderColor #3B5B8C
+ReferenceBackgroundColor #FFF7E0
+ReferenceHeaderBackgroundColor #FFF7E0
+GroupBackgroundColor #F2F2F2
+}
+skinparam maxMessageSize 210
+mainframe **sd U7 看這一局的結果**
+actor "看結果的人" as L
+actor "懂排球的人" as K
+participant "<u>:畫面</u>" as S
+participant "<u>:一局</u>" as G
+participant "<u>:上場的人</u>" as P
+participant "<u>:換人</u>" as C
+participant "<u>:一球</u>" as R
+participant "<u>:一下</u>" as D
+activate L #DDE6F3
+activate K #DDE6F3
+activate S #DDE6F3
+L -> S : 選一局(哪一局)
+alt 改名稱
+L -> S : 改名稱(新的名稱)
+S -> G : 改名稱(新的名稱)
+activate G #DDE6F3
+deactivate G
+else 刪掉
+L -> S : 刪掉這一局()
+S --> L : 真的要刪嗎
+L -> S : 選要或不要(哪一個)
+opt 要
+S -> G : 刪掉一局()
+destroy G
+end
+else 看結果
+loop 第一次看，或剛改過、補過
+create participant "<u>:戰報</u>" as N
+S -> N : 算數字(哪一局)
+activate N #DDE6F3
+N -> G : 讀整局(哪一局)
+activate G #DDE6F3
+G -> P : 讀上場的人()
+activate P #DDE6F3
+deactivate P
+G -> C : 讀換人()
+activate C #DDE6F3
+deactivate C
+G -> R : 打開一球()
+activate R #DDE6F3
+R -> D : 讀這一下()
+activate D #DDE6F3
+deactivate D
+deactivate R
+G -> G : 算比分和輪轉()
+G --> N : 整局
+deactivate G
+opt 整局都整球補完了
+N -> N : 算比例()
+end
+N --> S : 數字、用幾球算的、是哪幾球
+deactivate N
+S --> L : 六個人、陣形、四個數字、每一輪、每個人
+opt 有覺得怪的
+L -> S : 點那個數字(哪一個)
+S --> L : 是哪幾球
+ref over K,G
+記錯了用 U4 改，想知道原因用 U8 補
+end ref
+end
+end
+end
+deactivate S
+deactivate L
+deactivate K
+@enduml

@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1034 1674" width="1034" height="1674" font-family="'Noto Sans TC','Noto Sans CJK TC','PingFang TC','Microsoft JhengHei',sans-serif" font-size="13">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#333"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/><text x="16" y="20" font-weight="bold" font-size="15">U10 填一球的結果</text>
+<rect x="16" y="28" width="1002" height="1638" fill="none" stroke="#888"/><line x1="16" x2="1018" y1="52" y2="52" stroke="#888"/>
+<text x="255" y="45" text-anchor="middle" font-weight="bold">記的人</text>
+<line x1="494" x2="494" y1="28" y2="1666" stroke="#888"/>
+<text x="625" y="45" text-anchor="middle" font-weight="bold">app</text>
+<line x1="756" x2="756" y1="28" y2="1666" stroke="#888"/>
+<text x="887" y="45" text-anchor="middle" font-weight="bold">YouTube</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="256,83 256,128"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="624,397 624,440"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="624,472 624,504"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" stroke-dasharray="5 4" marker-end="url(#a)" points="624,536 624,576"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" stroke-dasharray="5 4" marker-end="url(#a)" points="624,608 624,648"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="624,680 624,738"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="624,766 624,827"/>
+<rect x="505" y="774" width="115" height="32" fill="#fff" fill-opacity=".85"/>
+<text x="507" y="787" fill="#8a3b12">[我們打下的、我們</text>
+<text x="507" y="803" fill="#8a3b12">送的、被打下的]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="624,853 624,888"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" stroke-dasharray="5 4" marker-end="url(#a)" points="624,1192 624,1224"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" stroke-dasharray="5 4" marker-end="url(#a)" points="624,1256 624,1299"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="624,1325 624,1386"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="624,1565 624,1605"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="270,1000 360,1000 360,1071"/>
+<rect x="278" y="1003" width="123" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="280" y="1016" fill="#8a3b12">[看得出，不在上面]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="242,1000 144,1000 144,1080"/>
+<rect x="125" y="981" width="110" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="127" y="994" fill="#8a3b12">[看得出，在場上]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="638,232 888,232 888,304"/>
+<rect x="646" y="235" width="45" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="648" y="248" fill="#8a3b12">[在播]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="888,336 888,384 637,384"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="638,1400 888,1400 888,1472"/>
+<rect x="646" y="1403" width="32" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="648" y="1416" fill="#8a3b12">[是]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="888,1504 888,1552 637,1552"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="624,246 624,371"/>
+<rect x="628" y="254" width="123" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="630" y="267" fill="#8a3b12">[停著，或沒放影片]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="624,1414 624,1539"/>
+<rect x="628" y="1422" width="45" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="630" y="1435" fill="#8a3b12">[不是]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="256,160 256,200 624,200 624,218"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="624,920 624,928 256,928 256,986"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="144,1112 144,1144 624,1144 624,1160"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="256,1014 256,1312 611,1312"/>
+<rect x="137" y="1147" width="115" height="32" fill="#fff" fill-opacity=".85"/>
+<text x="139" y="1160" fill="#8a3b12">[看不出，或直接記</text>
+<text x="139" y="1176" fill="#8a3b12">下一球]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="638,752 688,752 688,1312 637,1312"/>
+<rect x="645" y="755" width="115" height="32" fill="#fff" fill-opacity=".85"/>
+<text x="647" y="768" fill="#8a3b12">[對方送的，或只知</text>
+<text x="647" y="784" fill="#8a3b12">道誰得分]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="360,1121 360,1168 448,1168 448,840 611,840"/>
+<circle cx="256" cy="72" r="10" fill="#222"/>
+<rect x="221" y="128" width="70" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="256" y="149" text-anchor="middle">按一格</text>
+<path d="M624 218.0L638.0 232L624 246.0L610.0 232Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<text x="635" y="218" font-weight="600">影片在播嗎？</text>
+<rect x="851" y="304" width="74" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="888" y="325" text-anchor="middle">停在這裡</text>
+<path d="M624 371.0L637.0 384L624 397.0L611.0 384Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<rect x="561" y="440" width="126" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="624" y="461" text-anchor="middle">算這一球誰在場上</text>
+<rect x="542" y="504" width="165" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="624" y="525" text-anchor="middle">存這一球，名字先不確定</text>
+<rect x="554" y="576" width="139" height="32" rx="0" fill="#FFF7E0" stroke="#3B5B8C"/>
+<text x="624" y="597" text-anchor="middle" text-decoration="underline">一球（名字不確定）</text>
+<rect x="568" y="648" width="113" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="624" y="669" text-anchor="middle">重算比分和輪轉</text>
+<path d="M624 738.0L638.0 752L624 766.0L610.0 752Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<text x="635" y="738" font-weight="600">按的是哪一格？</text>
+<path d="M624 827.0L637.0 840L624 853.0L611.0 840Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<rect x="568" y="888" width="113" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="624" y="909" text-anchor="middle">照那一格問是誰</text>
+<path d="M256 986.0L270.0 1000L256 1014.0L242.0 1000Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<text x="267" y="986" font-weight="600">看得出是誰嗎？</text>
+<rect x="109" y="1080" width="70" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="144" y="1101" text-anchor="middle">點名字</text>
+<rect x="589" y="1160" width="70" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="624" y="1181" text-anchor="middle">存名字</text>
+<rect x="568" y="1224" width="113" height="32" rx="0" fill="#FFF7E0" stroke="#3B5B8C"/>
+<text x="624" y="1245" text-anchor="middle" text-decoration="underline">一球（有名字）</text>
+<rect x="282" y="1071" width="155" height="50" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="360" y="1092" text-anchor="middle">用 U3 換人，從這一球</text>
+<text x="360" y="1110" text-anchor="middle">開始</text>
+<path d="M624 1299.0L637.0 1312L624 1325.0L611.0 1312Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<path d="M624 1386.0L638.0 1400L624 1414.0L610.0 1400Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<text x="635" y="1386" font-weight="600">影片是剛才停的嗎？</text>
+<rect x="853" y="1472" width="70" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="888" y="1493" text-anchor="middle">繼續播</text>
+<path d="M624 1539.0L637.0 1552L624 1565.0L611.0 1552Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<circle cx="624" cy="1616" r="11" fill="#fff" stroke="#222" stroke-width="1.5"/><circle cx="624" cy="1616" r="6.5" fill="#222"/>
+</svg>

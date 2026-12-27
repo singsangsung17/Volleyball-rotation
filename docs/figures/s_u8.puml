@@ -1,0 +1,154 @@
+@startuml
+skinparam defaultFontName "Noto Sans CJK TC"
+skinparam shadowing false
+skinparam ArrowColor #333333
+hide footbox
+skinparam sequence {
+LifeLineBorderColor #888888
+ParticipantBackgroundColor #EAF1FB
+ParticipantBorderColor #3B5B8C
+ActorBackgroundColor #EAF1FB
+ActorBorderColor #3B5B8C
+ReferenceBackgroundColor #FFF7E0
+ReferenceHeaderBackgroundColor #FFF7E0
+GroupBackgroundColor #F2F2F2
+}
+skinparam maxMessageSize 210
+mainframe **sd U8 補細節**
+actor "懂排球的人" as K
+participant "<u>:畫面</u>" as S
+participant "<u>:記的人</u>" as W
+participant "<u>:一局</u>" as G
+participant "<u>:一球</u>" as R
+participant "<u>:影片</u>" as V
+participant "«actor»\nYouTube" as Y #FFFFFF
+activate K #DDE6F3
+activate S #DDE6F3
+opt 還沒選自己是誰
+K -> S : 選自己是誰(名字)
+S -> W : 看得到什麼()
+activate W #DDE6F3
+W --> S : 看得到哪些按鈕
+deactivate W
+end
+K -> S : 挑一球(哪一球)
+opt 有放影片
+S -> G : 從哪裡開始播(哪一球)
+activate G #DDE6F3
+G --> S : 第幾支、幾分幾秒
+deactivate G
+S -> V : 拉到(幾分幾秒)
+activate V #DDE6F3
+V -> Y : 拉到(幾分幾秒)
+activate Y #DDE6F3
+deactivate Y
+deactivate V
+S -> V : 播()
+activate V #DDE6F3
+V -> Y : 播()
+activate Y #DDE6F3
+deactivate Y
+deactivate V
+end
+S -> G : 算誰在場上(那一球)
+activate G #DDE6F3
+G --> S : 六個人、誰舉球
+deactivate G
+S -> R : 給已經知道的人()
+activate R #DDE6F3
+R --> S : 按的是哪一格、發球的人、點過名字的人
+deactivate R
+S --> K : 先填這些人，其他空著
+K -> S : 選最後一波或整球(哪一種)
+loop 還沒補完，也沒說先不補了
+K -> S : 點、畫，或按跳過(哪一種)
+opt 影片在播
+S -> V : 停()
+activate V #DDE6F3
+V -> Y : 停()
+activate Y #DDE6F3
+deactivate Y
+deactivate V
+end
+create participant "<u>:上一步</u>" as U
+S -> U : 記住(現在的樣子)
+activate U #DDE6F3
+S -[hidden]> U
+deactivate U
+S -> R : 收下一下(哪一種、誰、誰補的)
+activate R #DDE6F3
+create participant "<u>:一下</u>" as D
+R -> D : 新增一下(哪一種、誰)
+activate D #DDE6F3
+R -[hidden]> D
+deactivate D
+opt 第一球接起來了
+create participant "<u>:一下</u>" as D2
+R -> D2 : 新增一下(舉球、先填的人或空著)
+activate D2 #DDE6F3
+R -[hidden]> D2
+deactivate D2
+end
+R --> S : 算在誰身上、接下來等什麼
+deactivate R
+S --> K : 算在誰身上
+opt 要改人，或按不到位、難球、處理球
+K -> S : 點一下改(改成什麼)
+create participant "<u>:上一步</u>" as U3
+S -> U3 : 記住(現在的樣子)
+activate U3 #DDE6F3
+S -[hidden]> U3
+deactivate U3
+S -> D : 改這一下(改成什麼)
+activate D #DDE6F3
+deactivate D
+end
+opt 影片是剛才停的
+S -> V : 播()
+activate V #DDE6F3
+V -> Y : 播()
+activate Y #DDE6F3
+deactivate Y
+deactivate V
+end
+end
+alt 先不補了
+S -> R : 標成補到哪裡(一部分)
+activate R #DDE6F3
+deactivate R
+else 補完了
+S -> R : 填上不確定的()
+activate R #DDE6F3
+deactivate R
+loop 還沒對過，或不一樣
+S -> R : 跟細節對()
+activate R #DDE6F3
+R --> S : 一樣，或不一樣
+deactivate R
+opt 不一樣
+S --> K : 兩邊都顯示，問哪一邊對
+ref over K,G
+結果記錯用 U4 改，細節點錯就回去再補
+end ref
+end
+end
+S -> R : 標成補到哪裡(最後一波或整球)
+activate R #DDE6F3
+deactivate R
+end
+opt 想清掉細節重來
+K -> S : 清掉細節()
+create participant "<u>:上一步</u>" as U4
+S -> U4 : 記住(現在的樣子)
+activate U4 #DDE6F3
+S -[hidden]> U4
+deactivate U4
+S -> R : 清掉細節()
+activate R #DDE6F3
+R -> D : 刪掉這一下()
+destroy D
+deactivate R
+end
+deactivate S
+deactivate K
+@enduml

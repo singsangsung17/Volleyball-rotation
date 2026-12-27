@@ -1,0 +1,64 @@
+@startuml
+skinparam defaultFontName "Noto Sans CJK TC"
+skinparam shadowing false
+skinparam ArrowColor #333333
+hide circle
+skinparam classAttributeIconSize 0
+skinparam class {
+BackgroundColor #EAF1FB
+BorderColor #3B5B8C
+HeaderFontStyle bold
+}
+skinparam nodesep 45
+skinparam ranksep 55
+title 類別圖二：畫面、戰報、備份跟誰有關（格子裡的內容看類別圖一）
+class "                                                                                                              畫面                                                                                                              " as 畫面 {
+  --
+  +收下按的()
+  +顯示()
+}
+class "戰報" as 戰報 {
+  -/四個數字 : 數字
+  -/每個人得幾分失幾分 : 數字
+  -/比例 : 百分比
+  --
+  +算數字()
+  +算比例()
+}
+class "備份" as 備份 {
+  -上次什麼時候備份 : 日期和時間
+  -檔名 : 文字
+  --
+  +存成檔案()
+  +還原備份()
+}
+class "隊伍" as 隊伍 {
+}
+class "一局" as 一局 {
+}
+class "影片" as 影片 {
+}
+class "記的人" as 記的人 {
+}
+class "一球" as 一球 {
+}
+class "一下" as 一下 {
+}
+class "換人" as 換人 {
+}
+class "上一步" as 上一步 {
+}
+畫面 "1" -- "0..*" 隊伍 : 設定
+畫面 "1" -- "0..*" 一局 : 記和看
+畫面 "1" -up- "0..*" 影片 : 播和停
+畫面 "1" -up- "0..1" 記的人 : 現在是誰在用
+畫面 "1" -up- "0..*" 一球 : 打開和補
+畫面 "1" -up- "0..*" 一下 : 改
+畫面 "1" -up- "0..*" 換人 : 改
+畫面 "1" -up- "0..*" 上一步 : 退回去
+畫面 "1" -- "0..1" 戰報 : 顯示
+畫面 "1" -- "0..1" 備份 : 存成檔案
+戰報 "0..1" -- "1" 一局 : 算
+備份 "0..*" -- "1..*" 隊伍 : 存了
+備份 "0..*" -- "0..*" 一局 : 存了
+@enduml

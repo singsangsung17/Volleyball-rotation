@@ -1,0 +1,99 @@
+@startuml
+skinparam defaultFontName "Noto Sans CJK TC"
+skinparam shadowing false
+skinparam ArrowColor #333333
+hide footbox
+skinparam sequence {
+LifeLineBorderColor #888888
+ParticipantBackgroundColor #EAF1FB
+ParticipantBorderColor #3B5B8C
+ActorBackgroundColor #EAF1FB
+ActorBorderColor #3B5B8C
+ReferenceBackgroundColor #FFF7E0
+ReferenceHeaderBackgroundColor #FFF7E0
+GroupBackgroundColor #F2F2F2
+}
+skinparam maxMessageSize 210
+mainframe **sd U4 改記錯的球**
+actor "記的人" as A
+participant "<u>:畫面</u>" as S
+participant "<u>:一局</u>" as G
+participant "<u>:換人</u>" as C
+participant "<u>:一球</u>" as R
+participant "<u>:一下</u>" as D
+activate A #DDE6F3
+activate S #DDE6F3
+loop 還有球要改
+A -> S : 找到那一球(哪一球)
+S -> R : 打開一球()
+activate R #DDE6F3
+R -> D : 讀這一下()
+activate D #DDE6F3
+D --> R : 細節
+deactivate D
+R --> S : 結果、細節、各算誰的
+deactivate R
+S --> A : 結果、細節、各算誰的
+create participant "<u>:上一步</u>" as U
+S -> U : 記住(改以前的樣子)
+activate U #DDE6F3
+S -[hidden]> U
+deactivate U
+alt 要改
+A -> S : 改結果、名字或細節(改成什麼)
+S -> G : 改一球(哪一球、改成什麼)
+activate G #DDE6F3
+G -> R : 改結果(改成什麼)
+activate R #DDE6F3
+opt 也改了細節
+R -> D : 改這一下(改成什麼)
+activate D #DDE6F3
+deactivate D
+end
+deactivate R
+opt 有補細節
+G -> R : 跟細節對()
+activate R #DDE6F3
+R --> G : 一樣，或不一樣
+deactivate R
+end
+G --> S : 改好了，或跟細節哪裡不一樣
+deactivate G
+else 多記的，要刪掉
+A -> S : 刪掉這一球(哪一球)
+S -> G : 刪一球(哪一球)
+activate G #DDE6F3
+opt 有換人從這一球開始
+G -> C : 改從哪一球開始(後面那一球)
+activate C #DDE6F3
+deactivate C
+end
+G -> R : 刪掉這一球()
+activate R #DDE6F3
+R -> D : 刪掉這一下()
+destroy D
+destroy R
+G --> S : 刪好了
+deactivate G
+end
+S -> G : 重算是誰(從這一球)
+activate G #DDE6F3
+G -> G : 算比分和輪轉()
+G -> G : 找對不起來的球()
+G -> G : 看打完沒()
+G --> S : 改之前、改之後、哪幾球要看一下、打完沒有變
+deactivate G
+S --> A : 改之前、改之後、哪幾球要看一下、打完沒有變
+opt 不對
+A -> S : 退回改以前的樣子()
+S -> U : 退回去()
+activate U #DDE6F3
+U -> G : 還原一局(改以前的樣子)
+activate G #DDE6F3
+deactivate G
+deactivate U
+end
+end
+deactivate S
+deactivate A
+@enduml

@@ -1,0 +1,63 @@
+@startuml
+skinparam defaultFontName "Noto Sans CJK TC"
+skinparam shadowing false
+skinparam ArrowColor #333333
+hide footbox
+skinparam sequence {
+LifeLineBorderColor #888888
+ParticipantBackgroundColor #EAF1FB
+ParticipantBorderColor #3B5B8C
+ActorBackgroundColor #EAF1FB
+ActorBorderColor #3B5B8C
+ReferenceBackgroundColor #FFF7E0
+ReferenceHeaderBackgroundColor #FFF7E0
+GroupBackgroundColor #F2F2F2
+}
+skinparam maxMessageSize 210
+mainframe **sd U5 補漏記的球**
+actor "記的人" as A
+participant "<u>:畫面</u>" as S
+participant "<u>:一局</u>" as G
+participant "<u>:影片</u>" as V
+participant "«actor»\nYouTube" as Y #FFFFFF
+activate A #DDE6F3
+activate S #DDE6F3
+loop 還有漏掉的球
+opt 有放影片
+A -> S : 選漏掉的那一球大概在哪(幾分幾秒)
+S -> V : 拉到(幾分幾秒)
+activate V #DDE6F3
+V -> Y : 拉到(幾分幾秒)
+activate Y #DDE6F3
+deactivate Y
+deactivate V
+end
+A -> S : 選補在哪一球後面(哪一球)
+create participant "<u>:上一步</u>" as U
+S -> U : 記住(補以前的樣子)
+activate U #DDE6F3
+S -[hidden]> U
+deactivate U
+ref over A,Y
+U10 填一球的結果，放在選好的位置
+end ref
+S -> G : 重算是誰(從這一球)
+activate G #DDE6F3
+G -> G : 找對不起來的球()
+G -> G : 看打完沒()
+G --> S : 補之前、補之後、哪幾球要看一下、打完沒有變
+deactivate G
+S --> A : 補之前、補之後、哪幾球要看一下、打完沒有變
+opt 這一球不要留
+A -> S : 退回補以前的樣子()
+S -> U : 退回去()
+activate U #DDE6F3
+U -> G : 還原一局(補以前的樣子)
+activate G #DDE6F3
+deactivate G
+deactivate U
+end
+end
+deactivate S
+deactivate A
+@enduml

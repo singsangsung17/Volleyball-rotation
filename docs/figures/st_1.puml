@@ -1,0 +1,36 @@
+@startuml
+skinparam defaultFontName "Noto Sans CJK TC"
+skinparam shadowing false
+skinparam ArrowColor #333333
+skinparam state {
+BackgroundColor #EAF1FB
+BorderColor #3B5B8C
+}
+title 狀態圖一：一球，從記下來到刪掉
+state "已經存了" as Z {
+state "等名字" as W
+state "沒問題" as OK {
+state "記好結果" as R
+state "只補了一部分" as P
+state "補了最後一波" as L
+state "整球補完" as F
+R --> P : 收下一下
+P --> L : 標成補到哪裡 [最後一波]
+P --> F : 標成補到哪裡 [整球]
+L --> P : 收下一下 [再往前補]
+F --> P : 收下一下 [回去改]
+}
+state "要看一下" as X
+[*] --> W : 記下結果 [要問名字]
+[*] --> R : 記下結果 [不用問名字]
+W --> R : 存名字
+W --> R : 加一球 [沒點名字，記成不確定]
+P --> R : 清掉細節
+L --> R : 清掉細節
+F --> R : 清掉細節
+OK --> X : 重算這一球是誰 [對不起來]
+X --> OK[H] : 改結果 [對得起來]
+X --> OK[H] : 重算這一球是誰 [對得起來了]
+}
+Z --> [*] : 刪掉這一球
+@enduml

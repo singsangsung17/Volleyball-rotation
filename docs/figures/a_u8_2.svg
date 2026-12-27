@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2068 1098" width="2068" height="1098" font-family="'Noto Sans TC','Noto Sans CJK TC','PingFang TC','Microsoft JhengHei',sans-serif" font-size="13">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#333"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/><text x="16" y="20" font-weight="bold" font-size="15">U8-2 第二球算誰的</text>
+<rect x="16" y="28" width="2036" height="1062" fill="none" stroke="#888"/><line x1="16" x2="2052" y1="52" y2="52" stroke="#888"/>
+<text x="795" y="45" text-anchor="middle" font-weight="bold">懂排球的人</text>
+<line x1="1574" x2="1574" y1="28" y2="1090" stroke="#888"/>
+<text x="1813" y="45" text-anchor="middle" font-weight="bold">app</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="1816,83 1816,162"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="576,349 576,410"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="144,654 144,712"/>
+<rect x="148" y="661" width="115" height="32" fill="#fff" fill-opacity=".85"/>
+<text x="150" y="674" fill="#8a3b12">[不對或空著，看得</text>
+<text x="150" y="690" fill="#8a3b12">出是誰]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="576,744 576,810"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="1704,928 1704,963"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="1704,989 1704,1029"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="360,542 360,624"/>
+<rect x="364" y="549" width="84" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="366" y="562" fill="#8a3b12">[直接打過去]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="904,542 904,624"/>
+<rect x="908" y="549" width="115" height="32" fill="#fff" fill-opacity=".85"/>
+<text x="910" y="562" fill="#8a3b12">[第一球太歪，誰都</text>
+<text x="910" y="578" fill="#8a3b12">救不到]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="576,653 576,712"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="1830,176 1920,176 1920,248"/>
+<rect x="1838" y="179" width="32" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="1840" y="192" fill="#8a3b12">[是]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="1210,640 1120,640 1120,712"/>
+<rect x="1132" y="621" width="71" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="1134" y="634" fill="#8a3b12">[球還在打]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="1802,176 1704,176 1704,248"/>
+<rect x="1750" y="157" width="45" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="1752" y="170" fill="#8a3b12">[不是]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="1238,640 1336,640 1336,712"/>
+<rect x="1246" y="643" width="97" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="1248" y="656" fill="#8a3b12">[對方沒救起來]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="1920,928 1920,976 1717,976"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="562,424 360,424 360,514"/>
+<rect x="523" y="405" width="32" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="525" y="418" fill="#8a3b12">[有]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="346,528 144,528 144,626"/>
+<rect x="268" y="509" width="71" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="270" y="522" fill="#8a3b12">[舉起來了]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="374,528 576,528 576,627"/>
+<rect x="483" y="493" width="128" height="32" fill="#fff" fill-opacity=".85"/>
+<text x="485" y="506" fill="#8a3b12">[沒救起來、連擊，</text>
+<text x="485" y="522" fill="#8a3b12">或舉壞了沒人打得到]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="918,528 1224,528 1224,626"/>
+<rect x="926" y="531" width="110" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="928" y="544" fill="#8a3b12">[第一球直接過網]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="590,424 904,424 904,514"/>
+<rect x="598" y="427" width="45" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="600" y="440" fill="#8a3b12">[沒有]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="890,528 576,528 576,627"/>
+<rect x="767" y="493" width="115" height="32" fill="#fff" fill-opacity=".85"/>
+<text x="769" y="506" fill="#8a3b12">[救得到，但是沒人</text>
+<text x="769" y="522" fill="#8a3b12">去]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="1704,744 1704,816 1784,816 1784,976 1717,976"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="1920,744 1920,752 1776,752 1776,976 1717,976"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="1336,744 1336,976 1691,976"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="1704,280 1704,336 589,336"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="590,824 1704,824 1704,896"/>
+<rect x="598" y="827" width="58" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="600" y="840" fill="#8a3b12">[一個人]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="1120,744 1120,944 1704,944 1704,963"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="1920,280 1920,288 576,288 576,323"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="576,838 576,880 1920,880 1920,896"/>
+<rect x="580" y="845" width="45" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="582" y="858" fill="#8a3b12">[全隊]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="158,640 168,640 168,696 1704,696 1704,712"/>
+<rect x="184" y="699" width="115" height="32" fill="#fff" fill-opacity=".85"/>
+<text x="186" y="712" fill="#8a3b12">[不對或空著，看不</text>
+<text x="186" y="728" fill="#8a3b12">出是誰]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="360,656 360,672 1920,672 1920,712"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="904,656 904,936 1704,936 1704,963"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="144,744 144,968 1672,968 1672,976 1691,976"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="130,640 96,640 96,960 1664,960 1664,976 1691,976"/>
+<rect x="92" y="621" width="32" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="94" y="634" fill="#8a3b12">[對]</text>
+<circle cx="1816" cy="72" r="10" fill="#222"/>
+<path d="M1816 162.0L1830.0 176L1816 190.0L1802.0 176Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<text x="1827" y="145" font-weight="600">第一球是舉球員接的</text>
+<text x="1827" y="162" font-weight="600">嗎？</text>
+<rect x="1641" y="248" width="126" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="1704" y="269" text-anchor="middle">先填場上的舉球員</text>
+<rect x="1885" y="248" width="70" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="1920" y="269" text-anchor="middle">先空著</text>
+<path d="M576 323.0L589.0 336L576 349.0L563.0 336Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<path d="M576 410.0L590.0 424L576 438.0L562.0 424Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<text x="587" y="410" font-weight="600">第二球有人碰到嗎？</text>
+<path d="M360 514.0L374.0 528L360 542.0L346.0 528Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<text x="371" y="514" font-weight="600">碰到以後怎麼樣？</text>
+<path d="M904 514.0L918.0 528L904 542.0L890.0 528Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<text x="915" y="514" font-weight="600">為什麼沒有？</text>
+<path d="M576 627.0L589.0 640L576 653.0L563.0 640Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<path d="M144 626.0L158.0 640L144 654.0L130.0 640Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<text x="155" y="626" font-weight="600">填的人對嗎？</text>
+<rect x="109" y="712" width="70" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="144" y="733" text-anchor="middle">點是誰</text>
+<rect x="1641" y="712" width="126" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="1704" y="733" text-anchor="middle">標成「沒點是誰」</text>
+<rect x="304" y="624" width="113" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="360" y="645" text-anchor="middle">記成那個人攻擊</text>
+<rect x="1883" y="712" width="74" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="1920" y="733" text-anchor="middle">拿掉舉球</text>
+<path d="M1224 626.0L1238.0 640L1224 654.0L1210.0 640Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<text x="1235" y="626" font-weight="600">直接過網以後呢？</text>
+<rect x="1064" y="712" width="113" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="1120" y="733" text-anchor="middle">按「一傳過網」</text>
+<rect x="1266" y="712" width="139" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="1336" y="733" text-anchor="middle">按「一傳過網得分」</text>
+<rect x="828" y="624" width="152" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="904" y="645" text-anchor="middle">把第一球改成沒接起來</text>
+<rect x="532" y="712" width="87" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="576" y="733" text-anchor="middle">按舉球失誤</text>
+<path d="M576 810.0L590.0 824L576 838.0L562.0 824Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<text x="587" y="810" font-weight="600">算誰的？</text>
+<rect x="1641" y="896" width="126" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="1704" y="917" text-anchor="middle">算那個人舉球失誤</text>
+<rect x="1883" y="896" width="74" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="1920" y="917" text-anchor="middle">算全隊的</text>
+<path d="M1704 963.0L1717.0 976L1704 989.0L1691.0 976Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<circle cx="1704" cy="1040" r="11" fill="#fff" stroke="#222" stroke-width="1.5"/><circle cx="1704" cy="1040" r="6.5" fill="#222"/>
+</svg>

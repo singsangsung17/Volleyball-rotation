@@ -1,0 +1,123 @@
+@startuml
+skinparam defaultFontName "Noto Sans CJK TC"
+skinparam shadowing false
+skinparam ArrowColor #333333
+hide footbox
+skinparam sequence {
+LifeLineBorderColor #888888
+ParticipantBackgroundColor #EAF1FB
+ParticipantBorderColor #3B5B8C
+ActorBackgroundColor #EAF1FB
+ActorBorderColor #3B5B8C
+ReferenceBackgroundColor #FFF7E0
+ReferenceHeaderBackgroundColor #FFF7E0
+GroupBackgroundColor #F2F2F2
+}
+skinparam maxMessageSize 210
+mainframe **sd U1 開始記一局**
+actor "懂排球的人" as K
+actor "記的人" as A
+participant "<u>:畫面</u>" as S
+participant "<u>:記的人</u>" as W
+participant "<u>:隊伍</u>" as T
+participant "<u>:隊員</u>" as M
+participant "<u>記到一半的:一局</u>" as g
+participant "«actor»\nYouTube" as Y #FFFFFF
+activate K #DDE6F3
+activate A #DDE6F3
+activate S #DDE6F3
+opt 有準備好或記到一半的局，按了重新開始
+A -> S : 按重新開始()
+S --> A : 真的要重新開始嗎
+A -> S : 選要或不要()
+opt 要
+S -> g : 刪掉一局()
+destroy g
+end
+end
+opt 沒有局可以接著記
+K -> S : 選陣容(哪一個陣形)
+S -> T : 六個位置有誰()
+activate T #DDE6F3
+T -> M : 給名字()
+activate M #DDE6F3
+M --> T : 名字
+deactivate M
+T --> S : 六個人
+deactivate T
+K -> S : 填名稱(名稱)
+S -> T : 算下一局是第幾局和打到幾分()
+activate T #DDE6F3
+T --> S : 第幾局、打到幾分
+deactivate T
+S --> K : 第幾局、打到幾分
+opt 這一局不照這樣打
+K -> S : 改這一局的賽制(第幾局、打到幾分、最多幾分)
+end
+loop 還有位置沒有人
+K -> S : 補一個人(幾號位、誰)
+end
+loop 要放影片，還沒放成功
+K -> S : 貼影片網址(網址)
+create participant "<u>:影片</u>" as V
+S -> V : 新增影片(網址)
+activate V #DDE6F3
+S -[hidden]> V
+deactivate V
+S -> V : 看放不放得出來()
+activate V #DDE6F3
+V -> Y : 放得出來嗎()
+activate Y #DDE6F3
+Y --> V : 可以，或不行的原因
+deactivate Y
+V --> S : 可以，或不行的原因
+deactivate V
+S --> K : 影片，或為什麼放不了
+end
+opt 站位跟影片一開始不一樣
+K -> S : 先轉到一樣(轉幾格)
+end
+K -> S : 選先發球或先接發球(哪一種)
+create participant "<u>:一局</u>" as G
+S -> G : 開一局(名稱、第幾局、打到幾分、最多幾分、誰先發球)
+activate G #DDE6F3
+G -> T : 給出六輪各站哪裡()
+activate T #DDE6F3
+T --> G : 陣形、站位、後排怎麼守、自由球員
+deactivate T
+create participant "<u>:上場的人</u>" as P
+G -> P : 新增上場的人(六個)
+activate P #DDE6F3
+G -[hidden]> P
+deactivate P
+opt 有放影片
+G -> V : 存下從哪裡開始看(現在幾分幾秒)
+activate V #DDE6F3
+deactivate V
+end
+G --> S : 準備好了
+deactivate G
+end
+A -> S : 選自己是誰(名字)
+opt 找不到自己
+A -> S : 填名字和身分(名字、身分)
+create participant "<u>:記的人</u>" as W2
+S -> W2 : 新增記的人(名字、身分)
+activate W2 #DDE6F3
+S -[hidden]> W2
+deactivate W2
+end
+S -> W : 看得到什麼()
+activate W #DDE6F3
+W --> S : 看得到哪些按鈕
+deactivate W
+S -> G : 打開一局()
+activate G #DDE6F3
+G -> G : 算比分和輪轉()
+G --> S : 比分、第幾輪、誰發球
+deactivate G
+S --> A : 比分和差幾分
+deactivate S
+deactivate K
+deactivate A
+@enduml

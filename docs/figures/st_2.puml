@@ -1,0 +1,36 @@
+@startuml
+skinparam defaultFontName "Noto Sans CJK TC"
+skinparam shadowing false
+skinparam ArrowColor #333333
+skinparam state {
+BackgroundColor #EAF1FB
+BorderColor #3B5B8C
+}
+title 狀態圖二：一球在補細節的時候，接下來等哪一下
+state "還在補" as Z {
+state "A 等我們發球" as A
+state "B 等我們接發" as B
+state "C 等對方那邊的結果" as C
+state "D 等我們打過去" as D
+state "E 等我們接嗆司球" as E
+[*] --> A : 選整球 [我們發球]
+[*] --> B : 選整球 [對方發球]
+[*] --> C : 選最後一波 [從對方那邊開始]
+[*] --> B : 選最後一波 [從我們接發開始]
+A --> C : 收下一下 [發過去了]
+B --> D : 收下一下 [接起來了]
+B --> C : 收下一下 [一傳過網]
+C --> D : 收下一下 [正常打回來，我們接起來了]
+C --> E : 收下一下 [是嗆司球]
+C --> C : 收下一下 [攔網觸球或一傳過網，球還在打]
+D --> C : 收下一下 [打過網，球還在打]
+D --> E : 收下一下 [對方救回來，是嗆司球]
+E --> D : 收下一下 [接起來了]
+E --> C : 收下一下 [撒西米或一傳過網，球還在打]
+}
+state "這一球結束了" as F
+Z -down-> F : 收下一下 [球落地、失誤或犯規]
+F -up-> Z[H] : 退回去 [細節點錯了]
+F --> [*] : 標成補到哪裡 [跟結果一樣]
+Z --> [*] : 標成補到哪裡 [先不補了]
+@enduml

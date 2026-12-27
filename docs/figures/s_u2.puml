@@ -1,0 +1,58 @@
+@startuml
+skinparam defaultFontName "Noto Sans CJK TC"
+skinparam shadowing false
+skinparam ArrowColor #333333
+hide footbox
+skinparam sequence {
+LifeLineBorderColor #888888
+ParticipantBackgroundColor #EAF1FB
+ParticipantBorderColor #3B5B8C
+ActorBackgroundColor #EAF1FB
+ActorBorderColor #3B5B8C
+ReferenceBackgroundColor #FFF7E0
+ReferenceHeaderBackgroundColor #FFF7E0
+GroupBackgroundColor #F2F2F2
+}
+skinparam maxMessageSize 210
+mainframe **sd U2 記一球的結果**
+actor "記的人" as A
+actor "懂排球的人" as K
+participant "<u>:畫面</u>" as S
+participant "<u>:一局</u>" as G
+activate A #DDE6F3
+activate K #DDE6F3
+activate S #DDE6F3
+S -> G : 算比分和輪轉()
+activate G #DDE6F3
+G --> S : 比分、誰發球
+deactivate G
+S --> A : 比分、差幾分、誰發球
+opt 影片裡有換人
+ref over A,G
+U3 換人
+end ref
+end
+ref over A,G
+U10 填一球的結果
+end ref
+alt 打完了
+ref over A,G
+U6 結束並備份
+end ref
+else 還沒打完
+S --> A : 下一球誰發球
+opt 跟影片不一樣
+ref over A,G
+U4 改記錯的球，或 U5 補漏記的球
+end ref
+end
+opt 要馬上補細節
+ref over K,G
+U8 補細節
+end ref
+end
+end
+deactivate S
+deactivate A
+deactivate K
+@enduml
