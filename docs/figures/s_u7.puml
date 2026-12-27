@@ -58,6 +58,11 @@ activate R #DDE6F3
 R -> D : 讀這一下()
 activate D #DDE6F3
 deactivate D
+opt 有補細節
+R -> D : 算這一下算什麼(前一下、後一下)
+activate D #DDE6F3
+deactivate D
+end
 deactivate R
 G -> G : 算比分和輪轉()
 G --> N : 整局

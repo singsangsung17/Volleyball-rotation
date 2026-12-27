@@ -58,6 +58,14 @@ deactivate G
 deactivate U
 end
 end
+opt 有放影片
+S -> V : 拉到(補以前看到的地方)
+activate V #DDE6F3
+V -> Y : 拉到(補以前看到的地方)
+activate Y #DDE6F3
+deactivate Y
+deactivate V
+end
 deactivate S
 deactivate A
 @enduml

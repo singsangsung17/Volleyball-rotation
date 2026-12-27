@@ -32,7 +32,7 @@ W --> S : 看得到哪些按鈕
 deactivate W
 end
 K -> S : 挑一球(哪一球)
-opt 有放影片
+opt 這一球有影片時間
 S -> G : 從哪裡開始播(哪一球)
 activate G #DDE6F3
 G --> S : 第幾支、幾分幾秒
@@ -60,6 +60,7 @@ R --> S : 按的是哪一格、發球的人、點過名字的人
 deactivate R
 S --> K : 先填這些人，其他空著
 K -> S : 選最後一波或整球(哪一種)
+S --> K : 最後一波：照按的那一格問最後一下；整球：從發球開始問
 loop 還沒補完，也沒說先不補了
 K -> S : 點、畫，或按跳過(哪一種)
 opt 影片在播
@@ -70,20 +71,20 @@ activate Y #DDE6F3
 deactivate Y
 deactivate V
 end
-create participant "<u>:上一步</u>" as U
+create participant "<u>記這一下以前:上一步</u>" as U
 S -> U : 記住(現在的樣子)
 activate U #DDE6F3
 S -[hidden]> U
 deactivate U
 S -> R : 收下一下(哪一種、誰、誰補的)
 activate R #DDE6F3
-create participant "<u>:一下</u>" as D
+create participant "<u>這一下:一下</u>" as D
 R -> D : 新增一下(哪一種、誰)
 activate D #DDE6F3
 R -[hidden]> D
 deactivate D
 opt 第一球接起來了
-create participant "<u>:一下</u>" as D2
+create participant "<u>第二球:一下</u>" as D2
 R -> D2 : 新增一下(舉球、先填的人或空著)
 activate D2 #DDE6F3
 R -[hidden]> D2
@@ -94,7 +95,7 @@ deactivate R
 S --> K : 算在誰身上
 opt 要改人，或按不到位、難球、處理球
 K -> S : 點一下改(改成什麼)
-create participant "<u>:上一步</u>" as U3
+create participant "<u>改以前:上一步</u>" as U3
 S -> U3 : 記住(現在的樣子)
 activate U3 #DDE6F3
 S -[hidden]> U3
@@ -138,7 +139,7 @@ deactivate R
 end
 opt 想清掉細節重來
 K -> S : 清掉細節()
-create participant "<u>:上一步</u>" as U4
+create participant "<u>清掉以前:上一步</u>" as U4
 S -> U4 : 記住(現在的樣子)
 activate U4 #DDE6F3
 S -[hidden]> U4

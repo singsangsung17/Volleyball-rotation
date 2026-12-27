@@ -34,7 +34,7 @@ deactivate V
 end
 S -> G : 加一球(哪一格、誰記的、放在哪一球後面)
 activate G #DDE6F3
-create participant "<u>:上一步</u>" as U
+create participant "<u>按這一格以前:上一步</u>" as U
 G -> U : 記住(現在的樣子)
 activate U #DDE6F3
 G -[hidden]> U
@@ -63,23 +63,23 @@ G -> G : 算比分和輪轉()
 G -> G : 看打完沒()
 G --> S : 比分、這一球的六個人、下一球誰發球、打完了沒
 deactivate G
-loop 不是對方送的，也不是只知道誰得分，而且還沒回答
+loop 要問名字，還沒回答，也沒有接著看下一球
 S --> A : 照那一格問是誰
-A -> S : 點名字、不確定、不在上面，或直接記下一球(哪一個)
+A -> S : 點名字、不確定，或不在上面(哪一個)
 opt 不在上面
 ref over A,C
 U3 換人，從這一球開始
 end ref
 end
-opt 點了名字
-S -> G : 改一球(這一球、名字)
+opt 點了名字，或按不確定
+S -> G : 改一球(這一球、名字或不確定)
 activate G #DDE6F3
-create participant "<u>:上一步</u>" as U2
+create participant "<u>回答以前:上一步</u>" as U2
 G -> U2 : 記住(現在的樣子)
 activate U2 #DDE6F3
 G -[hidden]> U2
 deactivate U2
-G -> R : 存名字(名字)
+G -> R : 存名字(名字或不確定)
 activate R #DDE6F3
 deactivate R
 deactivate G

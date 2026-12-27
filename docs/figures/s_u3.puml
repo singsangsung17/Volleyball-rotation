@@ -23,6 +23,7 @@ participant "<u>:一球</u>" as R
 participant "<u>:一下</u>" as D
 activate A #DDE6F3
 activate S #DDE6F3
+loop 還沒換，或人不對
 A -> S : 點誰下場(誰)
 S -> G : 算誰在場上(這一球)
 activate G #DDE6F3
@@ -43,7 +44,7 @@ end
 A -> S : 點誰上場(誰)
 S -> G : 換人(誰下、誰上、從哪一球)
 activate G #DDE6F3
-create participant "<u>:上一步</u>" as U
+create participant "<u>換人以前:上一步</u>" as U
 G -> U : 記住(現在的樣子)
 activate U #DDE6F3
 G -[hidden]> U
@@ -57,7 +58,7 @@ G -> G : 算誰在場上(從那一球起)
 G --> S : 場上六個人、誰舉球
 deactivate G
 S --> A : 場上六個人、誰舉球、從哪一球開始
-break 人不對
+opt 人不對
 A -> S : 按上一步()
 S -> U : 退回去()
 activate U #DDE6F3
@@ -66,9 +67,10 @@ activate G #DDE6F3
 deactivate G
 deactivate U
 end
+end
 opt 舉球的人不對
 A -> S : 點真的舉球的人(誰)
-create participant "<u>:上一步</u>" as U3
+create participant "<u>改誰舉球以前:上一步</u>" as U3
 S -> U3 : 記住(現在的樣子)
 activate U3 #DDE6F3
 S -[hidden]> U3
@@ -79,7 +81,7 @@ deactivate C
 end
 opt 更前面就換了，忘了按
 A -> S : 選從哪一球開始(哪一球)
-create participant "<u>:上一步</u>" as U4
+create participant "<u>改哪一球開始以前:上一步</u>" as U4
 S -> U4 : 記住(現在的樣子)
 activate U4 #DDE6F3
 S -[hidden]> U4
