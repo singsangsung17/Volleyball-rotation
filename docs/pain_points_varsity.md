@@ -105,7 +105,7 @@
 | 20 | 約 2026 | 清大女排教練 | 敢動傳媒（摘要）https://braveathlete.net/tw/article/8683 |
 | 21 | 2025-07 | 台師大女足隊員 | 報導者（摘要）https://www.twreporter.org/a/ntnu-blood-drawing-case-2 、今周刊（摘要）https://www.businesstoday.com.tw/article/category/183027/post/202507140030/ |
 | 22 | 2026 | 輔英男排隊長 | 勁報（摘要）https://twpowernews.com/news_pagein.php?iType=1004&n_id=289756 |
-| 23 | 2024-04 | 比較校隊和系隊的回覆 | Threads（摘要）https://www.threads.com/@nobody_pass_by/post/C5xzvGAxHix |
+| 23 | 2024-04 | 比較校隊和系隊的回覆 | Threads（摘要），連結帶著別人的帳號，放在宋靜涵的雲端硬碟「排球輪轉板_痛點來源連結」 |
 | 24 | 不明 | 訪談體保生女排，讀非體育科系的 | 台師大碩士論文（摘要）http://api.lib.ntnu.edu.tw:8080/server/api/core/bitstreams/efacbf37-d564-4517-aff4-3f04fad7edf1/content |
 | 25 | 2026-12 | 想組一般組女排的學生 | Dcard https://www.dcard.tw/f/ncku/p/262616597 |
 | 26 | 2025-09 | 想打女排的新生，學校女排沒了（系隊那份的 43） | Dcard（摘要）https://www.dcard.tw/f/ncut/p/259922799 |
