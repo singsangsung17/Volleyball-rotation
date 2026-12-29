@@ -12,7 +12,7 @@ import { SYNC_ENABLED } from "./data/remote.js";
 import { setId, putTeams, putSets, putGames } from "./data/shareItems.js";
 import { newGame, videoFor, countedSets } from "./domain/match/game.js";
 import { QUICK, TEAM, firstChoices, changeRally, starRally, keepStars, dropRally, addRally, flipServe, stepBack, reopenSet, recordQuick, nameLast, markFirst, waitingFor, rankPlayers } from "./domain/match/quick.js";
-import { stampClip, resumeAt } from "./domain/match/video.js";
+import { stampClip, resumeAt, alignSets } from "./domain/match/video.js";
 import { AnchorPage } from "./ui/pages/AnchorPage.jsx";
 import { clipNow } from "./ui/youtube.js";
 import { VideoPanel } from "./ui/components/VideoPanel.jsx";
@@ -1243,6 +1243,8 @@ export default function RotationBoard() {
               onReopen={(idx) => guardSet(idx, () => reopen(idx))} canReopen={(x) => !!x.court && x.court.every((id) => byId[id])}
               onStart={startMatch} onResume={() => setMView("live")} onLineup={() => setTab("setup")}
               onRemoveSet={(idx) => guardSet(idx, () => { setSets((S) => S.filter((_, i) => i !== idx)); setPicked([]); })}
+              onAlign={(idx, ri, clip, sec, length) => guardSet(idx, () => setSets((S) => alignSets(S, { idx, ri, clip, sec, length },
+                (x) => videoFor(games.find((g) => g.id === x.gameId) || {}, x.setNo) || x.video || "", (x) => may("set", setId(x)))))}
               onStar={(idx, ri) => guardSet(idx, () => setSets((S) => S.map((x, i) => (i === idx ? { ...x, rallies: starRally(x.rallies, ri) } : x))))}
               onWho={(idx, ri, who) => guardSet(idx, () => setSets((S) => S.map((x, i) => (i === idx
                 ? { ...x, rallies: x.rallies.map((ra, j) => (j === ri ? { ...ra, who } : ra)) } : x))))} />

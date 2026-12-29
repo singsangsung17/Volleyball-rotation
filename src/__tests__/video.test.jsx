@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, within, fireEvent, cleanup, act } from "@testing-library/react";
 import RotationBoard from "../App.jsx";
 import { STORAGE_KEY } from "../data/storage.js";
-import { videoIdOf, startOf, resumeAt } from "../domain/match/video.js";
+import { videoIdOf, startOf, resumeAt, alignSets, canAlign, replayFrom } from "../domain/match/video.js";
 
 const ID = "abcdefghijk";
 const flush = async (ms = 0) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
@@ -21,6 +21,8 @@ class FakePlayer {
   getCurrentTime() { return this.time; }
   pauseVideo() { this.state = 2; this.log.push("pause"); }
   playVideo() { this.state = 1; this.log.push("play"); }
+  getDuration() { return 3600; }
+  seekTo(t) { this.time = t; }
   destroy() { this.log.push("destroy"); }
 }
 
@@ -144,5 +146,54 @@ describe("影片連結", () => {
     await flush(900);
     expect(saved().teams[0].roster[0].note).toBe("發球變穩了");
     expect(within(document.body).getByDisplayValue("發球變穩了")).toBeTruthy();
+  });
+
+  it("現場記的局，之後放影片對一次時間，標記的球就能直接跳過去", async () => {
+    await start("");
+    const ball = async (wait) => { await flush(wait); press("撿到"); press("不確定，下一球"); };
+    await ball(60000);
+    await ball(40000);
+    press(/標記剛才這一球/);
+    await flush(5000);
+    press("結束並存檔");
+    press("還沒打完，確定結束");
+    await flush(900);
+    expect(screen.queryByRole("button", { name: /對時間/ })).toBe(null);
+    press("改資料");
+    fireEvent.change(screen.getByLabelText("影片連結"), { target: { value: `https://youtu.be/${ID}` } });
+    press("存起來");
+    press("第 1 局對時間");
+    await flush(10);
+    const p = made[made.length - 1];
+    p.time = 130;
+    press("就是這裡");
+    await flush(900);
+    expect(saved().sets[0].rallies.map((r) => [r.clip, r.sec])).toEqual([[ID, 130], [ID, 170]]);
+    press(/標記的球/);
+    press("看第 1 局第 2 球的影片");
+    await flush(10);
+    expect([made[made.length - 1].opt.videoId, made[made.length - 1].opt.playerVars.start]).toEqual([ID, 155]);
+  });
+
+  it("對時間：同一支影片的其他局一起對，看影片記的局不動", () => {
+    const url = `https://youtu.be/${ID}`;
+    const live = (setNo, ats) => ({ gameId: "g", teamId: "t", setNo, rallies: ats.map((at) => ({ at: at * 1000 })) });
+    const home = { gameId: "g", teamId: "t", setNo: 3, rallies: [{ at: 9e6, clip: ID, sec: 50 }, { at: 9.1e6, clip: ID, sec: 60 }] };
+    const sets = [live(1, [1000, 1030]), live(2, [2000]), home, live(4, [9000])];
+    const out = alignSets(sets, { idx: 0, ri: 1, clip: ID, sec: 45, length: 3600 }, () => url);
+    expect(out[0].rallies.map((r) => r.sec)).toEqual([15, 45]);
+    expect(out[1].rallies[0].sec).toBe(1015);
+    expect(out[2]).toBe(home);
+    expect(out[3].rallies[0].sec).toBe(undefined);
+    expect([canAlign(home), canAlign(out[0])]).toEqual([false, true]);
+    expect(replayFrom(out[0].rallies, 1)).toBe(30);
+    const again = alignSets(out, { idx: 0, ri: 0, clip: ID, sec: 20, length: 3600 }, () => url);
+    expect([again[0].rallies[1].sec, again[1].rallies[0].sec]).toEqual([50, 1015]);
+  });
+
+  it("對方得分那一排，難球在上面，我們能改在下面", async () => {
+    await start("");
+    const names = screen.getAllByRole("button").map((b) => b.textContent);
+    expect(names.indexOf("難球")).toBeLessThan(names.indexOf("我們能改"));
   });
 });

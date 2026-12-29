@@ -128,7 +128,7 @@ function Lives({ list }) {
   ));
 }
 
-export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreate, onPatch, onRemove, onStart, onResume, onLineup, onRemoveSet, onWho, onStar, onImport, onReopen, canReopen, sign = () => null, may = () => true, lives = [] }) {
+export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreate, onPatch, onRemove, onStart, onResume, onLineup, onRemoveSet, onWho, onStar, onImport, onReopen, canReopen, onAlign, sign = () => null, may = () => true, lives = [] }) {
   const [creating, setCreating] = useState(false);
   const [importing, setImporting] = useState(false);
   const [told, setTold] = useState(null);
@@ -195,7 +195,8 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
             {isLive && <button onClick={onResume} style={primary}>繼續記</button>}
           </div>
         ) : <StartSet key={`${game.id}-${list.length}`} game={game} sets={sets} team={team} onStart={onStart} onLineup={onLineup} />}
-        <ResultPanel sets={list} tagOf={(x) => { const s = twin(x) && sign("set", setId(x)); return s ? `（${s.by}）` : ""; }} onWho={onWho} onStar={onStar} />
+        <ResultPanel sets={list} tagOf={(x) => { const s = twin(x) && sign("set", setId(x)); return s ? `（${s.by}）` : ""; }} onWho={onWho} onStar={onStar}
+          videoOf={(x) => videoFor(game, x.setNo) || x.video || ""} onAlign={onAlign} mayAlign={(x) => may("set", setId(x))} />
       </div>
     );
   }

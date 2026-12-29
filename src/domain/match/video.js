@@ -40,3 +40,41 @@ export const resumeAt = (rallies, text) => {
   const last = rallies.filter((ra) => ra.clip === clip && Number.isFinite(ra.sec)).slice(-1)[0];
   return last ? last.sec : startOf(text);
 };
+
+const REPLAY_BACK = 15;
+const DRIFT = 1.5;
+const timed = (ra) => Number.isFinite(ra.sec) && !!ra.clip;
+const gapOf = (ra) => ra.at / 1000 - ra.sec;
+
+export const canAlign = (x) => {
+  if (!x.rallies.some((ra) => ra.at)) return false;
+  const gaps = x.rallies.filter((ra) => timed(ra) && ra.at).map(gapOf);
+  return gaps.every((g) => Math.abs(g - gaps[0]) <= DRIFT);
+};
+export const isAligned = (x, clip) => x.rallies.some((ra) => timed(ra) && ra.clip === clip);
+
+const placeAt = (rallies, clip, gap, length) => rallies.map((ra) => {
+  const sec = ra.at ? Math.round((ra.at / 1000 - gap) * 10) / 10 : -1;
+  const next = { ...ra };
+  delete next.clip;
+  delete next.sec;
+  return sec >= 0 && (!length || sec <= length) ? { ...next, clip, sec } : next;
+});
+
+export const alignSets = (sets, { idx, ri, clip, sec, length }, urlOf, may = () => true) => {
+  const base = sets[idx];
+  const gap = base.rallies[ri].at / 1000 - sec;
+  return sets.map((x, i) => {
+    const same = x.gameId === base.gameId && x.teamId === base.teamId && videoIdOf(urlOf(x)) === clip && may(x);
+    if (i !== idx && (!same || !canAlign(x) || x.rallies.some(timed))) return x;
+    return { ...x, rallies: placeAt(x.rallies, clip, gap, length) };
+  });
+};
+
+export const replayFrom = (rallies, i) => {
+  const ra = rallies[i];
+  if (!timed(ra)) return null;
+  const before = rallies[i - 1];
+  const floor = before && timed(before) && before.clip === ra.clip && before.sec < ra.sec ? before.sec : 0;
+  return Math.max(0, floor, ra.sec - REPLAY_BACK);
+};

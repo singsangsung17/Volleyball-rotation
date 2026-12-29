@@ -3,16 +3,21 @@ import { C } from "../../foundation/constants.js";
 import { QUICK, TEAM, groupOf, whoOf, summaryOf, conclusionOf } from "../../domain/match/quick.js";
 import { countedSets } from "../../domain/match/game.js";
 import { clock } from "../../domain/match/match.js";
-import { btn, card, title, hint, pick } from "../theme.js";
+import { videoIdOf, canAlign, isAligned, replayFrom } from "../../domain/match/video.js";
+import { btn, card, title, hint, pick, field } from "../theme.js";
+import { ClipPlayer } from "../components/ClipPlayer.jsx";
 
 const TILES = [
   ["usKill", C.green], ["oppMiss", C.green], ["usGift", C.red], ["themKill", C.red],
 ];
 
-export function ResultPanel({ sets, onWho, onStar, tagOf = () => "" }) {
+export function ResultPanel({ sets, onWho, onStar, tagOf = () => "", videoOf = () => "", onAlign, mayAlign = () => true }) {
   const counted = countedSets(sets);
   const [only, setOnly] = useState(null);
   const [open, setOpen] = useState(null);
+  const [watch, setWatch] = useState(null);
+  const [lining, setLining] = useState(null);
+  const [lined, setLined] = useState(null);
   const use = only === null ? counted : sets.filter((x) => x._i === only);
   const rows = (use.length ? use : counted).flatMap((x) => {
     let us = 0, them = 0;
@@ -31,6 +36,12 @@ export function ResultPanel({ sets, onWho, onStar, tagOf = () => "" }) {
   const people = Object.entries(s.players).sort(([a, x], [b, y]) =>
     (a === "__none") - (b === "__none") || (a === TEAM) - (b === TEAM) || (y.usKill.length - y.usGift.length) - (x.usKill.length - x.usGift.length));
   const toggle = (key, list) => setOpen(open && open.key === key ? null : { key, list });
+  const films = (onAlign ? (use.length ? use : counted) : [])
+    .map((x) => ({ x, clip: videoIdOf(videoOf(x)) }))
+    .filter(({ x, clip }) => clip && canAlign(x) && mayAlign(x))
+    .map((f) => ({ ...f, done: isAligned(f.x, f.clip) }));
+  const scoreAt = (x, i) => { const us = x.rallies.slice(0, i + 1).filter((ra) => ra.won).length; return `${us}：${i + 1 - us}`; };
+  const line = lining && films.find(({ x }) => x._i === lining.i);
   const cell = (id, k, list) => (
     <td style={{ textAlign: "right", padding: 0 }}>
       <button disabled={!list.length} onClick={() => toggle(`${id}/${k}`, list)} aria-label={`${nameOf(id)}：${QUICK[k].label} ${list.length} 球`}
@@ -79,6 +90,32 @@ export function ResultPanel({ sets, onWho, onStar, tagOf = () => "" }) {
         </button>
       )}
 
+      {films.map(({ x, done }) => (
+        <div key={x._i} className="flex items-center gap-2 flex-wrap" style={{ marginTop: 10, fontSize: 13 }}>
+          <span style={{ flex: 1, minWidth: 160 }}>{done ? `第 ${x.setNo} 局的影片對好時間了。` : `第 ${x.setNo} 局有影片，對一次時間，就能直接跳到每一球。`}</span>
+          <button onClick={() => { setWatch(null); setLined(null); setLining({ i: x._i, ri: x.rallies.findIndex((ra) => ra.at) }); }} aria-label={`第 ${x.setNo} 局${done ? "重新對時間" : "對時間"}`} style={{ ...btn, fontWeight: 700 }}>{done ? "重新對時間" : "對時間"}</button>
+        </div>
+      ))}
+      {lined && <div role="status" style={{ marginTop: 10, padding: 10, borderRadius: 10, background: "#E3F1E6", fontSize: 13.5, fontWeight: 700 }}>{lined}</div>}
+      {line && (
+        <ClipPlayer key={`line-${line.x._i}`} clip={line.clip} from={0} markLabel="就是這裡" onClose={() => setLining(null)}
+          onMark={(sec, length) => { onAlign(line.x._i, lining.ri, line.clip, sec, length); setLining(null); setLined("對好了。點 ★ 標記的球，再按「▶ 看」，影片就會跳到那一球。差太多的話，按「重新對時間」。"); }}>
+          <div style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.7 }}>
+            把影片播到第 {line.x.setNo} 局第 {lining.ri + 1} 球打完、比分變成 {scoreAt(line.x, lining.ri)} 的時候，按「就是這裡」。
+          </div>
+          <label style={{ fontSize: 13 }}>這一球沒拍到，換一球來對
+            <select value={lining.ri} onChange={(ev) => setLining({ ...lining, ri: Number(ev.target.value) })} style={{ ...field, marginTop: 4 }}>
+              {line.x.rallies.map((ra, i) => ra.at && <option key={i} value={i}>第 {i + 1} 球，{scoreAt(line.x, i)}{ra.star ? " ★" : ""}</option>)}
+            </select>
+          </label>
+        </ClipPlayer>
+      )}
+      {watch && (
+        <ClipPlayer key={`watch-${watch.n}`} clip={watch.clip} from={watch.from} onClose={() => setWatch(null)}>
+          <div style={{ fontSize: 14, fontWeight: 700 }}>{watch.text}</div>
+        </ClipPlayer>
+      )}
+
       {open && open.list.length > 0 && (
         <div style={{ marginTop: 12, padding: 12, borderRadius: 10, background: C.paper }}>
           <div style={{ fontWeight: 800, marginBottom: 4 }}>這 {open.list.length} 球</div>
@@ -94,6 +131,10 @@ export function ResultPanel({ sets, onWho, onStar, tagOf = () => "" }) {
                 <b>{ra._us}：{ra._them}</b>
                 <span>第 {ra.rot + 1} 輪</span>
                 {Number.isFinite(ra.sec) && <span>影片 {clock(ra.sec * 1000)}</span>}
+                {ra.clip && Number.isFinite(ra.sec) && (
+                  <button onClick={() => { setLining(null); setWatch((w) => ({ n: w ? w.n + 1 : 1, clip: ra.clip, from: replayFrom(ra._set.rallies, ra._ri), text: `第 ${ra._set.setNo} 局第 ${ra._ri + 1} 球，${ra._us}：${ra._them}` })); }}
+                    aria-label={`看第 ${ra._set.setNo} 局第 ${ra._ri + 1} 球的影片`} style={{ ...btn, padding: "4px 10px", fontWeight: 700 }}>▶ 看</button>
+                )}
                 <span style={{ color: ra.won ? C.green : C.red, fontWeight: 700 }}>{QUICK[g].label}</span>
                 {canFix ? (
                   <select value={ra.who || ""} aria-label={`第 ${ra._set.setNo} 局第 ${ra._ri + 1} 球是誰`}

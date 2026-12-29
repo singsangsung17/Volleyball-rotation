@@ -11,7 +11,7 @@ export const QUICK = {
   themUnsure: { won: false, label: "不知道怎麼丟的", ask: null },
 };
 export const QUICK_WIN = ["usKill", "oppMiss", "usUnsure"];
-export const QUICK_LOSE = ["usGift", "themKill", "themUnsure"];
+export const QUICK_LOSE = ["themKill", "usGift", "themUnsure"];
 
 const GROUP_OF = {
   usKill: "usKill", ace: "usKill", atkPoint: "usKill", blockPoint: "usKill",
