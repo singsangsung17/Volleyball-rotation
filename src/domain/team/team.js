@@ -1,5 +1,5 @@
 import { DEFAULT_ANCHORS } from "./anchors.js";
-import { MODE_B2 } from "../../foundation/constants.js";
+import { MODE_B2, MODE_TURN } from "../../foundation/constants.js";
 
 export const EMPTY_COURT = [null, null, null, null, null, null];
 export const uid = (p) => p + Math.random().toString(36).slice(2, 8);
@@ -16,6 +16,7 @@ export const PRESETS = {
   [MODE_B2]: ["舉球", "大砲", "攔中", "舉球", "大砲", "攔中"],
   // 單舉：全隊只有一位舉球，有三輪舉球會在後排
   單舉: ["舉球", "大砲", "攔中", "副攻", "大砲", "攔中"],
+  [MODE_TURN]: Array(6).fill(MODE_TURN),
 };
 
 /* rot＝這一隊「位置對號位」的偏移量（team.slotRot，0–5）。
@@ -37,7 +38,7 @@ export const DEFAULT_TEAMS = [{
   })),
 }];
 export const newPlayer = (fields = {}) => ({
-  id: uid("m"), name: "", role: "", wish1: "", wish2: "", height: null, hand: "", ...fields,
+  id: uid("m"), name: "", role: "", wish1: "", wish2: "", number: null, height: null, reach: null, jump: null, flex: null, sprint: null, hand: "", ...fields,
 });
 // 後排依位置固定防守位置（可改；設為 null 即不套用）
 export const DEFAULT_ROLE_MAP = { 攔中: "L", 副攻: "L", 大砲: "C", 舉球: "R", 自由: null };

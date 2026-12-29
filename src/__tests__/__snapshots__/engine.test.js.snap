@@ -13725,6 +13725,2751 @@ exports[`a. 站位 formation > 砲背(雙)：R4 接發 6 輪 1`] = `
 }
 `;
 
+exports[`a. 站位 formation > 輪舉：6 輪 × 5 情境（R5） 1`] = `
+{
+  "r0.d1": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p4",
+        "lib": undefined,
+        "pos": 4,
+        "slot": "FL",
+        "xy": [
+          0.168,
+          0.364,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": undefined,
+        "pos": 3,
+        "slot": "FC",
+        "xy": [
+          0.633,
+          0.325,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": undefined,
+        "pos": 2,
+        "slot": "FR",
+        "xy": [
+          0.807,
+          0.076,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 5,
+        "slot": "BL",
+        "xy": [
+          0.303,
+          0.641,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 6,
+        "slot": "BC",
+        "xy": [
+          0.568,
+          0.816,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 1,
+        "slot": "BR",
+        "xy": [
+          0.869,
+          0.844,
+        ],
+      },
+    ],
+  },
+  "r0.d2": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p4",
+        "lib": undefined,
+        "pos": 4,
+        "slot": "FL",
+        "xy": [
+          0.285,
+          0.342,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": undefined,
+        "pos": 3,
+        "slot": "FC",
+        "xy": [
+          0.503,
+          0.154,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": undefined,
+        "pos": 2,
+        "slot": "FR",
+        "xy": [
+          0.725,
+          0.339,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 5,
+        "slot": "BL",
+        "xy": [
+          0.235,
+          0.708,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 6,
+        "slot": "BC",
+        "xy": [
+          0.5,
+          0.88,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 1,
+        "slot": "BR",
+        "xy": [
+          0.786,
+          0.687,
+        ],
+      },
+    ],
+  },
+  "r0.d3": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p4",
+        "lib": undefined,
+        "pos": 4,
+        "slot": "FL",
+        "xy": [
+          0.216,
+          0.075,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": undefined,
+        "pos": 3,
+        "slot": "FC",
+        "xy": [
+          0.364,
+          0.325,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": undefined,
+        "pos": 2,
+        "slot": "FR",
+        "xy": [
+          0.826,
+          0.348,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 5,
+        "slot": "BL",
+        "xy": [
+          0.171,
+          0.841,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 6,
+        "slot": "BC",
+        "xy": [
+          0.475,
+          0.798,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 1,
+        "slot": "BR",
+        "xy": [
+          0.703,
+          0.656,
+        ],
+      },
+    ],
+  },
+  "r0.recv": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 1,
+        "slot": undefined,
+        "xy": [
+          0.787,
+          0.844,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 2,
+        "slot": undefined,
+        "xy": [
+          0.837,
+          0.368,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 3,
+        "slot": undefined,
+        "xy": [
+          0.595,
+          0.127,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 4,
+        "slot": undefined,
+        "xy": [
+          0.189,
+          0.373,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 5,
+        "slot": undefined,
+        "xy": [
+          0.248,
+          0.821,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 6,
+        "slot": undefined,
+        "xy": [
+          0.525,
+          0.625,
+        ],
+      },
+    ],
+  },
+  "r0.serve": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p4",
+        "lib": undefined,
+        "pos": 4,
+        "slot": "FL",
+        "xy": [
+          0.2,
+          0.14,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": undefined,
+        "pos": 3,
+        "slot": "FC",
+        "xy": [
+          0.5,
+          0.14,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": undefined,
+        "pos": 2,
+        "slot": "FR",
+        "xy": [
+          0.8,
+          0.14,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 5,
+        "slot": "BL",
+        "xy": [
+          0.2,
+          0.7,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 6,
+        "slot": "BC",
+        "xy": [
+          0.5,
+          0.7,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 1,
+        "slot": "BR",
+        "xy": [
+          0.8,
+          1.06,
+        ],
+      },
+    ],
+  },
+  "r1.d1": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p5",
+        "lib": undefined,
+        "pos": 4,
+        "slot": "FL",
+        "xy": [
+          0.168,
+          0.364,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": undefined,
+        "pos": 3,
+        "slot": "FC",
+        "xy": [
+          0.633,
+          0.325,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": undefined,
+        "pos": 2,
+        "slot": "FR",
+        "xy": [
+          0.807,
+          0.076,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 5,
+        "slot": "BL",
+        "xy": [
+          0.303,
+          0.641,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 6,
+        "slot": "BC",
+        "xy": [
+          0.568,
+          0.816,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 1,
+        "slot": "BR",
+        "xy": [
+          0.869,
+          0.844,
+        ],
+      },
+    ],
+  },
+  "r1.d2": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p5",
+        "lib": undefined,
+        "pos": 4,
+        "slot": "FL",
+        "xy": [
+          0.285,
+          0.342,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": undefined,
+        "pos": 3,
+        "slot": "FC",
+        "xy": [
+          0.503,
+          0.154,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": undefined,
+        "pos": 2,
+        "slot": "FR",
+        "xy": [
+          0.725,
+          0.339,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 5,
+        "slot": "BL",
+        "xy": [
+          0.235,
+          0.708,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 6,
+        "slot": "BC",
+        "xy": [
+          0.5,
+          0.88,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 1,
+        "slot": "BR",
+        "xy": [
+          0.786,
+          0.687,
+        ],
+      },
+    ],
+  },
+  "r1.d3": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p5",
+        "lib": undefined,
+        "pos": 4,
+        "slot": "FL",
+        "xy": [
+          0.216,
+          0.075,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": undefined,
+        "pos": 3,
+        "slot": "FC",
+        "xy": [
+          0.364,
+          0.325,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": undefined,
+        "pos": 2,
+        "slot": "FR",
+        "xy": [
+          0.826,
+          0.348,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 5,
+        "slot": "BL",
+        "xy": [
+          0.171,
+          0.841,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 6,
+        "slot": "BC",
+        "xy": [
+          0.475,
+          0.798,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 1,
+        "slot": "BR",
+        "xy": [
+          0.703,
+          0.656,
+        ],
+      },
+    ],
+  },
+  "r1.recv": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 1,
+        "slot": undefined,
+        "xy": [
+          0.787,
+          0.844,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 2,
+        "slot": undefined,
+        "xy": [
+          0.837,
+          0.368,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 3,
+        "slot": undefined,
+        "xy": [
+          0.595,
+          0.127,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 4,
+        "slot": undefined,
+        "xy": [
+          0.189,
+          0.373,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 5,
+        "slot": undefined,
+        "xy": [
+          0.248,
+          0.821,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 6,
+        "slot": undefined,
+        "xy": [
+          0.525,
+          0.625,
+        ],
+      },
+    ],
+  },
+  "r1.serve": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p5",
+        "lib": undefined,
+        "pos": 4,
+        "slot": "FL",
+        "xy": [
+          0.2,
+          0.14,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": undefined,
+        "pos": 3,
+        "slot": "FC",
+        "xy": [
+          0.5,
+          0.14,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": undefined,
+        "pos": 2,
+        "slot": "FR",
+        "xy": [
+          0.8,
+          0.14,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 5,
+        "slot": "BL",
+        "xy": [
+          0.2,
+          0.7,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 6,
+        "slot": "BC",
+        "xy": [
+          0.5,
+          0.7,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 1,
+        "slot": "BR",
+        "xy": [
+          0.8,
+          1.06,
+        ],
+      },
+    ],
+  },
+  "r2.d1": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p6",
+        "lib": undefined,
+        "pos": 4,
+        "slot": "FL",
+        "xy": [
+          0.168,
+          0.364,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": undefined,
+        "pos": 3,
+        "slot": "FC",
+        "xy": [
+          0.633,
+          0.325,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": undefined,
+        "pos": 2,
+        "slot": "FR",
+        "xy": [
+          0.807,
+          0.076,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 5,
+        "slot": "BL",
+        "xy": [
+          0.303,
+          0.641,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 6,
+        "slot": "BC",
+        "xy": [
+          0.568,
+          0.816,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 1,
+        "slot": "BR",
+        "xy": [
+          0.869,
+          0.844,
+        ],
+      },
+    ],
+  },
+  "r2.d2": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p6",
+        "lib": undefined,
+        "pos": 4,
+        "slot": "FL",
+        "xy": [
+          0.285,
+          0.342,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": undefined,
+        "pos": 3,
+        "slot": "FC",
+        "xy": [
+          0.503,
+          0.154,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": undefined,
+        "pos": 2,
+        "slot": "FR",
+        "xy": [
+          0.725,
+          0.339,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 5,
+        "slot": "BL",
+        "xy": [
+          0.235,
+          0.708,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 6,
+        "slot": "BC",
+        "xy": [
+          0.5,
+          0.88,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 1,
+        "slot": "BR",
+        "xy": [
+          0.786,
+          0.687,
+        ],
+      },
+    ],
+  },
+  "r2.d3": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p6",
+        "lib": undefined,
+        "pos": 4,
+        "slot": "FL",
+        "xy": [
+          0.216,
+          0.075,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": undefined,
+        "pos": 3,
+        "slot": "FC",
+        "xy": [
+          0.364,
+          0.325,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": undefined,
+        "pos": 2,
+        "slot": "FR",
+        "xy": [
+          0.826,
+          0.348,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 5,
+        "slot": "BL",
+        "xy": [
+          0.171,
+          0.841,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 6,
+        "slot": "BC",
+        "xy": [
+          0.475,
+          0.798,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 1,
+        "slot": "BR",
+        "xy": [
+          0.703,
+          0.656,
+        ],
+      },
+    ],
+  },
+  "r2.recv": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 1,
+        "slot": undefined,
+        "xy": [
+          0.787,
+          0.844,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 2,
+        "slot": undefined,
+        "xy": [
+          0.837,
+          0.368,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 3,
+        "slot": undefined,
+        "xy": [
+          0.595,
+          0.127,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 4,
+        "slot": undefined,
+        "xy": [
+          0.189,
+          0.373,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 5,
+        "slot": undefined,
+        "xy": [
+          0.248,
+          0.821,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 6,
+        "slot": undefined,
+        "xy": [
+          0.525,
+          0.625,
+        ],
+      },
+    ],
+  },
+  "r2.serve": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p6",
+        "lib": undefined,
+        "pos": 4,
+        "slot": "FL",
+        "xy": [
+          0.2,
+          0.14,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": undefined,
+        "pos": 3,
+        "slot": "FC",
+        "xy": [
+          0.5,
+          0.14,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": undefined,
+        "pos": 2,
+        "slot": "FR",
+        "xy": [
+          0.8,
+          0.14,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 5,
+        "slot": "BL",
+        "xy": [
+          0.2,
+          0.7,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 6,
+        "slot": "BC",
+        "xy": [
+          0.5,
+          0.7,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 1,
+        "slot": "BR",
+        "xy": [
+          0.8,
+          1.06,
+        ],
+      },
+    ],
+  },
+  "r3.d1": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p1",
+        "lib": undefined,
+        "pos": 4,
+        "slot": "FL",
+        "xy": [
+          0.168,
+          0.364,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": undefined,
+        "pos": 3,
+        "slot": "FC",
+        "xy": [
+          0.633,
+          0.325,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": undefined,
+        "pos": 2,
+        "slot": "FR",
+        "xy": [
+          0.807,
+          0.076,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 5,
+        "slot": "BL",
+        "xy": [
+          0.303,
+          0.641,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 6,
+        "slot": "BC",
+        "xy": [
+          0.568,
+          0.816,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 1,
+        "slot": "BR",
+        "xy": [
+          0.869,
+          0.844,
+        ],
+      },
+    ],
+  },
+  "r3.d2": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p1",
+        "lib": undefined,
+        "pos": 4,
+        "slot": "FL",
+        "xy": [
+          0.285,
+          0.342,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": undefined,
+        "pos": 3,
+        "slot": "FC",
+        "xy": [
+          0.503,
+          0.154,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": undefined,
+        "pos": 2,
+        "slot": "FR",
+        "xy": [
+          0.725,
+          0.339,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 5,
+        "slot": "BL",
+        "xy": [
+          0.235,
+          0.708,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 6,
+        "slot": "BC",
+        "xy": [
+          0.5,
+          0.88,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 1,
+        "slot": "BR",
+        "xy": [
+          0.786,
+          0.687,
+        ],
+      },
+    ],
+  },
+  "r3.d3": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p1",
+        "lib": undefined,
+        "pos": 4,
+        "slot": "FL",
+        "xy": [
+          0.216,
+          0.075,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": undefined,
+        "pos": 3,
+        "slot": "FC",
+        "xy": [
+          0.364,
+          0.325,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": undefined,
+        "pos": 2,
+        "slot": "FR",
+        "xy": [
+          0.826,
+          0.348,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 5,
+        "slot": "BL",
+        "xy": [
+          0.171,
+          0.841,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 6,
+        "slot": "BC",
+        "xy": [
+          0.475,
+          0.798,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 1,
+        "slot": "BR",
+        "xy": [
+          0.703,
+          0.656,
+        ],
+      },
+    ],
+  },
+  "r3.recv": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 1,
+        "slot": undefined,
+        "xy": [
+          0.787,
+          0.844,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 2,
+        "slot": undefined,
+        "xy": [
+          0.837,
+          0.368,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 3,
+        "slot": undefined,
+        "xy": [
+          0.595,
+          0.127,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 4,
+        "slot": undefined,
+        "xy": [
+          0.189,
+          0.373,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 5,
+        "slot": undefined,
+        "xy": [
+          0.248,
+          0.821,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 6,
+        "slot": undefined,
+        "xy": [
+          0.525,
+          0.625,
+        ],
+      },
+    ],
+  },
+  "r3.serve": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p1",
+        "lib": undefined,
+        "pos": 4,
+        "slot": "FL",
+        "xy": [
+          0.2,
+          0.14,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": undefined,
+        "pos": 3,
+        "slot": "FC",
+        "xy": [
+          0.5,
+          0.14,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": undefined,
+        "pos": 2,
+        "slot": "FR",
+        "xy": [
+          0.8,
+          0.14,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 5,
+        "slot": "BL",
+        "xy": [
+          0.2,
+          0.7,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 6,
+        "slot": "BC",
+        "xy": [
+          0.5,
+          0.7,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 1,
+        "slot": "BR",
+        "xy": [
+          0.8,
+          1.06,
+        ],
+      },
+    ],
+  },
+  "r4.d1": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p2",
+        "lib": undefined,
+        "pos": 4,
+        "slot": "FL",
+        "xy": [
+          0.168,
+          0.364,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": undefined,
+        "pos": 3,
+        "slot": "FC",
+        "xy": [
+          0.633,
+          0.325,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": undefined,
+        "pos": 2,
+        "slot": "FR",
+        "xy": [
+          0.807,
+          0.076,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 5,
+        "slot": "BL",
+        "xy": [
+          0.303,
+          0.641,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 6,
+        "slot": "BC",
+        "xy": [
+          0.568,
+          0.816,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 1,
+        "slot": "BR",
+        "xy": [
+          0.869,
+          0.844,
+        ],
+      },
+    ],
+  },
+  "r4.d2": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p2",
+        "lib": undefined,
+        "pos": 4,
+        "slot": "FL",
+        "xy": [
+          0.285,
+          0.342,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": undefined,
+        "pos": 3,
+        "slot": "FC",
+        "xy": [
+          0.503,
+          0.154,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": undefined,
+        "pos": 2,
+        "slot": "FR",
+        "xy": [
+          0.725,
+          0.339,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 5,
+        "slot": "BL",
+        "xy": [
+          0.235,
+          0.708,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 6,
+        "slot": "BC",
+        "xy": [
+          0.5,
+          0.88,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 1,
+        "slot": "BR",
+        "xy": [
+          0.786,
+          0.687,
+        ],
+      },
+    ],
+  },
+  "r4.d3": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p2",
+        "lib": undefined,
+        "pos": 4,
+        "slot": "FL",
+        "xy": [
+          0.216,
+          0.075,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": undefined,
+        "pos": 3,
+        "slot": "FC",
+        "xy": [
+          0.364,
+          0.325,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": undefined,
+        "pos": 2,
+        "slot": "FR",
+        "xy": [
+          0.826,
+          0.348,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 5,
+        "slot": "BL",
+        "xy": [
+          0.171,
+          0.841,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 6,
+        "slot": "BC",
+        "xy": [
+          0.475,
+          0.798,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 1,
+        "slot": "BR",
+        "xy": [
+          0.703,
+          0.656,
+        ],
+      },
+    ],
+  },
+  "r4.recv": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 1,
+        "slot": undefined,
+        "xy": [
+          0.787,
+          0.844,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 2,
+        "slot": undefined,
+        "xy": [
+          0.837,
+          0.368,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 3,
+        "slot": undefined,
+        "xy": [
+          0.595,
+          0.127,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 4,
+        "slot": undefined,
+        "xy": [
+          0.189,
+          0.373,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 5,
+        "slot": undefined,
+        "xy": [
+          0.248,
+          0.821,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 6,
+        "slot": undefined,
+        "xy": [
+          0.525,
+          0.625,
+        ],
+      },
+    ],
+  },
+  "r4.serve": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p2",
+        "lib": undefined,
+        "pos": 4,
+        "slot": "FL",
+        "xy": [
+          0.2,
+          0.14,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": undefined,
+        "pos": 3,
+        "slot": "FC",
+        "xy": [
+          0.5,
+          0.14,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": undefined,
+        "pos": 2,
+        "slot": "FR",
+        "xy": [
+          0.8,
+          0.14,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 5,
+        "slot": "BL",
+        "xy": [
+          0.2,
+          0.7,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 6,
+        "slot": "BC",
+        "xy": [
+          0.5,
+          0.7,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 1,
+        "slot": "BR",
+        "xy": [
+          0.8,
+          1.06,
+        ],
+      },
+    ],
+  },
+  "r5.d1": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p3",
+        "lib": undefined,
+        "pos": 4,
+        "slot": "FL",
+        "xy": [
+          0.168,
+          0.364,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": undefined,
+        "pos": 3,
+        "slot": "FC",
+        "xy": [
+          0.633,
+          0.325,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": undefined,
+        "pos": 2,
+        "slot": "FR",
+        "xy": [
+          0.807,
+          0.076,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 5,
+        "slot": "BL",
+        "xy": [
+          0.303,
+          0.641,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 6,
+        "slot": "BC",
+        "xy": [
+          0.568,
+          0.816,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 1,
+        "slot": "BR",
+        "xy": [
+          0.869,
+          0.844,
+        ],
+      },
+    ],
+  },
+  "r5.d2": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p3",
+        "lib": undefined,
+        "pos": 4,
+        "slot": "FL",
+        "xy": [
+          0.285,
+          0.342,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": undefined,
+        "pos": 3,
+        "slot": "FC",
+        "xy": [
+          0.503,
+          0.154,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": undefined,
+        "pos": 2,
+        "slot": "FR",
+        "xy": [
+          0.725,
+          0.339,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 5,
+        "slot": "BL",
+        "xy": [
+          0.235,
+          0.708,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 6,
+        "slot": "BC",
+        "xy": [
+          0.5,
+          0.88,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 1,
+        "slot": "BR",
+        "xy": [
+          0.786,
+          0.687,
+        ],
+      },
+    ],
+  },
+  "r5.d3": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p3",
+        "lib": undefined,
+        "pos": 4,
+        "slot": "FL",
+        "xy": [
+          0.216,
+          0.075,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": undefined,
+        "pos": 3,
+        "slot": "FC",
+        "xy": [
+          0.364,
+          0.325,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": undefined,
+        "pos": 2,
+        "slot": "FR",
+        "xy": [
+          0.826,
+          0.348,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 5,
+        "slot": "BL",
+        "xy": [
+          0.171,
+          0.841,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 6,
+        "slot": "BC",
+        "xy": [
+          0.475,
+          0.798,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 1,
+        "slot": "BR",
+        "xy": [
+          0.703,
+          0.656,
+        ],
+      },
+    ],
+  },
+  "r5.recv": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 1,
+        "slot": undefined,
+        "xy": [
+          0.787,
+          0.844,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 2,
+        "slot": undefined,
+        "xy": [
+          0.837,
+          0.368,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 3,
+        "slot": undefined,
+        "xy": [
+          0.595,
+          0.127,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 4,
+        "slot": undefined,
+        "xy": [
+          0.189,
+          0.373,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 5,
+        "slot": undefined,
+        "xy": [
+          0.248,
+          0.821,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 6,
+        "slot": undefined,
+        "xy": [
+          0.525,
+          0.625,
+        ],
+      },
+    ],
+  },
+  "r5.serve": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p3",
+        "lib": undefined,
+        "pos": 4,
+        "slot": "FL",
+        "xy": [
+          0.2,
+          0.14,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": undefined,
+        "pos": 3,
+        "slot": "FC",
+        "xy": [
+          0.5,
+          0.14,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": undefined,
+        "pos": 2,
+        "slot": "FR",
+        "xy": [
+          0.8,
+          0.14,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 5,
+        "slot": "BL",
+        "xy": [
+          0.2,
+          0.7,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 6,
+        "slot": "BC",
+        "xy": [
+          0.5,
+          0.7,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 1,
+        "slot": "BR",
+        "xy": [
+          0.8,
+          1.06,
+        ],
+      },
+    ],
+  },
+}
+`;
+
+exports[`a. 站位 formation > 輪舉：R3 接發 6 輪 1`] = `
+{
+  "r0": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 1,
+        "slot": undefined,
+        "xy": [
+          0.862,
+          0.652,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 2,
+        "slot": undefined,
+        "xy": [
+          0.594,
+          0.224,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 3,
+        "slot": undefined,
+        "xy": [
+          0.499,
+          0.112,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 4,
+        "slot": undefined,
+        "xy": [
+          0.182,
+          0.575,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 5,
+        "slot": undefined,
+        "xy": [
+          0.535,
+          0.716,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 6,
+        "slot": undefined,
+        "xy": [
+          0.714,
+          0.93,
+        ],
+      },
+    ],
+  },
+  "r1": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 1,
+        "slot": undefined,
+        "xy": [
+          0.862,
+          0.652,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 2,
+        "slot": undefined,
+        "xy": [
+          0.594,
+          0.224,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 3,
+        "slot": undefined,
+        "xy": [
+          0.499,
+          0.112,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 4,
+        "slot": undefined,
+        "xy": [
+          0.182,
+          0.575,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 5,
+        "slot": undefined,
+        "xy": [
+          0.535,
+          0.716,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 6,
+        "slot": undefined,
+        "xy": [
+          0.714,
+          0.93,
+        ],
+      },
+    ],
+  },
+  "r2": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 1,
+        "slot": undefined,
+        "xy": [
+          0.862,
+          0.652,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 2,
+        "slot": undefined,
+        "xy": [
+          0.594,
+          0.224,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 3,
+        "slot": undefined,
+        "xy": [
+          0.499,
+          0.112,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 4,
+        "slot": undefined,
+        "xy": [
+          0.182,
+          0.575,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 5,
+        "slot": undefined,
+        "xy": [
+          0.535,
+          0.716,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 6,
+        "slot": undefined,
+        "xy": [
+          0.714,
+          0.93,
+        ],
+      },
+    ],
+  },
+  "r3": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 1,
+        "slot": undefined,
+        "xy": [
+          0.862,
+          0.652,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 2,
+        "slot": undefined,
+        "xy": [
+          0.594,
+          0.224,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 3,
+        "slot": undefined,
+        "xy": [
+          0.499,
+          0.112,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 4,
+        "slot": undefined,
+        "xy": [
+          0.182,
+          0.575,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 5,
+        "slot": undefined,
+        "xy": [
+          0.535,
+          0.716,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 6,
+        "slot": undefined,
+        "xy": [
+          0.714,
+          0.93,
+        ],
+      },
+    ],
+  },
+  "r4": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 1,
+        "slot": undefined,
+        "xy": [
+          0.862,
+          0.652,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 2,
+        "slot": undefined,
+        "xy": [
+          0.594,
+          0.224,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 3,
+        "slot": undefined,
+        "xy": [
+          0.499,
+          0.112,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 4,
+        "slot": undefined,
+        "xy": [
+          0.182,
+          0.575,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 5,
+        "slot": undefined,
+        "xy": [
+          0.535,
+          0.716,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 6,
+        "slot": undefined,
+        "xy": [
+          0.714,
+          0.93,
+        ],
+      },
+    ],
+  },
+  "r5": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 1,
+        "slot": undefined,
+        "xy": [
+          0.862,
+          0.652,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 2,
+        "slot": undefined,
+        "xy": [
+          0.594,
+          0.224,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 3,
+        "slot": undefined,
+        "xy": [
+          0.499,
+          0.112,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 4,
+        "slot": undefined,
+        "xy": [
+          0.182,
+          0.575,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 5,
+        "slot": undefined,
+        "xy": [
+          0.535,
+          0.716,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 6,
+        "slot": undefined,
+        "xy": [
+          0.714,
+          0.93,
+        ],
+      },
+    ],
+  },
+}
+`;
+
+exports[`a. 站位 formation > 輪舉：R4 接發 6 輪 1`] = `
+{
+  "r0": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 1,
+        "slot": undefined,
+        "xy": [
+          0.837,
+          0.504,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 2,
+        "slot": undefined,
+        "xy": [
+          0.67,
+          0.236,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 3,
+        "slot": undefined,
+        "xy": [
+          0.595,
+          0.127,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 4,
+        "slot": undefined,
+        "xy": [
+          0.19,
+          0.498,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 5,
+        "slot": undefined,
+        "xy": [
+          0.353,
+          0.762,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 6,
+        "slot": undefined,
+        "xy": [
+          0.688,
+          0.749,
+        ],
+      },
+    ],
+  },
+  "r1": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 1,
+        "slot": undefined,
+        "xy": [
+          0.837,
+          0.504,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 2,
+        "slot": undefined,
+        "xy": [
+          0.67,
+          0.236,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 3,
+        "slot": undefined,
+        "xy": [
+          0.595,
+          0.127,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 4,
+        "slot": undefined,
+        "xy": [
+          0.19,
+          0.498,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 5,
+        "slot": undefined,
+        "xy": [
+          0.353,
+          0.762,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 6,
+        "slot": undefined,
+        "xy": [
+          0.688,
+          0.749,
+        ],
+      },
+    ],
+  },
+  "r2": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 1,
+        "slot": undefined,
+        "xy": [
+          0.837,
+          0.504,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 2,
+        "slot": undefined,
+        "xy": [
+          0.67,
+          0.236,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 3,
+        "slot": undefined,
+        "xy": [
+          0.595,
+          0.127,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 4,
+        "slot": undefined,
+        "xy": [
+          0.19,
+          0.498,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 5,
+        "slot": undefined,
+        "xy": [
+          0.353,
+          0.762,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 6,
+        "slot": undefined,
+        "xy": [
+          0.688,
+          0.749,
+        ],
+      },
+    ],
+  },
+  "r3": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 1,
+        "slot": undefined,
+        "xy": [
+          0.837,
+          0.504,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 2,
+        "slot": undefined,
+        "xy": [
+          0.67,
+          0.236,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 3,
+        "slot": undefined,
+        "xy": [
+          0.595,
+          0.127,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 4,
+        "slot": undefined,
+        "xy": [
+          0.19,
+          0.498,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 5,
+        "slot": undefined,
+        "xy": [
+          0.353,
+          0.762,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 6,
+        "slot": undefined,
+        "xy": [
+          0.688,
+          0.749,
+        ],
+      },
+    ],
+  },
+  "r4": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 1,
+        "slot": undefined,
+        "xy": [
+          0.837,
+          0.504,
+        ],
+      },
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 2,
+        "slot": undefined,
+        "xy": [
+          0.67,
+          0.236,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 3,
+        "slot": undefined,
+        "xy": [
+          0.595,
+          0.127,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 4,
+        "slot": undefined,
+        "xy": [
+          0.19,
+          0.498,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 5,
+        "slot": undefined,
+        "xy": [
+          0.353,
+          0.762,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 6,
+        "slot": undefined,
+        "xy": [
+          0.688,
+          0.749,
+        ],
+      },
+    ],
+  },
+  "r5": {
+    "ok": true,
+    "spots": [
+      {
+        "id": "p6",
+        "lib": false,
+        "pos": 1,
+        "slot": undefined,
+        "xy": [
+          0.837,
+          0.504,
+        ],
+      },
+      {
+        "id": "p1",
+        "lib": false,
+        "pos": 2,
+        "slot": undefined,
+        "xy": [
+          0.67,
+          0.236,
+        ],
+      },
+      {
+        "id": "p2",
+        "lib": false,
+        "pos": 3,
+        "slot": undefined,
+        "xy": [
+          0.595,
+          0.127,
+        ],
+      },
+      {
+        "id": "p3",
+        "lib": false,
+        "pos": 4,
+        "slot": undefined,
+        "xy": [
+          0.19,
+          0.498,
+        ],
+      },
+      {
+        "id": "p4",
+        "lib": false,
+        "pos": 5,
+        "slot": undefined,
+        "xy": [
+          0.353,
+          0.762,
+        ],
+      },
+      {
+        "id": "p5",
+        "lib": false,
+        "pos": 6,
+        "slot": undefined,
+        "xy": [
+          0.688,
+          0.749,
+        ],
+      },
+    ],
+  },
+}
+`;
+
 exports[`b. 後排模式 backOrder / backConflicts > backMode=custom 1`] = `
 {
   "conflicts": [
@@ -14056,6 +16801,12 @@ exports[`d. checkLegal > 預設定點的接發站位檢查結果 1`] = `
   "砲背(雙).r3": [],
   "砲背(雙).r4": [],
   "砲背(雙).r5": [],
+  "輪舉.r0": [],
+  "輪舉.r1": [],
+  "輪舉.r2": [],
+  "輪舉.r3": [],
+  "輪舉.r4": [],
+  "輪舉.r5": [],
 }
 `;
 
@@ -14626,6 +17377,88 @@ exports[`g. upgradeSave > 沒有 v 的舊存檔升級到 STORAGE_V，且至少�
             },
           },
           "砲背(雙)": {
+            "A": {
+              "C": {
+                "BC": [
+                  0.5,
+                  0.88,
+                ],
+                "BL": [
+                  0.235,
+                  0.708,
+                ],
+                "BR": [
+                  0.786,
+                  0.687,
+                ],
+                "FC": [
+                  0.503,
+                  0.154,
+                ],
+                "FL": [
+                  0.285,
+                  0.342,
+                ],
+                "FR": [
+                  0.725,
+                  0.339,
+                ],
+              },
+              "L": {
+                "BC": [
+                  0.475,
+                  0.798,
+                ],
+                "BL": [
+                  0.171,
+                  0.841,
+                ],
+                "BR": [
+                  0.703,
+                  0.656,
+                ],
+                "FC": [
+                  0.364,
+                  0.325,
+                ],
+                "FL": [
+                  0.216,
+                  0.075,
+                ],
+                "FR": [
+                  0.826,
+                  0.348,
+                ],
+              },
+              "R": {
+                "BC": [
+                  0.568,
+                  0.816,
+                ],
+                "BL": [
+                  0.303,
+                  0.641,
+                ],
+                "BR": [
+                  0.869,
+                  0.844,
+                ],
+                "FC": [
+                  0.633,
+                  0.325,
+                ],
+                "FL": [
+                  0.168,
+                  0.364,
+                ],
+                "FR": [
+                  0.807,
+                  0.076,
+                ],
+              },
+            },
+          },
+          "輪舉": {
             "A": {
               "C": {
                 "BC": [

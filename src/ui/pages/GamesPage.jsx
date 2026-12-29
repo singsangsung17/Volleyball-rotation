@@ -26,8 +26,8 @@ function GameForm({ start, submitLabel, onSubmit, onCancel }) {
         <Field label="對手"><input value={d.opponent} onChange={set("opponent")} style={field} /></Field>
         <Field label="比賽種類">
           <select value={d.kind} onChange={set("kind")} style={field}>
-            <option value="">沒分類</option>
             {GAME_KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
+            <option value="">沒分類</option>
           </select>
         </Field>
         <Field label="打幾局">
@@ -180,7 +180,7 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
         {creating && (
           <div style={{ marginTop: 14 }}>
             <GameForm submitLabel="建立比賽" onCancel={() => setCreating(false)}
-              start={{ name: "", date: dateOf(), opponent: "", kind: "", bestOf: 3 }}
+              start={{ name: "", date: dateOf(), opponent: "", kind: GAME_KINDS[0], bestOf: 3 }}
               onSubmit={(f) => { setCreating(false); onCreate(f); }} />
           </div>
         )}

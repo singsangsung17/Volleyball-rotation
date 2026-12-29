@@ -71,7 +71,7 @@ describe("後端：存檔與資料表互轉", () => {
   });
 
   it("球員資料、比賽和按兩下記的局讀回來，內容一樣", () => {
-    const t = { ...newTeam("測試隊"), liberoId: "p1", roster: [{ id: "p1", name: "甲", role: "", wish1: "大砲", wish2: "自由", height: 170, hand: "左手" }] };
+    const t = { ...newTeam("測試隊"), liberoId: "p1", roster: [{ id: "p1", name: "甲", role: "", wish1: "大砲", wish2: "自由", number: 7, height: 170.5, reach: 265, jump: 190, flex: -3.5, sprint: 15.2, hand: "左手" }] };
     expect(teamTrip(t)).toEqual(t);
     const g = newGame("t1", { name: "系際盃", date: "2026-12-29", opponent: "資管系", kind: "正式比賽", bestOf: 5 });
     expect(gameFromRow(wire(gameToRow(g, 0)))).toEqual(g);

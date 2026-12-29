@@ -127,7 +127,7 @@ export function CourtEditor({ zoneEntry, selZone, onTap, onSwap, zoneRole, teamM
               {e ? e.name || "？" : "＋"}
             </span>
             <span style={{ fontSize: 9.5, opacity: e ? 0.72 : 0.5 }}>
-              {e ? e.role || "未定" : zoneRole(z.p) || ""}
+              {e ? `${Number.isInteger(e.number) ? `#${e.number} ` : ""}${e.role || "未定"}` : zoneRole(z.p) || ""}
             </span>
           </button>
         );

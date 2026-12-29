@@ -1,8 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { dateOf, gameProblem, setProblem, nextSetNo, targetOf, gameScore, setsOf, gamesFromSets } from "../domain/match/game.js";
-import { QUICK, groupOf, whoOf, recordQuick, nameLast, summaryOf, conclusionOf } from "../domain/match/quick.js";
+import { QUICK, groupOf, whoOf, recordQuick, nameLast, rankPlayers, summaryOf, conclusionOf } from "../domain/match/quick.js";
 import { upgradeSave, STORAGE_V } from "../data/storage.js";
-import { onCourt } from "../domain/rotation/rotation.js";
+import { onCourt, formation, checkLegal, SCENES } from "../domain/rotation/rotation.js";
+import { DEFAULT_ANCHORS } from "../domain/team/anchors.js";
+import { newTeam, switchMode } from "../domain/team/team.js";
 
 const live = (over = {}) => ({
   us: 0, them: 0, rot: 0, serving: true, serveCount: 0, serverId: null, page: "quick", input: "quick",
@@ -122,5 +124,38 @@ describe("舊存檔搬到新格式", () => {
   it("沒有比賽名稱就用日期當名稱", () => {
     const { games } = gamesFromSets([{ name: "", teamId: "t1", startedAt: at }], null, "t1");
     expect(games[0].name).toBe(dateOf(at));
+  });
+});
+
+describe("陣容的球員排序", () => {
+  it("照打下減送掉排，沒有比賽數據的排最後", () => {
+    const m = play(live(), [["usKill", "b"], ["usKill", "b"], ["usGift", "a"], ["usKill", "c"]]);
+    expect(rankPlayers(["z", "a", "b", "c"].map((id) => ({ id })), [{ rallies: m.rallies }]).map((e) => e.id)).toEqual(["b", "c", "a", "z"]);
+  });
+});
+
+describe("輪舉", () => {
+  const team = switchMode({
+    ...newTeam("隊"), roster: ["a", "b", "c", "d", "e", "f"].map((id) => ({ id, name: id, role: "" })), court: ["a", "b", "c", "d", "e", "f"],
+  }, "輪舉");
+  const at = (r, scene) => formation(team.court.map((id) => team.roster.find((e) => e.id === id)), r, scene, DEFAULT_ANCHORS, "R5", {}, "def", undefined, null, "輪舉");
+
+  it("六輪的每一張圖都排得出來，3 號位的人站舉球的位置", () => {
+    for (let r = 0; r < 6; r++) {
+      SCENES.forEach((s) => {
+        const f = at(r, s.id);
+        expect(f.ok).toBe(true);
+        expect(f.spots).toHaveLength(6);
+      });
+      expect(at(r, "d2").spots.find((s) => s.pos === 3).xy).toEqual(DEFAULT_ANCHORS.def["砲背(雙)"].A.C.FC);
+      expect(checkLegal(at(r, "recv").spots)).toEqual([]);
+    }
+    expect([0, 1, 2, 3, 4, 5].map((r) => at(r, "d2").spots.find((s) => s.pos === 3).e.id)).toEqual(["c", "d", "e", "f", "a", "b"]);
+  });
+
+  it("換成別的陣形再換回來，位置會跟著改", () => {
+    const four = switchMode(team, "砲背(雙)");
+    expect(four.roster.map((e) => e.role)).toEqual(["舉球", "副攻", "大砲", "舉球", "副攻", "大砲"]);
+    expect(switchMode(four, "輪舉").roster.every((e) => e.role === "輪舉")).toBe(true);
   });
 });

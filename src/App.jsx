@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef, useEffect } from "react";
-import { ROLE_LIST, MODE_VARIANTS, MODE_KEYS, MODE_ORDER, MODE_LABEL, MODE_DESC, ROLE_ABBR, RECV_N, FRONT, BACK, ZONE_NAME, C, FONT, MONO, VB_H, BALL_X } from "./foundation/constants.js";
+import { ROLE_LIST, MODE_VARIANTS, MODE_KEYS, MODE_ORDER, MODE_LABEL, MODE_DESC, MODE_TURN, ROLE_ABBR, RECV_N, FRONT, BACK, ZONE_NAME, C, FONT, MONO, VB_H, BALL_X } from "./foundation/constants.js";
 import { DEFAULT_ANCHORS, DEF_MAP, anchorsOf, defAnchors } from "./domain/team/anchors.js";
 import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, backConflicts, fillSlots, occupancy, roleTagsAt, formation, checkLegal, SCENES, recvZoneLabels, DEF_VAR_NAME, MODE_RECV_POS, anchorSetKeys } from "./domain/rotation/rotation.js";
 import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, clock, attackByPlayer, attackOf, labelOf, applyAction } from "./domain/match/match.js";
@@ -7,7 +7,7 @@ import { recognize } from "./domain/match/gesture.js";
 import { EMPTY_COURT, newPlayer, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, PRESETS, slotRoleAt } from "./domain/team/team.js";
 import { STORAGE_KEY, store, upgradeSave, buildBackup, parseBackup, backupFileName, createSaveGate } from "./data/storage.js";
 import { newGame } from "./domain/match/game.js";
-import { QUICK, recordQuick, nameLast } from "./domain/match/quick.js";
+import { QUICK, recordQuick, nameLast, rankPlayers } from "./domain/match/quick.js";
 import { btn as baseBtn, card as baseCard } from "./ui/theme.js";
 import { PlayersPage } from "./ui/pages/PlayersPage.jsx";
 import { GamesPage } from "./ui/pages/GamesPage.jsx";
@@ -43,7 +43,9 @@ export default function RotationBoard() {
   const [zoom, setZoom] = useState(null);
   const [pngUrl, setPngUrl] = useState(null);
   const [pngBusy, setPngBusy] = useState(false);
-  const [showRole, setShowRole] = useState(false);
+  const [show, setShow] = useState("name");
+  const showRole = show === "role";
+  const [pickSet, setPickSet] = useState(false);
   const [match, setMatch] = useState(null);
   const [sets, setSets] = useState([]);
   const [games, setGames] = useState([]);
@@ -94,7 +96,9 @@ export default function RotationBoard() {
   // 自由球員本人（全隊一位）；沒指定時圖上仍顯示 L，記號記成「自由球員」
   const liberoId = (team && team.liberoId) || null;
   const liberoEntry = liberoId ? roster.find((e) => e.id === liberoId) : null;
-  const liberoName = liberoEntry ? liberoEntry.name || "？" : null;
+  const faceOf = (e) => (show === "number" && tab === "sheet" && Number.isInteger(e.number) ? String(e.number) : e.name);
+  const liberoName = liberoEntry ? faceOf(liberoEntry) || "？" : null;
+  const pickLimit = (team && team.pickLimit) || 10;
   const setLiberoId = (id) => patchTeam((t) => ({ ...t, liberoId: id || null }));
   const tweakKey = (r, scene, pos) => `${r}:${scene}:${pos}`;
   const form = (lu, r, scene, weServe, ovBack) => {
@@ -273,6 +277,8 @@ export default function RotationBoard() {
   const byId = useMemo(() => Object.fromEntries(roster.map((e) => [e.id, e])), [roster]);
   // 場上六格：沒指定球員的格子由模式補上佔位球員（見 fillSlots）
   const lineup = useMemo(() => fillSlots(court.map((id) => byId[id]), teamMode, slotRot), [court, byId, teamMode, slotRot]);
+  const chart = lineup.map((e) => (e ? { ...e, name: faceOf(e) } : e));
+  const bench = rankPlayers(roster.filter((e) => !court.includes(e.id)), sets.filter((x) => x.teamId === activeId));
   const matchHere = !!match && (!match.teamId || match.teamId === activeId);
   const drawnCount = useMemo(
     () => sets.filter((x) => x.teamId === activeId && x.input !== "quick").length
@@ -548,7 +554,7 @@ export default function RotationBoard() {
           spots.forEach((sp) => {
             const cx = ox + sp.xy[0] * 100;
             const cy = oy + 30 + sp.xy[1] * 100;
-            const frontSetter = sp.e.role === "舉球" && FRONT.includes(sp.pos);
+            const frontSetter = teamMode === MODE_TURN ? sp.pos === 3 : sp.e.role === "舉球" && FRONT.includes(sp.pos);
             ctx.beginPath();
             ctx.arc(cx, cy, 9, 0, Math.PI * 2);
             ctx.fillStyle = sp.lib ? C.ink : rowColor && BACK.includes(sp.pos) ? C.back : C.court;
@@ -585,15 +591,15 @@ export default function RotationBoard() {
         for (let r = 0; r < 6; r++) {
           const oy = PAD + HEAD + (CH + ROWGAP) * r;
           txt(`R${r + 1}`, PAD, oy + 12, { size: 11, weight: 700, color: C.muted, align: "left" });
-          const occ = occupancy(lineup, r);
+          const occ = occupancy(chart, r);
           [...FRONT, ...BACK].forEach((pz, n) => {
             const e = occ[pz];
-            const lb = e ? (showRole || !e.name ? tagOf(lineup, r, e) : e.name) : "？";
+            const lb = e ? (showRole || !e.name ? tagOf(chart, r, e) : e.name) : "？";
             txt(lb, PAD + 14 + (n % 3) * 26, oy + 32 + Math.floor(n / 3) * 20,
               { size: String(lb).length > 1 ? 12 : 14, weight: 800, color: e && e.placeholder && !showRole ? C.muted : C.ink });
           });
           SCENES.forEach((sc, i) => {
-            const fm = form(lineup, r, sc.id);
+            const fm = form(chart, r, sc.id);
             const ox = colX(i);
             if (!fm.ok) {
               ctx.save();
@@ -682,7 +688,7 @@ export default function RotationBoard() {
   // 砲中 砲／中／舉・砲背 砲／舉／背・砲中背 砲／中／背
   const defVar = curKey.startsWith("def.") ? curKey.split(".")[2] : null; // def.<模式>.<套別>.<方向>
   const ANCHOR_LABEL = {
-    FL: "砲", FC: defVar === "A" ? "舉" : "中", FR: defVar === "M" ? "舉" : "背",
+    FL: aMode === MODE_TURN ? "左" : "砲", FC: defVar === "A" ? "舉" : "中", FR: aMode === MODE_TURN ? "右" : defVar === "M" ? "舉" : "背",
     BL: "後排", BC: "後排", BR: "後排",
   };
   const isRecv = curKey.startsWith("recv");
@@ -911,29 +917,38 @@ export default function RotationBoard() {
                 <button onClick={() => setSelZone(null)} style={{ ...btn, padding: "3px 8px" }}>收合</button>
               </div>
 
-              <div style={{ fontSize: 11, color: C.muted, marginBottom: 4 }}>球員</div>
+              <div className="flex items-center gap-1 flex-wrap" style={{ fontSize: 11, color: C.muted, marginBottom: 4 }}>
+                <span style={{ flex: 1 }}>
+                  球員（照「打下減送掉」排，還沒有比賽數據的排後面）
+                  {bench.length > pickLimit && `，還有 ${bench.length - pickLimit} 人沒顯示`}
+                </span>
+                <button onClick={() => setPickSet(!pickSet)} aria-expanded={pickSet} style={{ ...btn, padding: "3px 8px", fontSize: 11 }}>設定</button>
+              </div>
+              {pickSet && (
+                <div className="flex items-center gap-1 flex-wrap mb-2" style={{ fontSize: 11 }}>
+                  <span style={{ color: C.muted }}>最多顯示：</span>
+                  {[5, 10, 15, 20].map((n) => (
+                    <button key={n} onClick={() => patchTeam((t) => ({ ...t, pickLimit: n }))} aria-pressed={pickLimit === n}
+                      style={{ ...btn, padding: "3px 9px", background: pickLimit === n ? C.ink : C.panel, color: pickLimit === n ? C.paper : C.ink }}>
+                      {n} 人
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="flex gap-1 flex-wrap mb-2">
                 {roster.length === 0 && (
                   <span style={{ fontSize: 11, color: C.muted }}>還沒有球員，先到①球員新增</span>
                 )}
-                {roster.map((e) => {
-                  const z = zoneOf(e.id);
-                  const isHere = selEntry && e.id === selEntry.id;
-                  return (
-                    <button key={e.id} onClick={() => !isHere && assign(selZone, e.id)}
-                      style={{
-                        ...btn, padding: "5px 9px",
-                        background: isHere ? C.ink : C.panel,
-                        color: isHere ? C.paper : C.ink,
-                        opacity: e.name ? 1 : 0.5,
-                      }}>
-                      {e.name || "？"}
-                      {z > 0 && !isHere && (
-                        <span style={{ fontSize: 9, fontFamily: MONO, marginLeft: 4, opacity: 0.65 }}>{z}號</span>
-                      )}
-                    </button>
-                  );
-                })}
+                {bench.slice(0, pickLimit).map((e) => (
+                  <button key={e.id} onClick={() => assign(selZone, e.id)}
+                    style={{ ...btn, padding: "5px 9px", opacity: e.name ? 1 : 0.5 }}>
+                    {e.name || "？"}
+                    {Number.isInteger(e.number) && <span style={{ fontSize: 10, color: C.muted, marginLeft: 4 }}>#{e.number}</span>}
+                  </button>
+                ))}
+                {roster.length > 0 && bench.length === 0 && (
+                  <span style={{ fontSize: 11, color: C.muted }}>球員都在場上了</span>
+                )}
                 {selEntry && (
                   <button onClick={() => assign(selZone, null)}
                     style={{ ...btn, padding: "5px 9px", color: C.warn }}>清空此位</button>
@@ -1024,6 +1039,19 @@ export default function RotationBoard() {
               {clearArmed ? "再按一次確認清除" : "清除場上"}
             </button>
           </div>
+          <div className="flex items-center gap-1 flex-wrap mt-2">
+            <span style={{ fontSize: 11, color: C.muted }}>自由球員：</span>
+            <select value={liberoId || ""} onChange={(e) => setLiberoId(e.target.value)}
+              style={{
+                fontFamily: FONT, fontSize: 12, padding: "5px 6px", borderRadius: 8,
+                border: `1px solid ${liberoId ? C.ink : C.edge}`, background: C.panel, color: C.ink,
+              }}>
+              <option value="">未指定（圖上顯示 L）</option>
+              {roster.map((e) => (
+                <option key={e.id} value={e.id}>{e.name || "？"}</option>
+              ))}
+            </select>
+          </div>
           {MODE_DESC[team.mode] && (
             <div style={{ fontSize: 10.5, color: C.muted, marginTop: 4, lineHeight: 1.8 }}>{MODE_DESC[team.mode]}</div>
           )}
@@ -1045,20 +1073,6 @@ export default function RotationBoard() {
             {backMode === "def" && backRuleText(teamMode)}
             {backMode === "none" && "全部依基本輪轉順序：5號位→左、6號位→中、1號位→右"}
             {backMode === "custom" && "點場上球員逐一指定；沒指定的人依基本輪轉順序遞補"}
-          </div>
-
-          <div className="flex items-center gap-1 flex-wrap mt-2">
-            <span style={{ fontSize: 11, color: C.muted }}>自由球員：</span>
-            <select value={liberoId || ""} onChange={(e) => setLiberoId(e.target.value)}
-              style={{
-                fontFamily: FONT, fontSize: 12, padding: "5px 6px", borderRadius: 8,
-                border: `1px solid ${liberoId ? C.ink : C.edge}`, background: C.panel, color: C.ink,
-              }}>
-              <option value="">未指定（圖上顯示 L）</option>
-              {roster.map((e) => (
-                <option key={e.id} value={e.id}>{e.name || "？"}</option>
-              ))}
-            </select>
           </div>
 
           {clashes.length > 0 && (
@@ -1966,9 +1980,9 @@ export default function RotationBoard() {
         <>
         <div className="flex items-center gap-1 mb-2 no-print">
           <span style={{ fontSize: 11, color: C.muted }}>顯示：</span>
-          {[["名字", false], ["位置", true]].map(([l, v]) => (
-            <button key={l} onClick={() => setShowRole(v)}
-              style={{ ...btn, background: showRole === v ? C.ink : C.panel, color: showRole === v ? C.paper : C.ink }}>
+          {[["名字", "name"], ["背號", "number"], ["位置", "role"]].map(([l, v]) => (
+            <button key={l} onClick={() => setShow(v)}
+              style={{ ...btn, background: show === v ? C.ink : C.panel, color: show === v ? C.paper : C.ink }}>
               {l}
             </button>
           ))}
@@ -1996,8 +2010,8 @@ export default function RotationBoard() {
                   <div style={{ fontFamily: MONO, fontSize: 11, fontWeight: 700, color: C.muted }}>R{r + 1}</div>
                   <div className="flex flex-wrap" style={{ marginTop: 2 }}>
                     {[...FRONT, ...BACK].map((p) => {
-                      const e = occupancy(lineup, r)[p];
-                      const txt = e ? (showRole || !e.name ? tagOf(lineup, r, e) : e.name) : "？";
+                      const e = occupancy(chart, r)[p];
+                      const txt = e ? (showRole || !e.name ? tagOf(chart, r, e) : e.name) : "？";
                       return (
                         <span key={p} style={{
                           width: "33.3%", fontSize: String(txt).length > 1 ? 12 : 14, fontWeight: 800,
@@ -2012,7 +2026,7 @@ export default function RotationBoard() {
                 </div>
                 {SCENES.map((s, i) => {
                   const gap = i === 2 ? SHEET_GAP : 0;
-                  const fm = form(lineup, r, s.id);
+                  const fm = form(chart, r, s.id);
                   if (!fm.ok)
                     return (
                       <div key={s.id} style={{ width: 100, marginLeft: gap, padding: "0 2px" }}>
@@ -2208,7 +2222,7 @@ export default function RotationBoard() {
 
       {/* 放大 */}
       {zoom && (() => {
-        const fm = form(lineup, zoom.r, zoom.scene.id);
+        const fm = form(chart, zoom.r, zoom.scene.id);
         const viol = fm.ok && zoom.scene.id === "recv" ? checkLegal(fm.spots) : [];
         return (
           <div onClick={() => setZoom(null)} className="fixed inset-0 flex items-center justify-center"

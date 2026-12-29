@@ -57,13 +57,32 @@ describe("球員資料", () => {
     fill(/^名字/, "辛");
     fill("第一志願", "舉球");
     fill("第二志願", "自由");
-    fill("身高（公分）", "165");
+    fill("背號", "7");
+    fill("身高（公分）", "165.5");
+    fill("摸高（公分）", "250");
+    fill("立定跳（公分）", "180");
+    fill("柔軟度（公分）", "-2");
+    fill("100 公尺（秒）", "16.3");
     fill("慣用手", "左手");
     press("新增球員");
     await flush(900);
     const t = saved().teams.find((x) => x.name === "新隊");
     expect(t.roster).toHaveLength(8);
-    expect(t.roster[7]).toMatchObject({ name: "辛", wish1: "舉球", wish2: "自由", height: 165, hand: "左手" });
+    expect(t.roster[7]).toMatchObject({ name: "辛", wish1: "舉球", wish2: "自由", number: 7, height: 165.5, reach: 250, jump: 180, flex: -2, sprint: 16.3, hand: "左手" });
+  });
+
+  it("背號不能重複，也不能超過 99", async () => {
+    await makeTeam();
+    fill(/^名字/, "辛");
+    fill("背號", "7");
+    press("新增球員");
+    fill(/^名字/, "壬");
+    fill("背號", "7");
+    press("新增球員");
+    expect(screen.getByRole("alert").textContent).toBe("背號 7 已經是「辛」的");
+    fill("背號", "100");
+    press("新增球員");
+    expect(screen.getByRole("alert").textContent).toBe("背號請填 0 到 99");
   });
 
   it("編輯和刪除，刪除要按兩次", async () => {
@@ -78,6 +97,39 @@ describe("球員資料", () => {
   });
 });
 
+describe("排陣容", () => {
+  const tapZone = (n) => {
+    const b = screen.getAllByRole("button").find((x) => x.firstChild && x.firstChild.textContent === String(n) && x.style.position === "absolute");
+    fireEvent.pointerDown(b, { clientX: 0, clientY: 0 });
+    fireEvent.pointerUp(b, { clientX: 0, clientY: 0 });
+  };
+  const listed = () => NAMES.filter((n) => screen.queryAllByRole("button", { name: n }).length);
+
+  it("排上場的人不再出現在下面", async () => {
+    await makeTeam();
+    press("② 陣容");
+    tapZone(1);
+    expect(listed()).toEqual(NAMES);
+    press("甲");
+    expect(listed()).toEqual(NAMES.slice(1));
+  });
+
+  it("預設最多顯示 10 人，設定裡改得動，也存得起來", async () => {
+    await makeTeam();
+    fill("一次貼多個名字", Array.from({ length: 5 }, (_, i) => `新${i + 1}`).join(" "));
+    press("一次新增");
+    press("② 陣容");
+    tapZone(1);
+    expect(screen.queryByRole("button", { name: "新4" })).toBe(null);
+    expect(screen.getByText(/還有 2 人沒顯示/)).toBeTruthy();
+    press("設定");
+    press("15 人");
+    expect(button("新5")).toBeTruthy();
+    await flush(900);
+    expect(saved().teams.find((x) => x.name === "新隊").pickLimit).toBe(15);
+  });
+});
+
 describe("開比賽", () => {
   it("沒填比賽名稱不能建立，陣容沒排滿不能開始", async () => {
     await makeTeam();
@@ -85,6 +137,8 @@ describe("開比賽", () => {
     press("＋ 新增比賽");
     press("建立比賽");
     expect(screen.getByRole("alert").textContent).toBe("請填比賽名稱");
+    expect([...screen.getByLabelText("比賽種類").options].map((o) => o.text)).toEqual(["練習賽", "友誼賽", "正式比賽", "沒分類"]);
+    expect(screen.getByLabelText("比賽種類").value).toBe("練習賽");
     fill(/比賽名稱/, "系際盃");
     press("建立比賽");
     expect(screen.queryByRole("button", { name: "先發球" })).toBe(null);

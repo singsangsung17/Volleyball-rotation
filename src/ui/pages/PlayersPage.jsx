@@ -5,17 +5,30 @@ import { Field } from "../components/Field.jsx";
 
 const WISHES = [...ROLE_LIST, "自由"];
 const HANDS = ["右手", "左手"];
-const EMPTY = { name: "", wish1: "", wish2: "", height: "", hand: "" };
+const BODY = [
+  ["height", "身高（公分）", 100, 230], ["reach", "摸高（公分）", 100, 400], ["jump", "立定跳（公分）", 30, 400],
+  ["flex", "柔軟度（公分）", -50, 80], ["sprint", "100 公尺（秒）", 9, 60],
+];
+const EMPTY = { name: "", number: "", wish1: "", wish2: "", hand: "", ...Object.fromEntries(BODY.map(([k]) => [k, ""])) };
 const LIMIT = 20;
 
 const toFields = (d) => ({
-  name: d.name.trim(), wish1: d.wish1, wish2: d.wish2, hand: d.hand, height: d.height === "" ? null : Number(d.height),
+  name: d.name.trim(), wish1: d.wish1, wish2: d.wish2, hand: d.hand,
+  ...Object.fromEntries(["number", ...BODY.map(([k]) => k)].map((k) => [k, d[k].trim() === "" ? null : Number(d[k])])),
 });
+const toDraft = (e) => Object.fromEntries(Object.keys(EMPTY).map((k) => [k, e[k] === null || e[k] === undefined ? "" : String(e[k])]));
 const problemOf = (d, roster, id) => {
   const name = d.name.trim();
   if (!name) return "請填名字";
   if (roster.some((e) => e.id !== id && e.name === name)) return `已經有「${name}」了`;
-  if (d.height !== "" && !(Number(d.height) >= 100 && Number(d.height) <= 230)) return "身高請填 100 到 230 公分";
+  if (d.number.trim() !== "") {
+    const no = Number(d.number);
+    if (!Number.isInteger(no) || no < 0 || no > 99) return "背號請填 0 到 99";
+    const same = roster.find((e) => e.id !== id && e.number === no);
+    if (same) return `背號 ${no} 已經是「${same.name || "？"}」的`;
+  }
+  const off = BODY.find(([k, , lo, hi]) => d[k].trim() !== "" && !(Number(d[k]) >= lo && Number(d[k]) <= hi));
+  if (off) return `${off[1].split("（")[0]}請填 ${off[2]} 到 ${off[3]}`;
   if (d.wish1 && d.wish1 === d.wish2) return "第一和第二志願不能一樣";
   return null;
 };
@@ -41,10 +54,13 @@ function PlayerForm({ start, roster, id, submitLabel, onSubmit, onCancel }) {
     <form onSubmit={submit}>
       <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))" }}>
         <Field label="名字" need><input value={d.name} onChange={set("name")} style={field} /></Field>
+        <Field label="背號"><input value={d.number} onChange={set("number")} inputMode="numeric" style={field} /></Field>
         <Field label="第一志願">{choice("wish1", WISHES)}</Field>
         <Field label="第二志願">{choice("wish2", WISHES)}</Field>
-        <Field label="身高（公分）"><input value={d.height} onChange={set("height")} inputMode="numeric" style={field} /></Field>
         <Field label="慣用手">{choice("hand", HANDS)}</Field>
+        {BODY.map(([k, label]) => (
+          <Field key={k} label={label}><input value={d[k]} onChange={set(k)} style={field} /></Field>
+        ))}
       </div>
       {err && <div role="alert" style={{ color: C.red, fontSize: 13, fontWeight: 700, marginTop: 8 }}>{err}</div>}
       <div className="flex gap-2" style={{ marginTop: 12 }}>
@@ -62,7 +78,8 @@ export function PlayersPage({ roster, zoneOf, onAdd, onAddNames, onPatch, onRemo
   const full = roster.length >= LIMIT;
   const addNames = () => { onAddNames(bulk); setBulk(""); };
   const facts = (e) => [
-    e.wish1 && `第一志願 ${e.wish1}`, e.wish2 && `第二志願 ${e.wish2}`, e.height && `${e.height} 公分`, e.hand,
+    e.wish1 && `第一志願 ${e.wish1}`, e.wish2 && `第二志願 ${e.wish2}`, e.hand,
+    ...BODY.map(([k, label]) => (e[k] === null || e[k] === undefined ? null : `${label.split("（")[0]} ${e[k]} ${label.match(/（(.*)）/)[1]}`)),
   ].filter(Boolean).join("・") || "還沒填資料";
   return (
     <div style={{ display: "grid", gap: 12 }}>
@@ -90,12 +107,12 @@ export function PlayersPage({ roster, zoneOf, onAdd, onAddNames, onPatch, onRemo
           <div key={e.id} style={{ borderTop: `1px solid ${C.edge}`, padding: "10px 0" }}>
             {editing === e.id ? (
               <PlayerForm id={e.id} roster={roster} submitLabel="存起來"
-                start={{ name: e.name || "", wish1: e.wish1 || "", wish2: e.wish2 || "", height: e.height ? String(e.height) : "", hand: e.hand || "" }}
+                start={toDraft(e)}
                 onSubmit={(f) => { onPatch(e.id, f); setEditing(null); }} onCancel={() => setEditing(null)} />
             ) : (
               <div className="flex items-center gap-2">
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 16, fontWeight: 800 }}>{e.name || "還沒有名字"}</div>
+                  <div style={{ fontSize: 16, fontWeight: 800 }}>{e.name || "還沒有名字"}{Number.isInteger(e.number) && <span style={{ ...hint, marginLeft: 6 }}>#{e.number}</span>}</div>
                   <div style={hint}>{facts(e)}{zoneOf(e.id) ? `・在場上 ${zoneOf(e.id)} 號位` : ""}</div>
                 </div>
                 <button onClick={() => { setEditing(e.id); setArmed(null); }} aria-label={`編輯 ${e.name}`} style={btn}>編輯</button>

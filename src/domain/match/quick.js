@@ -53,6 +53,17 @@ export const summaryOf = (rallies) => {
   return { groups, rots, players, us, them: rallies.length - us, total: rallies.length };
 };
 
+export const rankPlayers = (roster, sets) => {
+  const { players } = summaryOf(sets.flatMap((x) => x.rallies || []));
+  const of = (e) => {
+    const p = players[e.id];
+    return p ? { seen: 1, net: p.usKill.length - p.usGift.length, kill: p.usKill.length } : { seen: 0, net: 0, kill: 0 };
+  };
+  return roster.map((e) => ({ e, ...of(e) }))
+    .sort((a, b) => b.seen - a.seen || b.net - a.net || b.kill - a.kill)
+    .map((x) => x.e);
+};
+
 export const conclusionOf = (s) => {
   if (!s.total) return "";
   const { usGift, themKill, themUnsure } = s.groups;
