@@ -1,6 +1,7 @@
 import { MODE_KEYS, MODE_VARIANTS } from "../foundation/constants.js";
 import { normalizeAnchors, defAnchors } from "../domain/team/anchors.js";
 import { DEFAULT_TEAMS, DEFAULT_ROLE_MAP } from "../domain/team/team.js";
+import { SYNC_ENABLED, createRemote } from "./remote.js";
 
 export const STORAGE_KEY = "volley-squad-v1";
 export const STORAGE_V = 18; // 每次改變存檔結構就 +1，並在 MIGRATIONS 補一步
@@ -11,17 +12,25 @@ export const STORAGE_V = 18; // 每次改變存檔結構就 +1，並在 MIGRATIO
    兩種情況都是「各存各的」，不同使用者不會互相覆蓋。
    ---------------------------------------------------------------------- */
 const hostStore = () => (typeof window !== "undefined" && window.storage) || null;
-export const store = {
+export const createStore = (remote = null) => ({
   async get(key) {
     const h = hostStore();
     if (h) return h.get(key, false); // false＝個人資料，非共用
     const v = window.localStorage.getItem(key);
-    return v == null ? null : { key, value: v };
+    if (v != null) {
+      if (remote) remote.seed(v);
+      return { key, value: v };
+    }
+    const saved = remote ? await remote.pull() : null;
+    if (saved == null) return null;
+    window.localStorage.setItem(key, saved);
+    return { key, value: saved };
   },
   async set(key, value) {
     const h = hostStore();
     if (h) return h.set(key, value, false);
     window.localStorage.setItem(key, value);
+    if (remote) remote.push(value);
     return { key, value };
   },
   async remove(key) {
@@ -30,7 +39,8 @@ export const store = {
     window.localStorage.removeItem(key);
     return { key, deleted: true };
   },
-};
+});
+export const store = createStore(SYNC_ENABLED ? createRemote() : null);
 
 /* ---- 存檔升級 ----------------------------------------------------------
    MIGRATIONS[n] 把「第 n 版」轉成「第 n+1 版」，只處理那一步的差異。
