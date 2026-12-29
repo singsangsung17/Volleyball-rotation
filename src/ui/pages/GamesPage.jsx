@@ -95,7 +95,7 @@ function StartSet({ game, sets, team, onStart, onLineup }) {
       </div>
       <div style={{ ...hint, marginTop: 10 }}>
         {input === "quick" ? "一球結束後，按怎麼得分或失分，再點一個名字。" : "一下一下畫圈、叉、勾，看得到落點。"}
-        {!bad && `打到 ${target} 分，要贏 2 分。`}
+        {!bad && `先到 ${target} 分就贏，${target - 1}：${target - 1} 之後要領先 2 分。`}
         {!bad && videoFor(game, no) && `第 ${no} 局的影片已經有了，開始後會直接出現。`}
       </div>
       {bad && <div role="alert" style={alertStyle}>{bad}</div>}
