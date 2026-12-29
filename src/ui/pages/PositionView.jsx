@@ -26,7 +26,7 @@ export function PositionView({ roster, onItem, onPerson }) {
       </div>
       <div style={{ ...title, fontSize: 24, marginTop: 16 }}>{pos}</div>
       <div style={{ ...hint, marginBottom: 10 }}>你說過的條件：{say}</div>
-      {list.length === 0 ? <div style={hint}>還沒有人選這個位置。志願在「看人」按「編輯」填，也可以點「你覺得還能打」。</div> : (
+      {list.length === 0 ? <div style={hint}>還沒有人選這個位置。志願在「看人」按「編輯」填。</div> : (
         <>
           <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>

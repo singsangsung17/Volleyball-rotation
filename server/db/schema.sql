@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS player (
   flex_cm DOUBLE NULL,
   sprint_sec DOUBLE NULL,
   hand VARCHAR(8) NULL,
-  can_play JSON NULL,
+  defend_steps TINYINT NULL,
   back_position VARCHAR(16) NULL,
   extra JSON NULL,
   PRIMARY KEY (team_id, id),

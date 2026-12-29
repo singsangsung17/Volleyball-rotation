@@ -1,13 +1,14 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import { ROLE_LIST, MODE_VARIANTS, MODE_KEYS, MODE_ORDER, MODE_LABEL, MODE_DESC, MODE_TURN, ROLE_ABBR, RECV_N, FRONT, BACK, ZONE_NAME, C, FONT, MONO, VB_H, BALL_X } from "./foundation/constants.js";
 import { DEFAULT_ANCHORS, DEF_MAP, anchorsOf, defAnchors } from "./domain/team/anchors.js";
-import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, backConflicts, fillSlots, occupancy, roleTagsAt, formation, checkLegal, SCENES, recvZoneLabels, DEF_VAR_NAME, MODE_RECV_POS, anchorSetKeys } from "./domain/rotation/rotation.js";
+import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, backConflicts, fillSlots, occupancy, roleTagsAt, formation, checkLegal, setterPos, SCENES, recvZoneLabels, DEF_VAR_NAME, MODE_RECV_POS, anchorSetKeys } from "./domain/rotation/rotation.js";
 import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, clock, attackByPlayer, attackOf, labelOf, applyAction } from "./domain/match/match.js";
 import { recognize } from "./domain/match/gesture.js";
 import { EMPTY_COURT, newPlayer, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, PRESETS, slotRoleAt } from "./domain/team/team.js";
 import { STORAGE_KEY, store, upgradeSave, buildBackup, parseBackup, backupFileName, createSaveGate } from "./data/storage.js";
 import { newGame } from "./domain/match/game.js";
 import { QUICK, recordQuick, nameLast, rankPlayers } from "./domain/match/quick.js";
+import { STEP_RADIUS } from "./domain/match/skill.js";
 import { btn as baseBtn, card as baseCard } from "./ui/theme.js";
 import { PlayersPage } from "./ui/pages/PlayersPage.jsx";
 import { GamesPage } from "./ui/pages/GamesPage.jsx";
@@ -313,13 +314,23 @@ export default function RotationBoard() {
   const mForm = (scene) => (mReady ? form(mLineup, match.rot, scene, match.serving, match.ovBack) : { ok: false, reason: "名單有異動" });
   const server = mReady ? occupancy(mLineup, match.rot)[1] : null;
 
+  const reachOf = (s) => {
+    const e = s.lib ? byId[liberoId] : s.e;
+    return e && e.steps ? e.steps * STEP_RADIUS : 0;
+  };
+  const settersNow = () => [0, 1, 2, 3, 4, 5].map((r) => {
+    const occ = occupancy(lineup, r);
+    const e = occ[setterPos(occ, teamMode)];
+    return (e && !e.placeholder && e.id) || null;
+  });
+
   const startMatch = ({ game, setNo, input, weServe, target }) => {
     setHist([]);
     setEndArmed(null);
     setMatch({
       name: game.name, gameId: game.id, setNo, input, target, teamId: activeId,
       startedAt: Date.now(),
-      court: [...court], us: 0, them: 0, rot: 0, serving: weServe, serveCount: 0,
+      court: [...court], setters: settersNow(), us: 0, them: 0, rot: 0, serving: weServe, serveCount: 0,
       serverId: null, page: input === "quick" ? "quick" : weServe ? "serve" : "recv", marks: [], rallies: [], winner: null,
     });
     setMView("live");
@@ -350,7 +361,7 @@ export default function RotationBoard() {
       setSets((S) => [...S, {
         at: Date.now(), teamId: match.teamId || activeId, teamName: team ? team.name : "",
         gameId: match.gameId, setNo: match.setNo, input: match.input, target: match.target,
-        court: match.court, mode: teamMode, liberoId,
+        court: match.court, setters: match.setters, mode: teamMode, liberoId,
         name: match.name || "", us: match.us, them: match.them, rallies: match.rallies,
         startedAt: match.startedAt || null, endedAt: Date.now(),
         names: Object.fromEntries(roster.map((e) => [e.id, e.name || "？"])),
@@ -2030,7 +2041,7 @@ export default function RotationBoard() {
                     <button key={s.id} onClick={() => setZoom({ r, scene: s })}
                       style={{ width: 100, marginLeft: gap, background: "none", border: "none", padding: "0 2px" }}>
                       <div style={{ position: "relative" }}>
-                        <Court teamMode={teamMode} spots={fm.spots} byRole={showRole} ball={s.ball && DEF_MAP[s.id]} size={96}
+                        <Court teamMode={teamMode} spots={fm.spots} byRole={showRole} ball={s.ball && DEF_MAP[s.id]} size={96} reachOf={s.ball ? reachOf : null}
                           flag={viol.length > 0} rowColor={s.id !== "serve"} />
                         {hasTweak(r, s.id) && (
                           <span style={{
@@ -2234,7 +2245,7 @@ export default function RotationBoard() {
                   }}
                   onPointerUp={() => setZDrag(null)} onPointerLeave={() => setZDrag(null)}>
                   <Court teamMode={teamMode} spots={fm.spots} byRole={showRole} svgRef={zRef}
-                    ball={zoom.scene.ball && DEF_MAP[zoom.scene.id]} size={250} flag={viol.length > 0}
+                    ball={zoom.scene.ball && DEF_MAP[zoom.scene.id]} reachOf={zoom.scene.ball ? reachOf : null} size={250} flag={viol.length > 0}
                     rowColor={zoom.scene.id !== "serve"}
                     onDown={(ev, k) => { ev.preventDefault(); setZDrag(k); }} />
                 </div>

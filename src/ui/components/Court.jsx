@@ -1,7 +1,7 @@
-import { setterPos } from "../../domain/rotation/rotation.js";
+import { setterPos, NET_TOUCH } from "../../domain/rotation/rotation.js";
 import { ROLE_ABBR, BACK, C, FONT, MONO, VB_H, BALL_X, toPx, toPy } from "../../foundation/constants.js";
 
-export function Court({ spots, ball, size = 96, fluid, svgRef, onDown, labels, flag, byRole, marks, onCourtTap, dimSlots, ink, onInk, rowColor = true, teamMode }) {
+export function Court({ spots, ball, size = 96, fluid, svgRef, onDown, labels, flag, byRole, marks, onCourtTap, dimSlots, ink, onInk, rowColor = true, teamMode, reachOf }) {
   const sp = setterPos(Object.fromEntries(spots.filter((s) => s.pos).map((s) => [s.pos, s.e])), teamMode);
   const toCourt = (ev, el) => {
     const r = el.getBoundingClientRect();
@@ -37,6 +37,9 @@ export function Court({ spots, ball, size = 96, fluid, svgRef, onDown, labels, f
       <line x1="0" y1="63" x2="100" y2="63" stroke={C.line} strokeWidth="0.9" opacity="0.8" />
       <rect x="1" y="1" width="98" height="128" rx="3" fill="none" stroke={flag ? C.warn : C.line}
         strokeWidth={flag ? 2.2 : 0.9} opacity={flag ? 1 : 0.7} />
+      {reachOf && spots.filter((s) => s.xy[1] > NET_TOUCH && reachOf(s)).map((s, i) => (
+        <circle key={`reach${i}`} className="reach" cx={toPx(s.xy[0])} cy={toPy(s.xy[1])} r={reachOf(s)} fill={C.back} opacity="0.45" />
+      ))}
       {ball && <circle cx={toPx(BALL_X[ball])} cy="14" r="4.5" fill={C.blue} />}
       {ink && ink.length > 1 && (
         <polyline fill="none" stroke={C.ink} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"

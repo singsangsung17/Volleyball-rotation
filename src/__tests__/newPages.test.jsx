@@ -87,6 +87,7 @@ describe("球員資料", () => {
 
   it("編輯和刪除，刪除要按兩次", async () => {
     await makeTeam();
+    press(/^換人/);
     press("庚");
     press("編輯 庚");
     fireEvent.change(screen.getAllByLabelText(/^名字/)[1], { target: { value: "壬" } });
@@ -99,8 +100,9 @@ describe("球員資料", () => {
 });
 
 describe("看人、看項目、看位置", () => {
+  const person = (name) => { press(/^換人/); press(name); };
   const edit = (name, wish1) => {
-    press(name);
+    person(name);
     press(`編輯 ${name}`);
     fireEvent.change(screen.getAllByLabelText("第一志願")[1], { target: { value: wish1 } });
     press("存起來");
@@ -138,16 +140,6 @@ describe("看人、看項目、看位置", () => {
     expect(roster.slice(0, 4).map((e) => e.ability)).toEqual([{}, { blk: 2 }, { ftw: 3 }, { blk: 3 }]);
   });
 
-  it("點「你覺得還能打」，看位置就會列出來", async () => {
-    await makeTeam();
-    press("乙");
-    press("自由");
-    press("看位置");
-    press(/^自由/);
-    expect(rowNames()).toEqual(["乙"]);
-    expect(screen.getByText("你覺得能打")).toBeTruthy();
-  });
-
   it("看人算得出比賽結果，跟記的一樣", async () => {
     await startSet();
     press("我們打下的");
@@ -165,10 +157,34 @@ describe("看人、看項目、看位置", () => {
     expect(cells()).toEqual(["1", "2", "1", "1", "0"]);
     expect(screen.getByText(/系際盃/)).toBeTruthy();
     expect(screen.getByText(/6 人裡排第 1/)).toBeTruthy();
-    press("乙");
+    person("乙");
     expect(cells()).toEqual(["1", "0", "0", "0", "1"]);
-    press("庚");
+    person("庚");
     expect(screen.getByText(/還沒有比賽記錄/)).toBeTruthy();
+    const rank = [...screen.getByRole("list", { name: "比賽穩定度排名", hidden: true }).children].map((x) => x.textContent);
+    expect(rank[0]).toContain("乙送掉 0 顆");
+    expect(rank[5]).toContain("6甲送掉 1 顆");
+    await flush(900);
+    expect(saved().sets[0].setters).toHaveLength(6);
+  });
+
+  it("名字列平常收起來，顯示第幾位，防守範圍存得起來也畫在防守圖上", async () => {
+    await makeTeam();
+    await fillCourt();
+    press("② 陣容");
+    press("4-2 兩邊");
+    press("① 球員");
+    expect(screen.queryByRole("group", { name: "選一個人" })).toBe(null);
+    expect(screen.queryByText(/你覺得/)).toBe(null);
+    expect(screen.getByText("1/7")).toBeTruthy();
+    press("下一位");
+    expect(screen.getByText("2/7")).toBeTruthy();
+    press("兩步");
+    press("④ 全圖");
+    expect(document.querySelectorAll("circle.reach").length).toBeGreaterThan(0);
+    expect(document.querySelector("circle.reach").getAttribute("r")).toBe("22");
+    await flush(900);
+    expect(saved().teams.find((x) => x.name === "新隊").roster[1].steps).toBe(2);
   });
 });
 

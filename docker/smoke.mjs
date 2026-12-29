@@ -16,7 +16,7 @@ const set = (n) => ({
   rallies: Array.from({ length: 25 }, (_, i) => rally(i)), startedAt: n, endedAt: n + 1, names: { g1: "甲" },
 });
 const game = { id: "gm1", teamId: "t-demo", name: "系際盃", date: "2026-12-29", opponent: "", kind: "", bestOf: 3 };
-const save = { v: 19, teams: [{ ...DEFAULT_TEAMS[0], pickLimit: 15, roster: DEFAULT_TEAMS[0].roster.map((e, i) => (i ? e : { ...e, number: 7, height: 170.5, reach: 265, jump: 190, flex: -3.5, sprint: 15.2, can: ["攔中"], ability: { rcv: 3, iq: 1 } })) }], activeId: "t-demo", match: null, sets: [set(1), set(2)], games: [game] };
+const save = { v: 19, teams: [{ ...DEFAULT_TEAMS[0], pickLimit: 15, roster: DEFAULT_TEAMS[0].roster.map((e, i) => (i ? e : { ...e, number: 7, height: 170.5, reach: 265, jump: 190, flex: -3.5, sprint: 15.2, steps: 2, ability: { rcv: 3, iq: 1 } })) }], activeId: "t-demo", match: null, sets: [set(1), set(2)], games: [game] };
 
 const page = await fetch(base);
 assert.equal(page.status, 200);

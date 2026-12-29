@@ -1,0 +1,41 @@
+import { describe, it, expect } from "vitest";
+import { serveOf, receiveOf, spikeOf, settingOf, steadyRank } from "../domain/match/skill.js";
+
+const mk = (src, kind, playerId) => ({ src, kind, playerId });
+const court = ["s1", "a", "b", "s2", "c", "d"];
+const setters = ["s1", "s1", "s1", "s2", "s2", "s2"];
+const drawn = { court, setters, rallies: [
+  { rot: 0, serving: true, serverId: "a", won: true, end: "ace" },
+  { rot: 0, serving: true, serverId: "a", won: false, end: "serveMiss" },
+  { rot: 0, serving: false, won: true, end: "atkPoint", marks: [mk("recv", "o", "b"), mk("atk", "o", "a"), mk("atk", "v", "a")] },
+  { rot: 1, serving: true, serverId: "a", won: false, end: "atkMiss", marks: [mk("atk", "x", "a")] },
+  { rot: 1, serving: false, won: false, end: "recvMiss", marks: [mk("recv", "x", "b")] },
+] };
+const quick = { input: "quick", court, setters, rallies: [
+  { rot: 3, serving: true, serverId: "a", won: true, end: "usKill", who: "a" },
+  { rot: 3, serving: true, serverId: "a", won: true, end: "usKill", who: "a" },
+  { rot: 4, serving: false, won: false, end: "usGift", who: "b" },
+] };
+const sets = [drawn, quick];
+
+describe("每個項目的算法", () => {
+  it("發球、接發球、攻擊只看用畫的那幾局", () => {
+    expect(serveOf("a", sets)).toEqual({ ok: { part: 2, total: 3, pct: 67 }, point: { part: 1, total: 3, pct: 33 } });
+    expect(receiveOf("b", sets).miss).toEqual({ part: 1, total: 2, pct: 50 });
+    expect(spikeOf("a", sets)).toEqual({ point: { part: 1, total: 3, pct: 33 }, miss: { part: 1, total: 3, pct: 33 } });
+    expect(serveOf("a", [quick]).ok.pct).toBe(null);
+  });
+
+  it("舉球：打下來的對到那一輪的舉球，發球得分不算", () => {
+    const s1 = settingOf("s1", sets);
+    expect(s1.team).toEqual({ part: 2, total: 5, pct: 40 });
+    expect(s1.hitters).toEqual([{ id: "a", part: 1, total: 5, pct: 20 }]);
+    expect(settingOf("a", sets).setters.map((x) => [x.id, x.pct, x.team.pct])).toEqual([["s2", 67, 67], ["s1", 20, 40]]);
+    expect(settingOf("a", [{ ...quick, setters: undefined }]).setters).toEqual([]);
+  });
+
+  it("穩定度：送掉少的在前面，一樣多就同名次", () => {
+    const list = steadyRank(["a", "b", "c", "z"].map((id) => ({ id })), sets);
+    expect(list.map((x) => [x.id, x.gift, x.rank])).toEqual([["c", 0, 1], ["b", 1, 2], ["a", 2, 3]]);
+  });
+});

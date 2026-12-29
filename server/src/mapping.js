@@ -12,7 +12,7 @@ const rest = (obj, known) => {
 };
 
 const TEAM_KEYS = ["id", "name", "mode", "slotRot", "backMode", "recvMode", "liberoId", "pri", "tweaks", "roster", "court", "anchors"];
-const PLAYER_KEYS = ["id", "name", "role", "libero", "back", "wish1", "wish2", "number", "height", "reach", "jump", "flex", "sprint", "hand", "can", "ability"];
+const PLAYER_KEYS = ["id", "name", "role", "libero", "back", "wish1", "wish2", "number", "height", "reach", "jump", "flex", "sprint", "hand", "steps", "ability"];
 const GAME_KEYS = ["id", "teamId", "name", "date", "opponent", "kind", "bestOf"];
 const SET_KEYS = ["gameId", "setNo", "target", "input", "teamId", "teamName", "name", "us", "them", "rallies", "startedAt", "endedAt", "names"];
 const LIVE_KEYS = ["gameId", "setNo", "target", "input", "teamId", "name", "us", "them", "rallies", "startedAt"];
@@ -58,7 +58,7 @@ export const teamToRows = (t, seq) => {
     players: roster.map((e, i) => ({
       team_id: t.id, id: e.id, seq: i, name: e.name || "", role: e.role || "",
       is_libero: bool(e.libero), first_wish: nn(e.wish1), second_wish: nn(e.wish2), jersey_no: nn(e.number), height_cm: nn(e.height),
-      reach_cm: nn(e.reach), jump_cm: nn(e.jump), flex_cm: nn(e.flex), sprint_sec: nn(e.sprint), hand: nn(e.hand), can_play: nn(e.can), back_position: nn(e.back), extra: rest(e, PLAYER_KEYS),
+      reach_cm: nn(e.reach), jump_cm: nn(e.jump), flex_cm: nn(e.flex), sprint_sec: nn(e.sprint), hand: nn(e.hand), defend_steps: nn(e.steps), back_position: nn(e.back), extra: rest(e, PLAYER_KEYS),
     })),
     abilities: roster.flatMap((e) => Object.entries(e.ability || {}).map(([item, level]) => ({
       team_id: t.id, player_id: e.id, item, level,
@@ -93,7 +93,7 @@ export const teamFromRows = ({ team, players, abilities, slots, anchors }) => de
   roster: players.map((p) => defined({
     ...(parse(p.extra) || {}), id: p.id, name: p.name, role: p.role, libero: flag(p.is_libero), back: opt(p.back_position),
     wish1: opt(p.first_wish), wish2: opt(p.second_wish), number: opt(p.jersey_no), height: opt(p.height_cm),
-    reach: opt(p.reach_cm), jump: opt(p.jump_cm), flex: opt(p.flex_cm), sprint: opt(p.sprint_sec), hand: opt(p.hand), can: opt(parse(p.can_play)), ability: abilityFrom(abilities, p.id),
+    reach: opt(p.reach_cm), jump: opt(p.jump_cm), flex: opt(p.flex_cm), sprint: opt(p.sprint_sec), hand: opt(p.hand), steps: opt(p.defend_steps), ability: abilityFrom(abilities, p.id),
   })),
   court: slots.map((s) => s.player_id),
   anchors: anchorsFrom(anchors),

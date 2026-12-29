@@ -31,7 +31,7 @@ export const withLevel = (e, k, v) => {
 };
 
 export const wishOf = (e, pos) =>
-  (e.wish1 === pos ? "第一志願" : e.wish2 === pos ? "第二志願" : (e.can || []).includes(pos) ? "你覺得能打" : null);
+  (e.wish1 === pos ? "第一志願" : e.wish2 === pos ? "第二志願" : null);
 export const positionsOf = (e) => POSITION_KEYS.filter((p) => wishOf(e, p));
 
 export const needsAbility = (e, k) => {

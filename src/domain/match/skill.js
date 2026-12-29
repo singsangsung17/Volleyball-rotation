@@ -1,0 +1,66 @@
+import { summaryOf, groupOf, whoOf } from "./quick.js";
+
+export const STEP_RADIUS = 11;
+const ratio = (part, total) => ({ part, total, pct: total ? Math.round((part / total) * 100) : null });
+const NOT_SET = ["ace", "blockPoint"];
+
+const drawn = (sets) => sets.filter((x) => x.input !== "quick").flatMap((x) => x.rallies || []);
+const marksOf = (rallies, src, id) => rallies.flatMap((ra) => (ra.marks || []).filter((m) => m.src === src && m.playerId === id));
+
+export const serveOf = (id, sets) => {
+  const mine = drawn(sets).filter((ra) => ra.serving && ra.serverId === id);
+  const n = (end) => mine.filter((ra) => ra.end === end).length;
+  return { ok: ratio(mine.length - n("serveMiss"), mine.length), point: ratio(n("ace"), mine.length) };
+};
+
+export const receiveOf = (id, sets) => {
+  const mine = marksOf(drawn(sets), "recv", id);
+  return { miss: ratio(mine.filter((m) => m.kind === "x").length, mine.length) };
+};
+
+export const spikeOf = (id, sets) => {
+  const mine = marksOf(drawn(sets), "atk", id);
+  const n = (kind) => mine.filter((m) => m.kind === kind).length;
+  return { point: ratio(n("v"), mine.length), miss: ratio(n("x"), mine.length) };
+};
+
+const pairs = (sets) => {
+  const out = {};
+  sets.forEach((x) => (x.rallies || []).forEach((ra) => {
+    const setter = x.setters && x.setters[ra.rot];
+    if (!setter) return;
+    const o = (out[setter] = out[setter] || { won: 0, total: 0, hitters: {} });
+    o.total += 1;
+    if (ra.won) o.won += 1;
+    const killer = groupOf(ra) === "usKill" && !NOT_SET.includes(ra.end) ? whoOf(ra) : null;
+    x.court.filter((id) => id !== setter).forEach((id) => {
+      const h = (o.hitters[id] = o.hitters[id] || { kill: 0, total: 0 });
+      h.total += 1;
+      if (id === killer) h.kill += 1;
+    });
+  }));
+  return out;
+};
+const byRate = (a, b) => b.part / b.total - a.part / a.total || b.total - a.total;
+
+export const settingOf = (id, sets) => {
+  const all = pairs(sets);
+  const own = all[id];
+  return {
+    team: ratio(own ? own.won : 0, own ? own.total : 0),
+    hitters: Object.entries(own ? own.hitters : {}).filter(([, h]) => h.kill)
+      .map(([k, h]) => ({ id: k, ...ratio(h.kill, h.total) })).sort(byRate),
+    setters: Object.entries(all).filter(([, o]) => o.hitters[id])
+      .map(([k, o]) => ({ id: k, ...ratio(o.hitters[id].kill, o.hitters[id].total), team: ratio(o.won, o.total) })).sort(byRate),
+  };
+};
+
+export const steadyRank = (roster, sets) => {
+  const { players } = summaryOf(sets.flatMap((x) => x.rallies || []));
+  const played = roster.map((e) => ({
+    id: e.id,
+    gift: players[e.id] ? players[e.id].usGift.length : 0,
+    sets: sets.filter((x) => (x.court || []).includes(e.id) || x.liberoId === e.id || summaryOf(x.rallies || []).players[e.id]).length,
+  })).filter((x) => x.sets > 0).sort((a, b) => a.gift - b.gift || b.sets - a.sets);
+  return played.map((x) => ({ ...x, rank: played.findIndex((y) => y.gift === x.gift) + 1 }));
+};
