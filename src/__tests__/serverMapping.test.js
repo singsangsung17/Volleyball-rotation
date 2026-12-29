@@ -1,8 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { teamToRows, teamFromRows, setToRows, setFromRows, isSave } from "../../server/src/mapping.js";
+import { teamToRows, teamFromRows, setToRows, setFromRows, gameToRow, gameFromRow, isSave } from "../../server/src/mapping.js";
 import { DEFAULT_TEAMS, newTeam, switchMode } from "../domain/team/team.js";
 import { MODE_KEYS } from "../foundation/constants.js";
 import { applyAction } from "../domain/match/match.js";
+import { newGame } from "../domain/match/game.js";
+import { recordQuick, nameLast } from "../domain/match/quick.js";
 import { STORAGE_V } from "../data/storage.js";
 
 const wire = (v) => JSON.parse(JSON.stringify(v));
@@ -66,6 +68,18 @@ describe("後端：存檔與資料表互轉", () => {
       startedAt: 1000, endedAt: 2000, names: { a: "甲", b: "乙" },
     };
     expect(setTrip(s, false)).toEqual(s);
+  });
+
+  it("球員資料、比賽和按兩下記的局讀回來，內容一樣", () => {
+    const t = { ...newTeam("測試隊"), liberoId: "p1", roster: [{ id: "p1", name: "甲", role: "", wish1: "大砲", wish2: "自由", number: 7, height: 170.5, reach: 265, jump: 190, flex: -3.5, sprint: 15.2, steps: 2, ability: { rcv: 3, iq: 1 }, hand: "左手" }] };
+    expect(teamTrip(t)).toEqual(t);
+    const g = newGame("t1", { name: "系際盃", date: "2026-12-29", opponent: "資管系", kind: "正式比賽", bestOf: 5 });
+    expect(gameFromRow(wire(gameToRow(g, 0)))).toEqual(g);
+    let m = { ...playMatch(), rallies: [], marks: [], page: "quick", input: "quick", gameId: g.id, setNo: 2, target: 25, teamId: "t1", winner: null };
+    m = nameLast(recordQuick(m, "usKill", "a", 1), "a");
+    m = nameLast(recordQuick(m, "usGift", "a", 2), null);
+    m = recordQuick(m, "oppMiss", null, 3);
+    expect(setTrip(m, true)).toEqual(m);
   });
 
   it("看得出不是存檔的內容", () => {

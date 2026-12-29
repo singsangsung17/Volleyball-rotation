@@ -1,4 +1,4 @@
-import { GROUP, MODE_VARIANTS, MODE_B2, ROLE_ABBR, FRONT, BACK } from "../../foundation/constants.js";
+import { GROUP, MODE_VARIANTS, MODE_B2, MODE_TURN, ROLE_ABBR, FRONT, BACK } from "../../foundation/constants.js";
 import { SERVE_GRID, DEF_MAP, defAnchors } from "../team/anchors.js";
 import { PRESETS, slotRoleAt } from "../team/team.js";
 
@@ -10,11 +10,12 @@ import { PRESETS, slotRoleAt } from "../team/team.js";
    所以全檔一律用 effRole(e, pos, mode) 取角色，不要直接讀 e.role。 */
 export const effRole = (e, pos, mode) =>
   (!e ? null
+    : mode === MODE_TURN ? (pos === 3 ? "舉球" : MODE_TURN)
     : mode === MODE_B2 && e.role === "舉球" && FRONT.includes(pos) ? "副攻"
       : e.role);
 // 前排沒有舉球 →「砲中背」；前排有副攻 →「砲背」；其餘 →「砲中」
 const frontVariant = (occ, mode) =>
-  !FRONT.some((p) => effRole(occ[p], p, mode) === "舉球") ? "B"
+  mode === MODE_TURN ? "A" : !FRONT.some((p) => effRole(occ[p], p, mode) === "舉球") ? "B"
     : FRONT.some((p) => effRole(occ[p], p, mode) === "副攻") ? "A" : "M";
 const PIN_SLOT = { L: "BL", C: "BC", R: "BR" };
 export const PIN_NAME = { L: "守左", C: "守中", R: "守右" };
@@ -42,6 +43,7 @@ const MODE_BACK_ROLE = {
   "砲背(雙)": { 副攻: "L", 大砲: "C", 舉球: "R" },
   "砲中背(雙)": { 攔中: "L", 大砲: "C", 舉球: "R" },
   單舉: { 攔中: "L", 大砲: "C", 舉球: "R", 副攻: "R" },
+  [MODE_TURN]: {},
 };
 const backRoleTable = (teamMode) => MODE_BACK_ROLE[teamMode] || DEFAULT_BACK_ROLE;
 const LIBERO_BACK = "L"; // 自由球員替上場時守左
@@ -53,11 +55,14 @@ const backWant = (e, pos, serve, mode, teamMode) => {
 };
 
 // 「預設」那段說明文字，跟著模式走（沒選模式就照後備表講）
-export const backRuleText = (teamMode) =>
-  Object.keys(backRoleTable(teamMode))
-    .filter((r) => r !== "自由")
-    .map((r) => `${r}${PIN_NAME[backRoleTable(teamMode)[r]]}`)
-    .join("・") + `・自由球員${PIN_NAME[LIBERO_BACK]}`;
+const SIDE_TEXT = { L: "左邊", C: "中間", R: "右邊" };
+export const KEEP_ZONE_TEXT = "後排不換位，站哪裡就守哪裡：5 號位守左邊、6 號位守中間、1 號位守右邊。";
+export const backRuleText = (teamMode) => {
+  if (teamMode === MODE_TURN) return `${KEEP_ZONE_TEXT}自由球員上場時守${SIDE_TEXT[LIBERO_BACK]}。`;
+  const table = backRoleTable(teamMode);
+  const list = Object.keys(table).filter((r) => r !== "自由").map((r) => `${r}守${SIDE_TEXT[table[r]]}`);
+  return `輪到後排時會自動換位：${list.join("、")}。自由球員上場時守${SIDE_TEXT[LIBERO_BACK]}。`;
+};
 
 export function backOrder(occ, r, pri, mode, serve, ovBack, teamMode) {
   // ovBack＝這一球臨時指定的後排三人（依 左中右），優先於所有規則
@@ -102,7 +107,7 @@ export function backOrder(occ, r, pri, mode, serve, ovBack, teamMode) {
 export function backConflicts(lineup, mode, teamMode) {
   const out = [];
   for (let r = 0; r < 6; r++) {
-    const occ = occupancy(lineup, r);
+    const occ = oneLibero(occupancy(lineup, r), false);
     const want = {};
     BACK.forEach((p) => {
       const e = occ[p];
@@ -144,6 +149,10 @@ export const setterPos = (occ, mode) =>
    一輪裡只有一個人的位置（例如砲中背(雙)的 1 背 1 舉）就不編號。 */
 export function roleTagsAt(lineup, r, teamMode) {
   const occ = occupancy(lineup, r);
+  if (teamMode === MODE_TURN) {
+    return Object.fromEntries(lineup.map((e, i) => [e, i]).filter(([e]) => e)
+      .map(([e, i]) => [e.id, occ[3] && occ[3].id === e.id ? "舉" : `輪${i + 1}`]));
+  }
   const eff = {};
   for (let q = 1; q <= 6; q++) {
     const e = occ[q];
@@ -164,6 +173,9 @@ export function roleTagsAt(lineup, r, teamMode) {
 }
 
 function frontByRole(occ, set, mode) {
+  if (mode === MODE_TURN) {
+    return { spots: [[4, "FL"], [3, "FC"], [2, "FR"]].map(([pos, slot]) => ({ pos, e: occ[pos], xy: set[slot], slot })) };
+  }
   const roles = FRONT.map((p) => effRole(occ[p], p, mode));
   if (roles.some((r) => !GROUP[r])) return { err: "前排有位置未定" };
   if (roles.filter((r) => GROUP[r] === "X").length !== 1) return { err: "前排大砲不是 1 人" };
@@ -189,12 +201,28 @@ function frontByRole(occ, set, mode) {
 // keepServer＝1號位那位還在場上（他剛發完球，整個回合都留著），自由球員不會替他
 const liberoIn = (e, pos, keepServer) => !!(e && e.libero) && BACK.includes(pos) && !(keepServer && pos === 1);
 
+const oneLibero = (occ, keepServer) => {
+  const [, ...extra] = BACK.filter((p) => liberoIn(occ[p], p, keepServer));
+  return extra.reduce((o, p) => ({ ...o, [p]: { ...o[p], libero: false } }), occ);
+};
+export const liberoClash = (court) => {
+  const on = court.map((e, i) => [e, i]).filter(([e]) => e && e.libero);
+  for (const [a, i] of on) for (const [b, j] of on) if (j > i && j - i !== 3) return [a, b];
+  return null;
+};
+
+export const onCourt = (lineup, r, weServe) => {
+  const occ = oneLibero(occupancy(lineup, r), weServe);
+  return [4, 3, 2, 5, 6, 1].map((pos) => ({ pos, e: occ[pos], lib: liberoIn(occ[pos], pos, weServe) }));
+};
+
 // 站位解析：{ok, spots:[{pos, e, xy, lib}]} 或 {ok:false, reason}
 export function formation(lineup, r, sceneId, A, recvMode, pri, backMode, weServe, ovBack, teamMode) {
   if (lineup.length !== 6 || lineup.some((e) => !e)) return { ok: false, reason: "有格子還沒排位置" };
-  const occ = occupancy(lineup, r);
+  let occ = occupancy(lineup, r);
 
   if (sceneId === "recv") {
+    occ = oneLibero(occ, false);
     // 前排剛好一個舉球就用他的號位；舉球在後排時（單舉、砲中背(雙)）改用全場唯一那位
     const fs = FRONT.filter((p) => effRole(occ[p], p, teamMode) === "舉球");
     const all = [1, 2, 3, 4, 5, 6].filter((p) => effRole(occ[p], p, teamMode) === "舉球");
@@ -216,6 +244,7 @@ export function formation(lineup, r, sceneId, A, recvMode, pri, backMode, weServ
     sceneId === "serve" ? true
       : sceneId === "recv" ? false
         : weServe === undefined ? true : !!weServe;
+  occ = oneLibero(occ, keepServer);
   const set = useGrid ? SERVE_GRID : defAnchors(A, teamMode, frontVariant(occ, teamMode))[DEF_MAP[sceneId]];
   const f = frontByRole(occ, set, teamMode);
   if (f.err) return { ok: false, reason: f.err };
@@ -250,6 +279,7 @@ export const SCENES = [
 // 一鍵套用的位置順序，依號位 1→6（對角自動成立：1↔4、2↔5、3↔6）
 // 某套接發（舉球站 sp 號位）在該模式下，每個號位是誰的位置
 export const recvZoneLabels = (mode, sp) => {
+  if (mode === MODE_TURN) return { 1: "1", 2: "2", 3: "舉", 4: "4", 5: "5", 6: "6" };
   const seq = PRESETS[mode];
   if (!seq) return null;
   for (let r = 0; r < 6; r++) {
@@ -273,6 +303,7 @@ export const MODE_RECV_POS = {
   "砲背(雙)": [2, 3, 4],
   [MODE_B2]: [1, 5, 6],          // 舉球永遠在後排
   單舉: [1, 2, 3, 4, 5, 6],      // 六輪各站一個號位
+  [MODE_TURN]: [3],
 };
 // 定點頁那一排按鈕的 key（切模式時用來判斷目前這一套還在不在）
 export const anchorSetKeys = (mode, rm) => [

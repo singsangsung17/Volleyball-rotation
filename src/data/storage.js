@@ -1,10 +1,11 @@
 import { MODE_KEYS, MODE_VARIANTS } from "../foundation/constants.js";
 import { normalizeAnchors, defAnchors } from "../domain/team/anchors.js";
 import { DEFAULT_TEAMS, DEFAULT_ROLE_MAP } from "../domain/team/team.js";
+import { gamesFromSets } from "../domain/match/game.js";
 import { SYNC_ENABLED, createRemote } from "./remote.js";
 
 export const STORAGE_KEY = "volley-squad-v1";
-export const STORAGE_V = 18; // 每次改變存檔結構就 +1，並在 MIGRATIONS 補一步
+export const STORAGE_V = 19; // 每次改變存檔結構就 +1，並在 MIGRATIONS 補一步
 
 /* ---- 存檔位置 ----------------------------------------------------------
    Claude 內建環境有 window.storage（每位使用者各自一份，預設 shared=false）。
@@ -17,13 +18,9 @@ export const createStore = (remote = null) => ({
     const h = hostStore();
     if (h) return h.get(key, false); // false＝個人資料，非共用
     const v = window.localStorage.getItem(key);
-    if (v != null) {
-      if (remote) remote.seed(v);
-      return { key, value: v };
-    }
-    const saved = remote ? await remote.pull() : null;
+    const saved = remote ? await remote.open(v) : v;
     if (saved == null) return null;
-    window.localStorage.setItem(key, saved);
+    if (saved !== v) window.localStorage.setItem(key, saved);
     return { key, value: saved };
   },
   async set(key, value) {
@@ -38,6 +35,18 @@ export const createStore = (remote = null) => ({
     if (h) return h.delete(key, false);
     window.localStorage.removeItem(key);
     return { key, deleted: true };
+  },
+  sync: remote && {
+    status: remote.status,
+    subscribe: remote.subscribe,
+    check: remote.check,
+    keepMine: remote.keepMine,
+    async takeTheirs(key) {
+      const saved = await remote.takeTheirs();
+      if (saved === null) return false;
+      window.localStorage.setItem(key, saved);
+      return true;
+    },
   },
 });
 export const store = createStore(SYNC_ENABLED ? createRemote() : null);
@@ -150,8 +159,9 @@ const MIGRATIONS = {
       })),
     };
   },
+  18: (d) => ({ ...d, ...gamesFromSets(d.sets, d.match, d.activeId) }),
   // 下次改結構時照這個形狀往下加：
-  // 18: (d) => ({ ...d, 新欄位: 預設值 }),
+  // 19: (d) => ({ ...d, 新欄位: 預設值 }),
 };
 
 
@@ -204,8 +214,8 @@ export const BACKUP_APP = "volleyball-rotation";
 const NOT_BACKUP = "這不是排球輪轉板的備份檔";
 const TOO_NEW = "備份檔版本比目前程式新，請先更新網頁";
 
-export const buildBackup = ({ teams, activeId, match, sets }, now = new Date()) =>
-  JSON.stringify({ app: BACKUP_APP, v: STORAGE_V, exportedAt: now.toISOString(), teams, activeId, match, sets });
+export const buildBackup = ({ teams, activeId, match, sets, games }, now = new Date()) =>
+  JSON.stringify({ app: BACKUP_APP, v: STORAGE_V, exportedAt: now.toISOString(), teams, activeId, match, sets, games });
 
 export const backupFileName = (now = new Date()) => {
   const p = (n) => String(n).padStart(2, "0");
@@ -223,9 +233,33 @@ export const parseBackup = (text) => {
   return { ok: true, data };
 };
 
-export const writeSave = async ({ teams, activeId, match, sets }) => {
+export const OLD_KEY = `${STORAGE_KEY}-before-v${STORAGE_V}`;
+
+export const keepOld = (raw) => {
   try {
-    return !!(await store.set(STORAGE_KEY, JSON.stringify({ v: STORAGE_V, teams, activeId, match, sets })));
+    let v = 0;
+    try { v = JSON.parse(raw).v || 0; } catch { v = 0; }
+    if (v >= STORAGE_V || window.localStorage.getItem(OLD_KEY) !== null) return;
+    window.localStorage.setItem(OLD_KEY, raw);
+  } catch { return; }
+};
+
+export const oldBackup = () => {
+  try {
+    const raw = window.localStorage.getItem(OLD_KEY);
+    if (raw === null) return null;
+    try {
+      const d = JSON.parse(raw);
+      return typeof d.v === "number" ? JSON.stringify({ app: BACKUP_APP, ...d }) : raw;
+    } catch { return raw; }
+  } catch { return null; }
+};
+
+export const dropOld = () => { try { window.localStorage.removeItem(OLD_KEY); } catch { return; } };
+
+export const writeSave = async ({ teams, activeId, match, sets, games }) => {
+  try {
+    return !!(await store.set(STORAGE_KEY, JSON.stringify({ v: STORAGE_V, teams, activeId, match, sets, games })));
   } catch {
     return false;
   }

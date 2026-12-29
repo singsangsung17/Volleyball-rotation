@@ -95,6 +95,7 @@ export const DEFAULT_ANCHORS = {
     },
   },
 };
+DEFAULT_ANCHORS.def["輪舉"] = JSON.parse(JSON.stringify(DEFAULT_ANCHORS.def["砲背(雙)"]));
 // 跑位目標位（目前介面未使用，保留結構讓已拖曳過的座標不會在載入時被丟掉）
 DEFAULT_ANCHORS.move = JSON.parse(JSON.stringify(DEFAULT_ANCHORS.recv));
 

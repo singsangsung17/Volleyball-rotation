@@ -1,0 +1,35 @@
+export const ROLES = ["captain", "coach", "member"];
+const KINDS = ["roster", "body", "lineup", "game", "set", "live"];
+export const KEPT = ["game", "set"];
+const MAX_ITEM = 1024 * 1024;
+
+export const canSee = (me, item) => item.kind !== "body" || me.role !== "member" || (!!me.playerId && item.id === me.playerId);
+
+export const canWrite = (me, item, authorId) => {
+  if (item.kind === "live") return item.id === me.id;
+  if (me.role === "captain") return true;
+  return KEPT.includes(item.kind) && (!authorId || authorId === me.id);
+};
+
+const text = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
+
+export const cleanBody = (kind, body) => {
+  if (kind === "roster") {
+    return {
+      list: (Array.isArray(body.list) ? body.list : []).filter((e) => e && typeof e.id === "string")
+        .map((e) => ({ id: e.id, name: text(e.name, 64), number: Number.isInteger(e.number) ? e.number : null })),
+    };
+  }
+  return body;
+};
+
+export const isChange = (c) =>
+  !!c && KINDS.includes(c.kind) && typeof c.id === "string" && c.id.length > 0 && c.id.length <= 120
+  && (c.body === null || (typeof c.body === "object" && !Array.isArray(c.body) && JSON.stringify(c.body).length <= MAX_ITEM));
+
+const sorted = (x) => {
+  if (Array.isArray(x)) return x.map(sorted);
+  if (!x || typeof x !== "object") return x;
+  return Object.fromEntries(Object.keys(x).sort().map((k) => [k, sorted(x[k])]));
+};
+export const sameBody = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));

@@ -1,5 +1,5 @@
 import { DEFAULT_ANCHORS } from "./anchors.js";
-import { MODE_B2 } from "../../foundation/constants.js";
+import { MODE_B2, MODE_TURN } from "../../foundation/constants.js";
 
 export const EMPTY_COURT = [null, null, null, null, null, null];
 export const uid = (p) => p + Math.random().toString(36).slice(2, 8);
@@ -16,6 +16,7 @@ export const PRESETS = {
   [MODE_B2]: ["舉球", "大砲", "攔中", "舉球", "大砲", "攔中"],
   // 單舉：全隊只有一位舉球，有三輪舉球會在後排
   單舉: ["舉球", "大砲", "攔中", "副攻", "大砲", "攔中"],
+  [MODE_TURN]: Array(6).fill(MODE_TURN),
 };
 
 /* rot＝這一隊「位置對號位」的偏移量（team.slotRot，0–5）。
@@ -26,16 +27,28 @@ export const slotRoleAt = (seq, zoneIdx, rot) => seq[(zoneIdx + (rot || 0)) % 6]
 
 // 沒有存檔時的起始團隊
 export const DEFAULT_TEAMS = [{
-  id: "t-giants",
-  name: "小巨人",
+  id: "t-demo",
+  name: "示範隊",
   mode: null,
   anchors: JSON.parse(JSON.stringify(DEFAULT_ANCHORS)),
   recvMode: "R5",
   court: [...EMPTY_COURT],
-  roster: ["安", "佾", "羊", "蓁", "宋", "妙", "張", "邱"].map((n, i) => ({
-    id: "g" + (i + 1), name: n, role: "", libero: false,
+  roster: ["小安", "小琪", "小雨", "小晴", "小葵", "小恩", "小柔", "小嵐"].map((n, i) => ({
+    id: "d" + (i + 1), name: n, role: "", libero: false,
   })),
 }];
+export const newPlayer = (fields = {}) => ({
+  id: uid("m"), name: "", role: "", wish1: "", wish2: "", number: null, height: null, reach: null, jump: null, flex: null, sprint: null, hand: "", ...fields,
+});
+export const ROSTER_LIMIT = 20;
+export const splitNames = (text, roster) => {
+  const all = text.split(/[\s,、，\n]+/).filter(Boolean);
+  const names = all.filter((n, i) => all.indexOf(n) === i);
+  const same = names.filter((n) => roster.some((e) => e.name === n));
+  const fresh = names.filter((n) => !same.includes(n));
+  const room = Math.max(0, ROSTER_LIMIT - roster.length);
+  return { add: fresh.slice(0, room), same, over: fresh.slice(room) };
+};
 // 後排依位置固定防守位置（可改；設為 null 即不套用）
 export const DEFAULT_ROLE_MAP = { 攔中: "L", 副攻: "L", 大砲: "C", 舉球: "R", 自由: null };
 
@@ -75,5 +88,19 @@ export const switchMode = (t, mode) => {
   });
   return syncCourtRoles({ ...t, mode, court });
 };
+
+const shiftRounds = (map, d) => Object.fromEntries(Object.entries(map || {}).map(([key, v]) => {
+  const [r, ...rest] = key.split(":");
+  return [[(Number(r) + d + 6) % 6, ...rest].join(":"), v];
+}));
+export const rotateTeam = (t, step) => ({
+  ...t,
+  court: step > 0 ? [...t.court.slice(1), t.court[0]] : [t.court[5], ...t.court.slice(0, 5)],
+  slotRot: ((t.slotRot || 0) + step + 6) % 6,
+  tweaks: shiftRounds(t.tweaks, -step),
+  pri: shiftRounds(t.pri, -step),
+});
+export const roundsAhead = (court, started) =>
+  Math.max(0, [0, 1, 2, 3, 4, 5].findIndex((k) => started.every((id, i) => id === court[(i + k) % 6])));
 
 export const clearCourt = (t) => ({ ...t, court: [...EMPTY_COURT], slotRot: 0 });

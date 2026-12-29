@@ -1,6 +1,6 @@
 import express from "express";
 import { isSave } from "./mapping.js";
-import { AlreadySaved, VersionConflict } from "./repository.js";
+import { AlreadySaved, RevisionConflict, VersionConflict } from "./repository.js";
 
 export const createApp = (repo, ping) => {
   const app = express();
@@ -17,18 +17,23 @@ export const createApp = (repo, ping) => {
   });
 
   app.get("/api/save", async (req, res) => {
-    const data = await repo.load();
-    if (!data) return res.status(404).json({ error: "資料庫裡還沒有存檔" });
-    return res.set("Cache-Control", "no-store").json(data);
+    const saved = await repo.load();
+    if (!saved) return res.status(404).json({ error: "資料庫裡還沒有存檔" });
+    return res.set({ "Cache-Control": "no-store", ETag: `"${saved.revision}"` }).json(saved.data);
   });
 
   app.put("/api/save", async (req, res) => {
     if (!isSave(req.body)) return res.status(400).json({ error: "存檔格式不對" });
     try {
-      await repo.save(req.body, { onlyIfEmpty: req.get("If-None-Match") === "*" });
-      return res.status(204).end();
+      const match = req.get("If-Match");
+      const revision = await repo.save(req.body, {
+        onlyIfEmpty: req.get("If-None-Match") === "*",
+        ifRevision: match ? match.replace(/^W\/|"/g, "") : null,
+      });
+      return res.set("ETag", `"${revision}"`).status(204).end();
     } catch (err) {
       if (err instanceof AlreadySaved) return res.status(412).json({ error: "資料庫裡已經有存檔" });
+      if (err instanceof RevisionConflict) return res.status(412).json({ error: "另一台裝置已經存了新的資料" });
       if (err instanceof VersionConflict) return res.status(409).json({ error: "資料庫裡的存檔版本比較新" });
       throw err;
     }

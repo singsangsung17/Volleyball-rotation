@@ -13,6 +13,14 @@ let root;
 let host;
 const button = (text) => [...host.querySelectorAll("button")].find((b) => b.textContent.trim() === text);
 const click = (text) => act(async () => { button(text).click(); });
+const addPlayer = async (name) => {
+  const input = host.querySelector("form input");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set.call(input, name);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click("新增球員");
+};
 const wait = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 const saved = () => window.localStorage.getItem(STORAGE_KEY);
 const mount = async (raw) => {
@@ -51,6 +59,7 @@ describe("存檔比程式新", () => {
   it("按「儲存」不會寫入", async () => {
     await mount(newerSave);
     await click("進入");
+    await click("② 陣容");
     await click("儲存");
     await wait(2000);
     expect(saved()).toBe(newerSave);
@@ -58,7 +67,6 @@ describe("存檔比程式新", () => {
 
   it("按「清除儲存並還原預設」不會刪掉存檔", async () => {
     await mount(newerSave);
-    await click("進入");
     await click("清除儲存並還原預設");
     await wait(2000);
     expect(saved()).toBe(newerSave);
@@ -67,7 +75,7 @@ describe("存檔比程式新", () => {
   it("改了畫面上的資料也不會自動寫入", async () => {
     await mount(newerSave);
     await click("進入");
-    await click("＋ 新增隊員");
+    await addPlayer("甲");
     await wait(2000);
     expect(saved()).toBe(newerSave);
   });
@@ -87,7 +95,8 @@ describe("存檔比程式新", () => {
     expect(JSON.parse(saved()).teams[0].name).toBe("備份隊");
     expect(host.textContent).not.toContain(NOTICE);
     await click("進入");
-    await click("＋ 新增隊員");
+    await addPlayer("甲");
+    await click("② 陣容");
     await click("儲存");
     expect(JSON.parse(saved()).teams[0].roster).toHaveLength(1);
   });
@@ -98,10 +107,11 @@ describe("存檔版本相同或沒有存檔", () => {
     const team = newTeam("原本的隊");
     await mount(JSON.stringify({ v: STORAGE_V, teams: [team], activeId: team.id, match: null, sets: [] }));
     expect(host.textContent).not.toContain(NOTICE);
-    await click("＋ 新增隊員");
+    await addPlayer("甲");
+    await click("② 陣容");
     await click("儲存");
     const d = JSON.parse(saved());
-    expect(Object.keys(d)).toEqual(["v", "teams", "activeId", "match", "sets"]);
+    expect(Object.keys(d)).toEqual(["v", "teams", "activeId", "match", "sets", "games"]);
     expect(d.v).toBe(STORAGE_V);
     expect(d.teams[0].name).toBe("原本的隊");
     expect(d.teams[0].roster).toHaveLength(1);
@@ -111,6 +121,7 @@ describe("存檔版本相同或沒有存檔", () => {
     await mount();
     expect(host.textContent).not.toContain(NOTICE);
     await click("進入");
+    await click("② 陣容");
     await click("儲存");
     expect(JSON.parse(saved()).v).toBe(STORAGE_V);
   });

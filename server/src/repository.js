@@ -1,4 +1,4 @@
-import { hashOf, teamToRows, teamFromRows, setToRows, setFromRows } from "./mapping.js";
+import { hashOf, teamToRows, teamFromRows, setToRows, setFromRows, gameToRow, gameFromRow } from "./mapping.js";
 
 const CHUNK = 500;
 
@@ -21,6 +21,7 @@ const groupBy = (rows, key) => rows.reduce((m, r) => {
 
 export class VersionConflict extends Error {}
 export class AlreadySaved extends Error {}
+export class RevisionConflict extends Error {}
 
 export class SaveRepository {
   constructor(pool) {
@@ -36,8 +37,10 @@ export class SaveRepository {
       const all = async (sql) => (await cx.query(sql))[0];
       const teams = await all("SELECT * FROM team ORDER BY seq");
       const players = groupBy(await all("SELECT * FROM player ORDER BY team_id, seq"), "team_id");
+      const abilities = groupBy(await all("SELECT * FROM player_ability"), "team_id");
       const slots = groupBy(await all("SELECT * FROM lineup_slot ORDER BY team_id, zone"), "team_id");
       const anchors = groupBy(await all("SELECT * FROM anchor_point"), "team_id");
+      const games = await all("SELECT *, DATE_FORMAT(game_date, '%Y-%m-%d') AS game_date FROM game ORDER BY seq");
       const sets = await all("SELECT * FROM game_set ORDER BY seq");
       const names = groupBy(await all("SELECT * FROM set_player"), "set_id");
       const rallies = groupBy(await all("SELECT * FROM rally ORDER BY set_id, seq"), "set_id");
@@ -46,37 +49,43 @@ export class SaveRepository {
         set, names: names.get(set.id) || [], rallies: rallies.get(set.id) || [], marks: marks.get(set.id) || [],
       });
       const live = sets.find((s) => s.is_live);
-      return {
+      const data = {
         v: state.save_version,
         teams: teams.map((team) => teamFromRows({
-          team, players: players.get(team.id) || [], slots: slots.get(team.id) || [], anchors: anchors.get(team.id) || [],
+          team, players: players.get(team.id) || [], abilities: abilities.get(team.id) || [], slots: slots.get(team.id) || [], anchors: anchors.get(team.id) || [],
         })),
         activeId: state.active_team_id,
         match: live ? build(live) : null,
         sets: sets.filter((s) => !s.is_live).map(build),
+        games: games.map(gameFromRow),
       };
+      return { data, revision: state.revision };
     } finally {
       await cx.query("ROLLBACK").catch(() => {});
       cx.release();
     }
   }
 
-  async save(data, { onlyIfEmpty = false } = {}) {
+  async save(data, { onlyIfEmpty = false, ifRevision = null } = {}) {
     const cx = await this.pool.getConnection();
     try {
       await cx.query("SELECT GET_LOCK('volleyball_save', 10)");
       await cx.beginTransaction();
-      const [[state]] = await cx.query("SELECT save_version FROM app_state WHERE id = 1");
+      const [[state]] = await cx.query("SELECT save_version, revision FROM app_state WHERE id = 1");
       if (state && onlyIfEmpty) throw new AlreadySaved();
+      if (ifRevision !== null && String(state ? state.revision : "") !== ifRevision) throw new RevisionConflict();
       if (state && state.save_version > data.v) throw new VersionConflict();
       await this.saveTeams(cx, data.teams);
+      await cx.query("DELETE FROM game");
+      await insertAll(cx, "game", (data.games || []).map(gameToRow));
       await this.saveSets(cx, data.sets || [], data.match || null);
       await cx.query(
         "INSERT INTO app_state (id, save_version, active_team_id) VALUES (1, ?, ?) AS n "
-        + "ON DUPLICATE KEY UPDATE save_version = n.save_version, active_team_id = n.active_team_id, updated_at = CURRENT_TIMESTAMP",
+        + "ON DUPLICATE KEY UPDATE save_version = n.save_version, active_team_id = n.active_team_id, revision = revision + 1, updated_at = CURRENT_TIMESTAMP",
         [data.v, data.activeId || null],
       );
       await cx.commit();
+      return state ? state.revision + 1 : 1;
     } catch (err) {
       await cx.rollback().catch(() => {});
       throw err;
@@ -102,6 +111,7 @@ export class SaveRepository {
     if (stale.length) await cx.query("DELETE FROM team WHERE id IN (?)", [stale]);
     await insertAll(cx, "team", changed.map((r) => r.team));
     await insertAll(cx, "player", changed.flatMap((r) => r.players));
+    await insertAll(cx, "player_ability", changed.flatMap((r) => r.abilities));
     await insertAll(cx, "lineup_slot", changed.flatMap((r) => r.slots));
     await insertAll(cx, "anchor_point", changed.flatMap((r) => r.anchors));
   }

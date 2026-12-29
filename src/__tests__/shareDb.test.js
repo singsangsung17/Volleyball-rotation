@@ -1,0 +1,226 @@
+// @vitest-environment happy-dom
+import process from "node:process";
+import { Buffer } from "node:buffer";
+import http from "node:http";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { createShare, freshLive } from "../data/share.js";
+import { putTeams, putSets, putGames } from "../data/shareItems.js";
+import { newTeam, newPlayer } from "../domain/team/team.js";
+import { createShareApp } from "../../server/src/shareApp.js";
+import { ShareService } from "../../server/src/share.js";
+import { openShareDb, settingsFrom } from "../../server/src/shareDb.js";
+
+const URL_DB = process.env.SHARE_TEST_URL;
+const CODE = "test-code-0123456789";
+
+const open = (port) => (path, { method, headers, body }) => new Promise((done, fail) => {
+  const req = http.request({ host: "127.0.0.1", port, path, method, headers: { ...headers, ...(body ? { "Content-Length": Buffer.byteLength(body) } : {}) } }, (res) => {
+    let text = "";
+    res.setEncoding("utf8");
+    res.on("data", (d) => { text += d; });
+    res.on("end", () => done({ ok: res.statusCode < 300, status: res.statusCode, json: async () => JSON.parse(text) }));
+  });
+  req.on("error", fail);
+  req.end(body);
+});
+
+const device = (net) => {
+  const local = {};
+  const storage = () => ({ getItem: (k) => local[k] ?? null, setItem: (k, v) => { local[k] = v; }, removeItem: (k) => { delete local[k]; } });
+  const d = { state: { teams: [], activeId: null, match: null, sets: [], games: [] }, online: true };
+  d.share = createShare({ storage, every: 1e8, soon: 1e8, fetcher: (...a) => (d.online ? net(...a) : Promise.reject(new Error("offline"))) });
+  const host = {
+    read: () => d.state,
+    save: async () => d.state,
+    put: (items, w) => {
+      d.state = { ...d.state, teams: putTeams(d.state.teams, items, w), games: putGames(d.state.games, items, w), sets: putSets(d.state.sets, items, w) };
+      d.share.note(d.state);
+    },
+  };
+  d.share.connect(host);
+  d.set = async (patch) => { d.state = { ...d.state, ...patch }; d.share.note(d.state); await d.share.go(); };
+  d.set2 = (patch) => { d.state = { ...d.state, ...patch }; d.share.note(d.state); };
+  d.local = local;
+  return d;
+};
+const oneSet = (at, us) => ({ gameId: "g1", setNo: 1, startedAt: at, teamId: TEAM.id, us, them: 20, rallies: [{ won: true, at }], names: {} });
+const TEAM = {
+  ...newTeam("測試隊"), id: `t-${process.pid}-${Date.now()}`, court: ["p1", null, null, null, null, null],
+  roster: [newPlayer({ id: "p1", name: "甲", height: 170, note: "秘密一" }), newPlayer({ id: "p2", name: "乙", height: 165, note: "秘密二" })],
+};
+const GAME = { id: "g1", teamId: TEAM.id, name: "系際盃", date: "2026-12-29", opponent: "", kind: "", bestOf: 3 };
+
+describe.skipIf(!URL_DB)("大家一起更新（真的資料庫）", () => {
+  let server, db, net, cap, a, b;
+  const links = {};
+  beforeAll(async () => {
+    db = openShareDb(settingsFrom({ DATABASE_URL: URL_DB, DB_TLS: "off" }));
+    server = http.createServer(createShareApp(new ShareService(db.pool, { code: CODE, prepare: db.prepare })));
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    net = open(server.address().port);
+    cap = device(net);
+    a = device(net);
+    b = device(net);
+    cap.state = { ...cap.state, teams: [TEAM], games: [GAME], sets: [oneSet(1, 25)] };
+  }, 60000);
+  afterAll(async () => { server?.close(); await db?.pool.end(); });
+
+  it("開通碼不對就不能開始；對了才建立", async () => {
+    expect((await cap.share.start({ code: "wrong-code-0123456", name: "管理員", team: TEAM })).status).toBe(403);
+    expect((await cap.share.start({ code: CODE, name: "管理員", team: { id: TEAM.id, name: TEAM.name } })).ok).toBe(true);
+    expect(cap.share.get().me.role).toBe("captain");
+    expect((await a.share.start({ code: CODE, name: "別人", team: { id: TEAM.id, name: "x" } })).status).toBe(409);
+  }, 60000);
+
+  it("隊友用連結加入，看得到名單和比賽，看不到別人的身體數值", async () => {
+    links.a = (await cap.share.invite({ name: "甲", role: "member", playerId: "p1" })).data;
+    links.b = (await cap.share.invite({ name: "乙", role: "member", playerId: "p2" })).data;
+    links.c = (await cap.share.invite({ name: "教練", role: "coach" })).data;
+    expect((await cap.share.invite({ name: "甲", role: "member", playerId: "p1" })).status).toBe(409);
+    expect((await a.share.who(links.a.token)).data.me.joined).toBe(false);
+    expect((await a.share.join(links.a.token)).ok).toBe(true);
+    expect((await a.share.who(links.a.token)).data.me.joined).toBe(true);
+    await b.share.join(links.b.token);
+    const coach = device(net);
+    await coach.share.join(links.c.token);
+    expect(a.state.teams[0].roster).toMatchObject([{ name: "甲", height: 170, note: "秘密一" }, { name: "乙" }]);
+    expect(JSON.stringify(a.state) + JSON.stringify(a.local)).not.toContain("秘密二");
+    expect(JSON.stringify(b.state)).not.toContain("秘密一");
+    expect(JSON.stringify(coach.state)).toContain("秘密一");
+    expect(a.state.sets).toHaveLength(1);
+    expect(a.state.teams[0].court[0]).toBe("p1");
+    expect(a.share.get().own).toBe(false);
+  });
+
+  it("兩個人記同一局，兩份都留，各自署名", async () => {
+    a.set2({ sets: [...a.state.sets, oneSet(100, 21)] });
+    b.set2({ sets: [...b.state.sets, oneSet(200, 22)] });
+    await Promise.all([a.share.go(), b.share.go()]);
+    await Promise.all([a.share.go(), b.share.go(), cap.share.go()]);
+    [cap, a, b].forEach((d) => expect(d.state.sets.map((x) => x.us).sort()).toEqual([21, 22, 25]));
+    const { meta, people } = cap.share.get();
+    const by = (k) => people.find((p) => p.id === meta[k].by).name;
+    expect([by("set:g1|1"), by("set:g1|100"), by("set:g1|200")]).toEqual(["管理員", "甲", "乙"]);
+  });
+
+  it("隊員改不了別人記的，會變回原本的；管理員可以改，舊的留一份", async () => {
+    expect(b.share.mayEdit("set", "g1|100")).toBe(false);
+    await b.set({ sets: b.state.sets.map((x) => (x.startedAt === 100 ? { ...x, us: 99 } : x)) });
+    expect(b.state.sets.find((x) => x.startedAt === 100).us).toBe(21);
+    await b.set({ sets: b.state.sets.filter((x) => x.startedAt !== 1) });
+    expect(b.state.sets).toHaveLength(3);
+    await cap.set({ sets: cap.state.sets.map((x) => (x.startedAt === 100 ? { ...x, us: 23 } : x)) });
+    await a.share.go();
+    expect(a.state.sets.find((x) => x.startedAt === 100).us).toBe(23);
+    const m = a.share.get().meta["set:g1|100"];
+    expect(m.by).not.toBe(m.editor);
+    const [rows] = await db.pool.query("SELECT body FROM shared_history WHERE team_id = ? AND item_id = 'g1|100'", [TEAM.id]);
+    expect(rows).toHaveLength(1);
+  });
+
+  it("斷線時照樣記，連上補存；重送不會變兩份", async () => {
+    a.online = false;
+    await a.set({ sets: [...a.state.sets, oneSet(300, 26)] });
+    expect(a.share.get().status).toBe("offline");
+    a.online = true;
+    await a.share.go();
+    await a.share.go();
+    await b.share.go();
+    expect(b.state.sets.filter((x) => x.startedAt === 300)).toHaveLength(1);
+  });
+
+  it("隊員自己排的不影響別人，管理員改了也不會蓋掉，可以換回來", async () => {
+    const mine = { ...a.state.teams[0], court: ["p2", "p1", null, null, null, null] };
+    await a.set({ teams: [mine] });
+    expect(a.share.get().own).toBe(true);
+    await cap.set({ teams: [{ ...cap.state.teams[0], court: [null, "p2", null, null, null, null] }] });
+    await Promise.all([a.share.go(), b.share.go()]);
+    expect(a.state.teams[0].court[0]).toBe("p2");
+    expect(b.state.teams[0].court[1]).toBe("p2");
+    a.share.useOfficial();
+    expect(a.state.teams[0].court).toEqual([null, "p2", null, null, null, null]);
+    expect(a.share.get().own).toBe(false);
+  });
+
+  it("看得到誰正在記；記完就不顯示", async () => {
+    await a.set({ match: { gameId: "g1", setNo: 2, name: "系際盃", teamId: TEAM.id, startedAt: 400, us: 3, them: 2, rallies: [] } });
+    await b.share.go();
+    expect(freshLive(b.share.get())).toMatchObject([{ who: "甲", us: 3, setNo: 2 }]);
+    await a.set({ match: null });
+    await b.share.go();
+    expect(freshLive(b.share.get())).toEqual([]);
+  });
+
+  it("記到一半交給別人記：對方接得下去，存好署名是接的人；還沒人接可以拿回來", async () => {
+    const m = { gameId: "g1", setNo: 3, name: "系際盃", teamId: TEAM.id, startedAt: 700, us: 1, them: 0, court: ["p1"], subs: [{ at: 1, slot: 0, in: "p2" }], libs: [0], rallies: [{ won: true, at: 1 }] };
+    await a.set({ match: m });
+    expect(await a.share.hand(m)).toBe(true);
+    await a.set({ match: null });
+    await b.share.go();
+    expect(freshLive(b.share.get())).toMatchObject([{ who: "甲", us: 1, setNo: 3 }]);
+    const back = a.share.takeBack();
+    expect(back).toEqual(m);
+    await a.set({ match: back });
+    const id = a.share.get().me.id;
+    expect(await b.share.grab(id)).toBe(null);
+    expect(await a.share.hand(m)).toBe(true);
+    await a.set({ match: null });
+    const got = await b.share.grab(id);
+    expect(got).toEqual(m);
+    await b.set({ match: got });
+    await a.share.go();
+    expect(a.share.get().hand).toBe(null);
+    await a.share.go();
+    await b.share.go();
+    expect(freshLive(a.share.get())).toMatchObject([{ who: "乙", us: 1 }]);
+    expect(freshLive(b.share.get())).toEqual([]);
+    await b.set({ match: null, sets: [...b.state.sets, { ...got, us: 2 }] });
+    await a.share.go();
+    expect(a.state.sets.filter((x) => x.startedAt === 700)).toMatchObject([{ us: 2, subs: m.subs, libs: [0] }]);
+    const { meta, people } = a.share.get();
+    expect(people.find((p) => p.id === meta["set:g1|700"].by).name).toBe("乙");
+    a.online = false;
+    expect(await a.share.hand({ ...m, startedAt: 800 })).toBe(false);
+    expect(a.share.get().hand).toBe(null);
+    a.online = true;
+    await a.share.go();
+    await cap.share.go();
+    await cap.set({ sets: cap.state.sets.filter((x) => x.startedAt !== 700) });
+    await Promise.all([a.share.go(), b.share.go()]);
+  });
+
+  it("匯入舊備份或重新加入，不會刪掉大家的資料", async () => {
+    cap.share.reset();
+    await cap.set({ sets: [] });
+    expect(cap.state.sets).toHaveLength(4);
+    await b.share.go();
+    expect(b.state.sets).toHaveLength(4);
+  });
+
+  it("隊員不能管連結；作廢後就看不到新的", async () => {
+    expect((await a.share.invite({ name: "壞人", role: "captain" })).status).toBe(403);
+    expect((await a.share.revoke(links.b.id)).status).toBe(403);
+    const old = links.b.token;
+    const next = await cap.share.relink(links.b.id);
+    expect((await b.share.who(old)).status).toBe(401);
+    expect((await b.share.who(next.data.token)).data.me.joined).toBe(false);
+    expect((await b.share.join(next.data.token)).ok).toBe(true);
+    await cap.share.revoke(links.b.id);
+    await cap.set({ sets: [...cap.state.sets, oneSet(500, 27)] });
+    await b.share.go();
+    expect(b.share.get().status).toBe("revoked");
+    expect(b.state.sets.some((x) => x.startedAt === 500)).toBe(false);
+  });
+
+  it("管理員換手機，用開通碼找回來", async () => {
+    const phone = device(net);
+    expect((await phone.share.teams("nope-nope-nope-nope")).ok).toBe(false);
+    const { data } = await phone.share.teams(CODE);
+    expect(data.teams.some((t) => t.id === TEAM.id)).toBe(true);
+    await phone.share.recover({ code: CODE, name: "管理員", teamId: TEAM.id });
+    expect(phone.state.sets).toHaveLength(5);
+    expect(JSON.stringify(phone.state)).toContain("秘密二");
+    const rows = await db.pool.query("SELECT token_hash FROM shared_member WHERE team_id = ?", [TEAM.id]);
+    expect(JSON.stringify(rows[0])).not.toContain(links.a.token);
+  });
+});

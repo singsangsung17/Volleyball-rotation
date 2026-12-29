@@ -1,11 +1,37 @@
-import { useState, useMemo, useRef, useEffect } from "react";
-import { ROLE_LIST, MODE_VARIANTS, MODE_KEYS, MODE_ORDER, MODE_LABEL, MODE_DESC, ROLE_ABBR, RECV_N, FRONT, BACK, ZONE_NAME, C, FONT, MONO, VB_H, BALL_X } from "./foundation/constants.js";
-import { DEFAULT_ANCHORS, DEF_MAP, anchorsOf, defAnchors } from "./domain/team/anchors.js";
-import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, backConflicts, fillSlots, occupancy, roleTagsAt, formation, checkLegal, SCENES, recvZoneLabels, DEF_VAR_NAME, MODE_RECV_POS, anchorSetKeys } from "./domain/rotation/rotation.js";
-import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, clock, attackByPlayer, attackOf, labelOf, applyAction } from "./domain/match/match.js";
+import { useState, useMemo, useRef, useEffect, useLayoutEffect, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
+import { ROLE_LIST, MODE_ORDER, MODE_LABEL, MODE_DESC, ROLE_ABBR, RECV_N, FRONT, BACK, ZONE_NAME, C, FONT, MONO, VB_H, BALL_X } from "./foundation/constants.js";
+import { DEF_MAP, anchorsOf } from "./domain/team/anchors.js";
+import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, KEEP_ZONE_TEXT, backConflicts, fillSlots, occupancy, roleTagsAt, formation, liberoClash, checkLegal, setterPos, SCENES } from "./domain/rotation/rotation.js";
+import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, clock, attackByPlayer, attackOf, labelOf, applyAction, inRally } from "./domain/match/match.js";
 import { recognize } from "./domain/match/gesture.js";
-import { EMPTY_COURT, uid, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, PRESETS, slotRoleAt } from "./domain/team/team.js";
-import { STORAGE_KEY, store, upgradeSave, buildBackup, parseBackup, backupFileName, createSaveGate } from "./data/storage.js";
+import { EMPTY_COURT, newPlayer, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, rotateTeam, roundsAhead, splitNames, ROSTER_LIMIT, PRESETS, slotRoleAt } from "./domain/team/team.js";
+import { STORAGE_KEY, store, upgradeSave, buildBackup, parseBackup, backupFileName, createSaveGate, keepOld, oldBackup, dropOld } from "./data/storage.js";
+import { share, freshLive } from "./data/share.js";
+import { SYNC_ENABLED } from "./data/remote.js";
+import { setId, putTeams, putSets, putGames } from "./data/shareItems.js";
+import { newGame, videoFor, countedSets } from "./domain/match/game.js";
+import { QUICK, TEAM, firstChoices, changeRally, starRally, keepStars, dropRally, addRally, flipServe, stepBack, reopenSet, recordQuick, nameLast, markFirst, waitingFor, needsName, rankPlayers, turnText } from "./domain/match/quick.js";
+import { addSub, dropSub, entriesAt, idsOf, serverOn } from "./domain/match/court.js";
+import { stampClip, resumeAt, alignSets } from "./domain/match/video.js";
+import { AnchorPage } from "./ui/pages/AnchorPage.jsx";
+import { clipNow } from "./ui/youtube.js";
+import { VideoPanel } from "./ui/components/VideoPanel.jsx";
+import { REACH_RADIUS, LIBERO_STEPS } from "./domain/match/skill.js";
+import { btn as baseBtn, card as baseCard } from "./ui/theme.js";
+import { PlayersPage } from "./ui/pages/PlayersPage.jsx";
+import { GamesPage } from "./ui/pages/GamesPage.jsx";
+import { QuickRecord } from "./ui/pages/QuickRecord.jsx";
+import { RallyList } from "./ui/pages/RallyList.jsx";
+import { FixForm, FixedNote } from "./ui/pages/FixForm.jsx";
+import { EndCheck, NameLater } from "./ui/pages/EndCheck.jsx";
+import { applyFix, fixText } from "./domain/match/fix.js";
+import { SubForm } from "./ui/pages/SubForm.jsx";
+import { useAwake } from "./ui/awake.js";
+import { SharePanel } from "./ui/pages/SharePanel.jsx";
+import { ShareNotice, JoinCard } from "./ui/components/ShareNotice.jsx";
+import { readInvite } from "./ui/invite.js";
+import { SyncNotice } from "./ui/components/SyncNotice.jsx";
 import { Court } from "./ui/components/Court.jsx";
 import { CourtEditor } from "./ui/components/CourtEditor.jsx";
 
@@ -23,11 +49,9 @@ export default function RotationBoard() {
   const [newName, setNewName] = useState("");
   const [renaming, setRenaming] = useState(null);
   const [renameSet, setRenameSet] = useState(null);
-  const [bulk, setBulk] = useState("");
 
-  const [tab, setTab] = useState("setup");
+  const [tab, setTab] = useState("players");
   const [selZone, setSelZone] = useState(null);
-  const [rosterOpen, setRosterOpen] = useState(true);
   const [saveState, setSaveState] = useState("");
   const [saveFailed, setSaveFailed] = useState(false);
   const [otherTab, setOtherTab] = useState(false);
@@ -39,15 +63,20 @@ export default function RotationBoard() {
   const [zoom, setZoom] = useState(null);
   const [pngUrl, setPngUrl] = useState(null);
   const [pngBusy, setPngBusy] = useState(false);
-  const [showRole, setShowRole] = useState(false);
+  const [show, setShow] = useState("name");
+  const showRole = show === "role";
+  const [pickSet, setPickSet] = useState(false);
   const [match, setMatch] = useState(null);
   const [sets, setSets] = useState([]);
-  const [mView, setMView] = useState("live");
+  const [games, setGames] = useState([]);
+  const [openGame, setOpenGame] = useState(null);
+  const [mView, setMView] = useState("games");
+  const [endArmed, setEndArmed] = useState(null);
+  const [armedTeam, setArmedTeam] = useState(null);
   // 戰報範圍：空陣列＝全部已存場次；-1 代表記錄中的這一局；其餘是 sets 的索引
   const [picked, setPicked] = useState([]);
   const togglePick = (v) => setPicked((P) => (P.includes(v) ? P.filter((x) => x !== v) : [...P, v]));
   const [dropSrc, setDropSrc] = useState("def");
-  const [matchName, setMatchName] = useState("");
   const [openCause, setOpenCause] = useState(null);
   const [openRally, setOpenRally] = useState(null);
   const [openBlame, setOpenBlame] = useState(null);
@@ -57,16 +86,18 @@ export default function RotationBoard() {
   const [blockBy, setBlockBy] = useState(null);
   const [bFlash, setBFlash] = useState(null);
   const [hist, setHist] = useState([]);
+  const [said, setSaid] = useState(null);
+  const [skipAt, setSkipAt] = useState(null);
+  const [subbing, setSubbing] = useState(false);
+  const [fixing, setFixing] = useState(false);
+  const [fixed, setFixed] = useState(null);
+  const [asking, setAsking] = useState(null);
   const [ink, setInk] = useState(null);         // { dir, pts } 目前這一筆
   const [pending, setPending] = useState(null); // 已辨識、正在顯示確認的記號
   const [note, setNote] = useState("");
 
-  const [editKey, setEditKey] = useState("recv.R5.P2");
-  const [anchorMode, setAnchorMode] = useState(null); // 定點頁在編哪一組定點（不影響 team.mode）
-  const [drag, setDrag] = useState(null);
   const [zDrag, setZDrag] = useState(null);
   const zRef = useRef(null);
-  const svgRef = useRef(null);
 
   // 目前團隊的名單／場上陣容；setRoster / setCourt 只改到這一隊
   const team = teams.find((t) => t.id === activeId) || null;
@@ -85,9 +116,11 @@ export default function RotationBoard() {
   // 個別微調：{ "輪次:情境:號位": [x,y] }，只蓋掉那一格
   const tweaks = (team && team.tweaks) || {};
   // 自由球員本人（全隊一位）；沒指定時圖上仍顯示 L，記號記成「自由球員」
-  const liberoId = (team && team.liberoId) || null;
+  const liberoId = (team && roster.some((e) => e.id === team.liberoId) && team.liberoId) || null;
   const liberoEntry = liberoId ? roster.find((e) => e.id === liberoId) : null;
-  const liberoName = liberoEntry ? liberoEntry.name || "？" : null;
+  const faceOf = (e) => (show === "number" && tab === "sheet" && Number.isInteger(e.number) ? String(e.number) : e.name);
+  const liberoName = liberoEntry ? faceOf(liberoEntry) || "？" : null;
+  const pickLimit = (team && team.pickLimit) || 10;
   const setLiberoId = (id) => patchTeam((t) => ({ ...t, liberoId: id || null }));
   const tweakKey = (r, scene, pos) => `${r}:${scene}:${pos}`;
   const form = (lu, r, scene, weServe, ovBack) => {
@@ -144,13 +177,32 @@ export default function RotationBoard() {
     setTeams((T) => [...T, t]);
     setActiveId(t.id);
     setNewName("");
-    setTab("setup");
+    setTab("players");
   };
   const renameTeam = (id, name) => setTeams((T) => T.map((t) => (t.id === id ? { ...t, name } : t)));
   const removeTeam = (id) => {
+    if (armedTeam !== id) { setArmedTeam(id); return; }
+    setArmedTeam(null);
+    if (shared.on && shared.team.id === id) share.leave();
     setTeams((T) => T.filter((t) => t.id !== id));
+    setGames((G) => G.filter((g) => g.teamId !== id));
+    setSets((S) => S.filter((x) => x.teamId !== id));
+    if (match && match.teamId === id) { setMatch(null); setHist([]); }
     if (activeId === id) setActiveId(null);
   };
+  const shared = useSyncExternalStore(share.subscribe, share.get, share.get);
+  const [loaded, setLoaded] = useState(false);
+  const [invite, setInvite] = useState(readInvite);
+  const [refused, setRefused] = useState(null);
+  const latestRef = useRef(null);
+  useLayoutEffect(() => { latestRef.current = { teams, activeId, match, sets, games }; });
+  const inShared = shared.on && !!team && !!shared.team && team.id === shared.team.id;
+  const isCaptain = !inShared || shared.me.role === "captain";
+  const nameBy = (id) => (shared.people.find((p) => p.id === id) || {}).name || "隊友";
+  const may = (kind, id) => !inShared || share.mayEdit(kind, id);
+  const refuse = (kind, id) => setRefused(`這${kind === "set" ? "一局" : "場比賽"}是${nameBy((shared.meta[`${kind}:${id}`] || {}).by)}記的，只有記的人和管理員能改。`);
+  const guard = (kind, id, run) => { if (may(kind, id)) { setRefused(null); run(); } else refuse(kind, id); };
+  const guardSet = (idx, run) => guard("set", setId(sets[idx]), run);
   const readyRef = useRef(false); // 初始載入完成前不啟動自動儲存，避免用預設值蓋掉存檔
 
   /* ---- 儲存／載入（跨工作階段保存） ---- */
@@ -159,25 +211,51 @@ export default function RotationBoard() {
       try {
         const res = await store.get(STORAGE_KEY);
         if (res && res.value) {
+          keepOld(res.value);
           const d = upgradeSave(res.value);
           if (!d) { readyRef.current = false; saveGate.lock(); setNewerSave(true); return; } // 存檔比程式新，保持原狀不覆寫
           if (Array.isArray(d.teams)) setTeams(d.teams);
           if (d.activeId) setActiveId(d.activeId);
-          if (d.match) setMatch(d.match);
+          if (d.match) {
+            setMatch(d.match);
+            if (d.activeId && (!d.match.teamId || d.match.teamId === d.activeId)) { setTab("match"); setMView("live"); }
+          }
           if (Array.isArray(d.sets)) setSets(d.sets);
+          if (Array.isArray(d.games)) setGames(d.games);
         }
       } catch { /* 尚未儲存過，用預設值 */ }
       readyRef.current = true;
+      setLoaded(true);
     })();
   }, [saveGate]);
+  useEffect(() => {
+    if (!loaded || SYNC_ENABLED) return;
+    const open = () => !saveGate.isPaused() && !saveGate.isLocked();
+    return share.connect({
+      read: () => (open() ? latestRef.current : null),
+      save: async () => {
+        const now = latestRef.current;
+        return (await saveGate.save(now)) ? now : null;
+      },
+      put: (items, where) => flushSync(() => {
+        setTeams((T) => putTeams(T, items, where));
+        setGames((G) => putGames(G, items, where));
+        setSets((S) => putSets(S, items, where));
+      }),
+    });
+  }, [loaded, saveGate]);
   // 自動儲存：任何變動後約 1 秒寫入（拖完點不必再按儲存）
   useEffect(() => {
     if (!readyRef.current) return;
     const t = setTimeout(() => {
-      saveGate.save({ teams, activeId, match, sets }).then((ok) => { if (ok !== null) setSaveFailed(!ok); });
+      const now = { teams, activeId, match, sets, games };
+      saveGate.save(now).then((ok) => {
+        if (ok !== null) setSaveFailed(!ok);
+        if (ok) share.note(now);
+      });
     }, 900);
     return () => clearTimeout(t);
-  }, [teams, activeId, match, sets, saveGate]);
+  }, [teams, activeId, match, sets, games, saveGate]);
   useEffect(() => {
     const onStorage = (ev) => {
       if (ev.key !== STORAGE_KEY) return;
@@ -193,16 +271,18 @@ export default function RotationBoard() {
     const t = setTimeout(() => setPendingImport(null), 3000);
     return () => clearTimeout(t);
   }, [pendingImport]);
-  const exportBackup = () => {
-    const blob = new Blob([buildBackup({ teams, activeId, match, sets })], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
+  const download = (text, name) => {
+    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = backupFileName();
+    a.download = name;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const exportBackup = () => {
+    download(buildBackup({ teams, activeId, match, sets, games }), backupFileName());
     setBackupMsg({ ok: true, text: "已匯出備份" });
   };
   const importBackup = async (file) => {
@@ -223,15 +303,18 @@ export default function RotationBoard() {
       activeId: d.activeId || null,
       match: d.match || null,
       sets: Array.isArray(d.sets) ? d.sets : [],
+      games: Array.isArray(d.games) ? d.games : [],
     };
     setTeams(next.teams);
     setActiveId(next.activeId);
     setMatch(next.match);
     setSets(next.sets);
+    setGames(next.games);
     setHist([]);
     readyRef.current = true;
     saveGate.unlock();
     setNewerSave(false);
+    share.reset();
     const ok = await saveGate.save(next);
     if (ok === null) { setBackupMsg({ ok: false, text: "已匯入，但這一頁已暫停存檔，請重新整理後再匯入一次" }); return; }
     setSaveFailed(!ok);
@@ -240,7 +323,7 @@ export default function RotationBoard() {
   const save = async () => {
     if (saveGate.isPaused() || saveGate.isLocked()) return;
     setSaveState("saving");
-    const r = await saveGate.save({ teams, activeId, match, sets });
+    const r = await saveGate.save({ teams, activeId, match, sets, games });
     if (r === null) { setSaveState(""); return; }
     setSaveState(r ? "saved" : "error");
     setSaveFailed(!r);
@@ -248,14 +331,25 @@ export default function RotationBoard() {
   };
   const clearSaved = async () => {
     if (saveGate.isPaused() || saveGate.isLocked()) return;
+    if (armedTeam !== "__all") { setArmedTeam("__all"); return; }
+    setArmedTeam(null);
+    share.leave();
     try { await store.remove(STORAGE_KEY); } catch { /* 沒有存檔 */ }
+    dropOld();
     setTeams(DEFAULT_TEAMS); setActiveId(null);
+    setMatch(null); setSets([]); setGames([]); setHist([]);
   };
 
   const byId = useMemo(() => Object.fromEntries(roster.map((e) => [e.id, e])), [roster]);
   // 場上六格：沒指定球員的格子由模式補上佔位球員（見 fillSlots）
   const lineup = useMemo(() => fillSlots(court.map((id) => byId[id]), teamMode, slotRot), [court, byId, teamMode, slotRot]);
-  const mySetCount = useMemo(() => sets.filter((x) => x.teamId === activeId).length, [sets, activeId]);
+  const chart = lineup.map((e) => (e ? { ...e, name: faceOf(e) } : e));
+  const bench = rankPlayers(roster.filter((e) => !court.includes(e.id) && e.id !== liberoId), countedSets(sets.filter((x) => x.teamId === activeId)));
+  const matchHere = !!match && (!match.teamId || match.teamId === activeId);
+  const drawnCount = useMemo(
+    () => sets.filter((x) => x.teamId === activeId && x.input !== "quick").length
+      + (match && matchHere && match.input !== "quick" && match.rallies.length ? 1 : 0),
+    [sets, activeId, match, matchHere]);
   // 全圖左欄／輸出 PNG 的位置簡寫：那一輪算一次
   const tagOf = (lu, r, e) => (e ? roleTagsAt(lu, r, teamMode)[e.id] || "？" : "？");
   // 六個號位都取得到位置（有球員或模式排得出來）就算可以輪轉
@@ -277,51 +371,220 @@ export default function RotationBoard() {
   const clashes = backConflicts(lineup, backMode, teamMode); // 六輪 × 三人，直接算就好
 
   /* ---- 比賽追蹤 ---- */
-  const mLineup = useMemo(
-    () => (match ? match.court.map((id) => byId[id]) : []),
-    [match, byId]
-  );
+  const mLineup = match ? entriesAt(match, Infinity, byId) : [];
   const mReady = mLineup.length === 6 && mLineup.every(Boolean);
-  const mForm = (scene) => (mReady ? form(mLineup, match.rot, scene, match.serving, match.ovBack) : { ok: false, reason: "名單有異動" });
+  const mAhead = match ? roundsAhead(court, match.court) : 0;
+  const mLiberoId = match && match.libs ? match.liberoId || null : liberoId;
+  const asPlayed = (f) => (!f.ok || mLiberoId === liberoId ? f : {
+    ...f, spots: f.spots.map((s) => (s.lib ? { ...s, libId: mLiberoId, libName: (byId[mLiberoId] || {}).name || null } : s)),
+  });
+  const mForm = (scene) => (mReady ? asPlayed(form(mLineup.map((_, i) => mLineup[(i - mAhead + 6) % 6]), (match.rot + mAhead) % 6, scene, match.serving, match.ovBack)) : { ok: false, reason: "名單有異動" });
   const server = mReady ? occupancy(mLineup, match.rot)[1] : null;
 
-  const startMatch = (weServe) => {
+  const reachOf = (s) => {
+    const e = s.lib ? byId[liberoId] : s.e;
+    return REACH_RADIUS[(e && e.steps) || (s.lib ? LIBERO_STEPS : 0)] || 0;
+  };
+  const settersNow = () => [0, 1, 2, 3, 4, 5].map((r) => {
+    const occ = occupancy(lineup, r);
+    const e = occ[setterPos(occ, teamMode)];
+    return (e && !e.placeholder && e.id) || null;
+  });
+
+  const [handing, setHanding] = useState(false);
+  const canHand = inShared && shared.status === "ok" && !!match && (!match.teamId || match.teamId === activeId) && !shared.hand && !shared.meta[`set:${setId(match)}`];
+  const handOver = async () => {
+    setHanding(true);
+    setRefused(null);
+    const ok = await share.hand(match);
+    setHanding(false);
+    if (!ok) { setRefused("沒有交出去，這一局還在你這裡，照常記就好。兩支手機都要有網路。"); return; }
+    setOpenGame(match.gameId);
+    setMatch(null);
     setHist([]);
+    setEndArmed(null);
+    setMView("games");
+  };
+  const takeOver = (m) => {
+    setHist([]);
+    setSaid(null);
+    setSkipAt(null);
+    setSubbing(false);
+    setFixing(false);
+    setFixed(null);
+    setEndArmed(null);
+    setMatch(m);
+    setMView("live");
+  };
+  const grab = async (id) => {
+    setHanding(true);
+    setRefused(null);
+    const m = await share.grab(id);
+    setHanding(false);
+    if (m && m.court.every((x) => byId[x])) takeOver({ ...m, teamId: activeId }); else setRefused(m ? "名單還沒更新好，等幾秒再按一次。" : "接不到這一局，可能別人已經接走了，或是現在沒有網路。");
+  };
+  const takeBack = async () => {
+    setHanding(true);
+    await share.go();
+    setHanding(false);
+    if (share.get().hand) takeOver(share.takeBack()); else setRefused("已經有人接著記了。");
+  };
+
+  const startMatch = ({ game, setNo, input, weServe, target }) => {
+    setHist([]);
+    setSaid(null);
+    setSkipAt(null);
+    setSubbing(false);
+    setFixing(false);
+    setFixed(null);
+    setEndArmed(null);
     setMatch({
-      name: matchName.trim() || new Date().toLocaleDateString("zh-TW"),
+      name: game.name, gameId: game.id, setNo, input, target, teamId: activeId, ...(videoFor(game, setNo) ? { video: videoFor(game, setNo) } : {}),
       startedAt: Date.now(),
-      court: [...court], us: 0, them: 0, rot: 0, serving: weServe, serveCount: 0,
-      serverId: null, page: weServe ? "serve" : "recv", marks: [], rallies: [], winner: null,
+      court: [...court], libs: court.flatMap((id, i) => (byId[id] && byId[id].libero ? [i] : [])), liberoId, setters: settersNow(), us: 0, them: 0, rot: 0, serving: weServe, serveCount: 0,
+      serverId: null, page: input === "quick" ? "quick" : weServe ? "serve" : "recv", marks: [], rallies: [], winner: null,
     });
+    setMView("live");
+  };
+  const remember = (label) => setHist((H) => [...H.slice(-40), { m: match, label }]);
+  const tell = (m, text) => {
+    const last = m.rallies[m.rallies.length - 1];
+    setSaid((S) => ({ n: (S ? S.n : 0) + 1, text, tone: last && !last.won ? C.red : C.green }));
+    if (navigator.vibrate) navigator.vibrate(30);
+  };
+  const amend = (label, next) => {
+    remember(label);
+    setMatch(next);
+    setEndArmed(null);
+    tell(next, `✓ 改好了，現在 ${next.us}：${next.them}`);
+  };
+  const serverName = (m) => (byId[serverOn(m.rot, m.rallies.length, m)] || {}).name || "？";
+  const personName = (id) => (id === TEAM ? "全隊" : id === "__libero" ? "自由球員" : (byId[id] || {}).name || "不確定");
+  const quickResult = (kind) => {
+    remember(QUICK[kind].label);
+    const next = stampClip(recordQuick(match, kind, server ? server.id : null), match.rallies.length, clipNow());
+    setMatch(next);
+    setSkipAt(null);
+    tell(next, turnText(next, serverName(next)));
+    setEndArmed(null);
+  };
+  const quickWho = (who) => {
+    remember("點名字");
+    setMatch(nameLast(match, who));
+    tell(match, `✓ 記到了：${personName(who)}`);
+  };
+  const quickFirst = (first, by) => {
+    remember("第一球");
+    setMatch(markFirst(match, first, by));
+    const word = (firstChoices(match.rallies[match.rallies.length - 1]).find(([k]) => k === first) || [])[1];
+    tell(match, `${word ? `✓ ${by ? `${personName(by)} ` : ""}${word}。` : ""}${turnText(match, serverName(match))}`);
+  };
+  const quickSkip = () => {
+    remember("先跳過");
+    setSkipAt(match.rallies.length);
+    tell(match, turnText(match, serverName(match)));
+  };
+  const skipped = !!match && skipAt === match.rallies.length;
+  const swapIn = (slot, id) => {
+    const out = mLineup[slot];
+    remember("換人");
+    const next = addSub(match, slot, id);
+    setMatch(next);
+    setSubbing(false);
+    setEndArmed(null);
+    tell({ rallies: [] }, `✓ ${personName(id)} 換 ${out.name || "？"}${next.serving ? `，${serverName(next)}發球` : ""}`);
+  };
+  const fixTo = (ops) => {
+    remember("照場上改");
+    const next = applyFix(match, ops);
+    setMatch(next);
+    setSaid(null);
+    setSkipAt(next.rallies.length);
+    setSubbing(false);
+    setEndArmed(null);
+    setFixed(fixText(match, ops));
+  };
+  const unswap = (k) => {
+    const next = dropSub(match, k);
+    if (!next) return false;
+    amend("拿掉換人", next);
+    return true;
   };
   const act = (a) => {
     setHist((H) => [...H.slice(-40), { m: match, label: labelOf(a) }]);
     const stamped = { ...a, at: Date.now() };
-    setMatch((m) => applyAction(m, stamped));
+    const now = clipNow();
+    setMatch((m) => stampClip(applyAction(m, stamped), m.rallies.length, now));
     setInk(null);
+    setSaid((S) => ({ n: (S ? S.n : 0) + 1, text: `✓ 記到了：${labelOf(a)}`, tone: C.ink }));
+    if (navigator.vibrate) navigator.vibrate(30);
   };
   const actRef = useRef(act);
   useEffect(() => { actRef.current = act; });
+  useAwake(tab === "match" && mView === "live" && matchHere && !match.winner);
+  const showFix = !!fixed || (fixing && !!match && !inRally(match));
+  const showSub = subbing && !!match && !inRally(match) && match.page !== "done";
   const undoAll = () => { setInk(null); setPending(null); setNote(""); setBFlash(null); };
   // 結束時把這一局收進清單，統計才看得到歷史
   const finishMatch = () => {
     undoAll();
     if (match && match.rallies.length) {
-      setSets((S) => [...S.slice(-29), {
-        at: Date.now(), teamId: activeId, teamName: team ? team.name : "",
+      setSets((S) => [...S, {
+        at: Date.now(), teamId: match.teamId || activeId, teamName: team ? team.name : "",
+        gameId: match.gameId, setNo: match.setNo, input: match.input, target: match.target,
+        ...(match.video ? { video: match.video } : {}),
+        court: match.court, setters: match.setters, mode: teamMode, liberoId: mLiberoId,
+        ...(match.subs && match.subs.length ? { subs: match.subs } : {}), ...(match.libs ? { libs: match.libs } : {}),
         name: match.name || "", us: match.us, them: match.them, rallies: match.rallies,
         startedAt: match.startedAt || null, endedAt: Date.now(),
         names: Object.fromEntries(roster.map((e) => [e.id, e.name || "？"])),
       }]);
     }
+    if (match) setOpenGame(match.gameId);
+    const later = !!match && match.rallies.some(needsName);
+    if (later) setAsking({ id: setId(match), saved: true });
     setMatch(null);
     setHist([]);
+    setSubbing(false);
+    setFixing(false);
+    setFixed(null);
+    setEndArmed(null);
+    setMView(later ? "names" : "games");
   };
+  const nameSet = asking ? sets.find((x) => x.teamId === activeId && setId(x) === asking.id) : null;
+  const nameIn = (idx, ri, who) => guardSet(idx, () => setSets((S) => S.map((x, i) => (i === idx
+    ? { ...x, rallies: x.rallies.map((ra, j) => (j === ri ? { ...ra, who } : ra)) } : x))));
+  const askEnd = (key, run) => () => {
+    if (match.winner || !match.rallies.length || endArmed === key) run();
+    else setEndArmed(key);
+  };
+  const derived = hist.length || !mReady ? null : stepBack(match, serverOn);
+  const undoLabel = hist.length ? hist[hist.length - 1].label : derived ? derived.label : null;
   const undo = () => {
-    if (!hist.length) return;
-    const last = hist[hist.length - 1];
-    setMatch(last.m);
+    if (!undoLabel) return;
+    const back = hist.length ? keepStars(hist[hist.length - 1].m, match) : derived.run();
+    setMatch(back);
+    setSubbing(false);
+    setFixing(false);
+    setFixed(null);
+    setSkipAt(fixed ? back.rallies.length : null);
     setHist((H) => H.slice(0, -1));
+    setSaid((S) => ({ n: (S ? S.n : 0) + 1, text: `← 退回了「${undoLabel}」，現在 ${back.us}：${back.them}`, tone: C.ink }));
+  };
+  const star = (i) => setMatch((m) => ({ ...m, rallies: starRally(m.rallies, i) }));
+  const reopen = (idx) => {
+    const x = sets[idx];
+    setHist([]);
+    setSaid(null);
+    setSkipAt(null);
+    setSubbing(false);
+    setFixing(false);
+    setFixed(null);
+    setEndArmed(null);
+    setMatch(reopenSet(x, serverOn));
+    setSets((S) => S.filter((_, i) => i !== idx));
+    setPicked([]);
+    setMView("live");
   };
   const clearInk = () => setInk(null);
   const ralliesDone = match ? match.rallies.length : 0;
@@ -362,23 +625,17 @@ export default function RotationBoard() {
 
   const setMember = (id, patch) =>
     setRoster((R) => R.map((e) => (e.id === id ? { ...e, ...patch } : e)));
-  const addMember = () => {
-    if (roster.length >= 20) return;
-    setRoster((R) => [...R, { id: uid("m"), name: "", role: "" }]);
+  const addMember = (fields) => setRoster((R) => (R.length >= ROSTER_LIMIT ? R : [...R, newPlayer(fields)]));
+  const addNames = (text) => {
+    setRoster((R) => [...R, ...splitNames(text, R).add.map((name) => newPlayer({ name }))]);
   };
-  // 一次貼上多個名字（空白、逗號、頓號、換行都能分隔）
-  const addBulk = () => {
-    const names = bulk.split(/[\s,、，\n]+/).filter(Boolean);
-    if (!names.length) return;
-    setRoster((R) => [
-      ...R,
-      ...names.slice(0, 20 - R.length).map((n) => ({ id: uid("m"), name: n, role: "" })),
-    ]);
-    setBulk("");
+  const keepWhy = (id) => {
+    if (match && matchHere && (idsOf(match).includes(id) || id === mLiberoId)) return "這個人正在比賽，這一局存檔後才能刪除。";
+    return zoneOf(id) ? "這個人在場上，要先到「② 陣容」換下來才能刪除。" : null;
   };
   const removeMember = (id) => {
-    if (zoneOf(id)) return;
-    setRoster((R) => R.filter((e) => e.id !== id));
+    if (keepWhy(id)) return;
+    patchTeam((t) => ({ ...t, roster: t.roster.filter((e) => e.id !== id), liberoId: t.liberoId === id ? null : t.liberoId }));
   };
   // 拖曳交換兩個號位（含空位）
   const swapZones = (a, b) =>
@@ -398,6 +655,17 @@ export default function RotationBoard() {
     });
   // 按模式：場上的人保留，依對角三組搬到新模式對應的號位，位置跟著人走（見 switchMode）
   const applyPreset = (key) => patchTeam((t) => switchMode(t, key));
+  const modeButtons = () => MODE_ORDER.map((k) => (
+    <button key={k} onClick={() => applyPreset(k)}
+      style={{
+        ...btn,
+        background: teamMode === k ? C.ink : C.panel,
+        color: teamMode === k ? C.paper : C.ink,
+      }}>
+      {MODE_LABEL[k] || k}
+    </button>
+  ));
+  const [armedSet, setArmedSet] = useState(null);
   const [clearArmed, setClearArmed] = useState(false);
   useEffect(() => {
     if (!clearArmed) return;
@@ -417,23 +685,11 @@ export default function RotationBoard() {
   /* 輪轉：場上的人往前挪一格（1→6→5→4→3→2→1），
      沒有指定球員的格子沒有東西可挪，靠 slotRot 帶著位置一起轉。
      court 本身仍然只存球員 id 或 null，不會被塞進虛擬球員。 */
-  const rotateOne = () => patchTeam((t) => ({
-    ...t,
-    court: [...t.court.slice(1), t.court[0]],
-    slotRot: ((t.slotRot || 0) + 1) % 6,
-  }));
-  const rotateBack = () => patchTeam((t) => ({
-    ...t,
-    court: [t.court[5], ...t.court.slice(0, 5)],
-    slotRot: ((t.slotRot || 0) + 5) % 6,
-  }));
+  const rotateOne = () => patchTeam((t) => rotateTeam(t, 1));
+  const rotateBack = () => patchTeam((t) => rotateTeam(t, -1));
   // 規則寫在人身上；再點一次同一格＝取消
   const clearAllPins = () =>
     setRoster((R) => R.map((e) => (e.libero || e.back ? { ...e, libero: false, back: null } : e)));
-  const switchRecvMode = (m) => {
-    setRecvMode(m);
-    setEditKey((k) => (k.startsWith("recv.") ? k.replace(/^recv\.(R3|R4|R5)\./, `recv.${m}.`) : k));
-  };
   // 把這位球員目前的後排設定，一次套用到所有同位置的人
   const applyBackToRole = (role, k) =>
     setRoster((R) => R.map((e) => (e.role === role ? { ...e, back: k } : e)));
@@ -484,7 +740,7 @@ export default function RotationBoard() {
           ctx.restore();
         };
 
-        const drawCourt = (ox, oy, spots, ball, flag, rowColor) => {
+        const drawCourt = (ox, oy, spots, ball, flag, rowColor, reach) => {
           ctx.fillStyle = C.court;
           rr(ox, oy, CW, 130, 4);
           ctx.fill();
@@ -502,21 +758,34 @@ export default function RotationBoard() {
           rr(ox + 1, oy + 1, CW - 2, 128, 3);
           ctx.stroke();
           ctx.restore();
+          if (reach) {
+            ctx.save();
+            rr(ox, oy, CW, VB_H, 4);
+            ctx.clip();
+            ctx.globalAlpha = 0.45;
+            ctx.fillStyle = C.back;
+            spots.filter((sp) => sp.xy[1] > NET_TOUCH && reach(sp)).forEach((sp) => {
+              ctx.beginPath();
+              ctx.arc(ox + sp.xy[0] * 100, oy + 30 + sp.xy[1] * 100, reach(sp), 0, Math.PI * 2);
+              ctx.fill();
+            });
+            ctx.restore();
+          }
           if (ball) {
             ctx.fillStyle = C.blue;
             ctx.beginPath();
             ctx.arc(ox + BALL_X[ball] * 100, oy + 14, 4.5, 0, Math.PI * 2);
             ctx.fill();
           }
+          const setterAt = setterPos(Object.fromEntries(spots.map((sp) => [sp.pos, sp.e])), teamMode);
           spots.forEach((sp) => {
             const cx = ox + sp.xy[0] * 100;
             const cy = oy + 30 + sp.xy[1] * 100;
-            const frontSetter = sp.e.role === "舉球" && FRONT.includes(sp.pos);
             ctx.beginPath();
             ctx.arc(cx, cy, 9, 0, Math.PI * 2);
             ctx.fillStyle = sp.lib ? C.ink : rowColor && BACK.includes(sp.pos) ? C.back : C.court;
             ctx.fill();
-            if (frontSetter) {
+            if (sp.pos === setterAt) {
               ctx.strokeStyle = C.red;
               ctx.lineWidth = 1.4;
               ctx.stroke();
@@ -537,7 +806,7 @@ export default function RotationBoard() {
         txt("排球輪轉表", PAD, PAD + 15, { size: 15, weight: 800, align: "left" });
         const gy = PAD + HEAD - 20;
         txt("發球權", colX(0) + CW, gy, { size: 9.5, color: C.muted });
-        txt("對方進攻", colX(2) + CW * 1.5, gy, { size: 9.5, color: C.muted });
+        txt("對方進攻（我方發球時）", colX(2) + CW * 1.5, gy, { size: 9.5, color: C.muted });
         hline(colX(0), gy + 4, colX(0) + CW * 2, C.edge, 1);
         hline(colX(2), gy + 4, colX(2) + CW * 3, C.edge, 1);
         SCENES.forEach((sc, i) => {
@@ -548,15 +817,15 @@ export default function RotationBoard() {
         for (let r = 0; r < 6; r++) {
           const oy = PAD + HEAD + (CH + ROWGAP) * r;
           txt(`R${r + 1}`, PAD, oy + 12, { size: 11, weight: 700, color: C.muted, align: "left" });
-          const occ = occupancy(lineup, r);
+          const occ = occupancy(chart, r);
           [...FRONT, ...BACK].forEach((pz, n) => {
             const e = occ[pz];
-            const lb = e ? (showRole || !e.name ? tagOf(lineup, r, e) : e.name) : "？";
+            const lb = e ? (showRole || !e.name ? tagOf(chart, r, e) : e.name) : "？";
             txt(lb, PAD + 14 + (n % 3) * 26, oy + 32 + Math.floor(n / 3) * 20,
               { size: String(lb).length > 1 ? 12 : 14, weight: 800, color: e && e.placeholder && !showRole ? C.muted : C.ink });
           });
           SCENES.forEach((sc, i) => {
-            const fm = form(lineup, r, sc.id);
+            const fm = form(chart, r, sc.id);
             const ox = colX(i);
             if (!fm.ok) {
               ctx.save();
@@ -570,7 +839,7 @@ export default function RotationBoard() {
               txt(fm.reason, ox + CW / 2, oy + 76, { size: 10, color: C.warn });
               return;
             }
-            drawCourt(ox, oy, fm.spots, sc.ball && DEF_MAP[sc.id], false, sc.id !== "serve");
+            drawCourt(ox, oy, fm.spots, sc.ball && DEF_MAP[sc.id], false, sc.id !== "serve", sc.ball ? reachOf : null);
           });
         }
 
@@ -601,86 +870,8 @@ export default function RotationBoard() {
       return n;
     });
 
-  // 單舉有三輪舉球在後排，六個號位都要能編；其餘模式舉球一定在前排，只有 P2/P3/P4
-  /* 定點頁的模式：只決定「要編哪一組定點」，不會動到 team.mode／court／roster。
-     預設跟著隊伍模式；隊伍還沒選模式就用第一個 */
-  const aMode = (anchorMode && PRESETS[anchorMode]) ? anchorMode
-    : (teamMode && PRESETS[teamMode]) ? teamMode : MODE_KEYS[0];
-  const switchAnchorMode = (m) => {
-    setAnchorMode(m);
-    const keys = anchorSetKeys(m, recvMode);
-    setEditKey((k) => (keys.includes(k) ? k : keys[0])); // 這一套在新模式沒有就跳回第一套
-  };
-  const RECV_POS = MODE_RECV_POS[aMode] || [2, 3, 4];
-  const DEF_LABEL = [["L", "副攻攻擊"], ["C", "中間攻擊"], ["R", "大砲攻擊"]];
-  const EDIT_SETS = [
-    ...RECV_POS.map((q) => ({
-      key: `recv.${recvMode}.P${q}`,
-      label: `舉球在${q}號位`,
-      get: (A) => (A.recv[recvMode] || A.recv.R5)["P" + q],
-      ball: null,
-      grp: "接發",
-    })),
-    // 防守的 key 帶模式（def.<模式>.<套別>.<方向>），拖動時才會寫到該模式自己那一份
-    ...(MODE_VARIANTS[aMode] || ["M"]).flatMap((v, i, vs) =>
-      DEF_LABEL.map(([d, lb]) => ({
-        key: `def.${aMode}.${v}.${d}`,
-        label: lb,
-        get: (A) => defAnchors(A, aMode, v)[d],
-        ball: d,
-        // 只有一套就叫「防守」，兩套以上才標是哪一套（單舉）
-        grp: vs.length > 1 ? `防守(${DEF_VAR_NAME[v]})` : "防守",
-      }))),
-  ];
-  // 依 grp 分排（接發一排、每套防守各一排），排的數量會隨模式改變
-  const EDIT_ROWS = EDIT_SETS.reduce((rows, st) => {
-    const row = rows.find(([g]) => g === st.grp);
-    if (row) row[1].push(st); else rows.push([st.grp, [st]]);
-    return rows;
-  }, []);
-  const cur = EDIT_SETS.find((s) => s.key === editKey) || EDIT_SETS[0];
-  const curKey = cur.key; // editKey 可能過期，實際生效的是這個
-  const curSet = cur.get(anchors) || {};
-  // 前排三點的名稱隨防守套數而不同：
-  // 砲中 砲／中／舉・砲背 砲／舉／背・砲中背 砲／中／背
-  const defVar = curKey.startsWith("def.") ? curKey.split(".")[2] : null; // def.<模式>.<套別>.<方向>
-  const ANCHOR_LABEL = {
-    FL: "砲", FC: defVar === "A" ? "舉" : "中", FR: defVar === "M" ? "舉" : "背",
-    BL: "後排", BC: "後排", BR: "後排",
-  };
-  const isRecv = curKey.startsWith("recv");
-  const VALID_KEYS = isRecv
-    ? ["1", "2", "3", "4", "5", "6"]
-    : ["FL", "FC", "FR", "BL", "BC", "BR"];
-  // 接發的點顯示位置（舉／砲／中／背）而不是號位數字，依定點頁選到的模式算
-  const recvLab = isRecv ? recvZoneLabels(aMode, Number(curKey.slice(-1))) : null;
-  const editSpots = VALID_KEYS.filter((k) => curSet[k]).map((k) => ({
-    key: k, label: (recvLab && recvLab[k]) || ANCHOR_LABEL[k] || k, xy: curSet[k],
-  }));
-  const moveAnchor = (k, xy) =>
-    setAnchors((A) => {
-      const next = JSON.parse(JSON.stringify(A));
-      let node = next;
-      curKey.split(".").forEach((seg) => { node = node[seg]; });
-      node[k] = xy;
-      return next;
-    });
-  const onPointerMove = (e) => {
-    if (!drag || !svgRef.current) return;
-    const rect = svgRef.current.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * 100;
-    const y = ((e.clientY - rect.top) / rect.height) * VB_H;
-    moveAnchor(drag, [
-      Math.max(0.04, Math.min(0.96, x / 100)),
-      Math.max(-0.2, Math.min(1.15, (y - 30) / 100)),
-    ]);
-  };
-
-  const btn = {
-    fontFamily: FONT, fontSize: 12, padding: "6px 10px", borderRadius: 8,
-    border: `1px solid ${C.edge}`, background: C.panel, color: C.ink, cursor: "pointer",
-  };
-  const card = { background: C.panel, border: `1px solid ${C.edge}`, borderRadius: 12, padding: 12 };
+  const btn = baseBtn;
+  const card = baseCard;
   const SHEET_GAP = 26;
   const groupHead = {
     fontSize: 10, color: C.muted, textAlign: "center", letterSpacing: "0.12em",
@@ -689,13 +880,16 @@ export default function RotationBoard() {
 
   const selEntry = selZone ? zoneEntry(selZone) : null;
   const selOpen = !!selZone;
+  const libPair = liberoClash(court.map((id) => byId[id]));
+  const libBlock = selEntry && !selEntry.libero && !libPair
+    ? liberoClash(court.map((id) => (id === selEntry.id ? { ...selEntry, libero: true } : byId[id]))) : null;
 
   return (
     <div onClick={() => setSelZone(null)}
       style={{
-        fontFamily: FONT, color: C.ink, minHeight: "100%", padding: 14,
-        background: `radial-gradient(${C.dot} 1px, transparent 1px) 0 0/14px 14px, ${C.paper}`,
+        fontFamily: FONT, color: C.ink, minHeight: "100vh", padding: 14, background: C.paper,
       }}>
+      <div style={{ maxWidth: 1080, margin: "0 auto" }}>
       <style>{`
         .print-title { display: none; }
         @media print {
@@ -709,6 +903,12 @@ export default function RotationBoard() {
           自動存檔失敗，資料可能沒有保存，請先匯出備份
         </div>
       )}
+      {store.sync && <SyncNotice sync={store.sync} onBackup={exportBackup} />}
+      {!SYNC_ENABLED && invite && (
+        <JoinCard token={invite} shared={shared} disabled={!loaded || otherTab || newerSave}
+          onDone={(id) => { setInvite(null); if (id) { setActiveId(id); setTab("match"); setMView("games"); } }} />
+      )}
+      {shared.on && !invite && <ShareNotice shared={shared} refused={refused} onSeen={() => setRefused(null)} onManage={() => { setActiveId(null); setSelZone(null); }} />}
       {otherTab && (
         <div className="no-print flex items-center gap-2 flex-wrap" style={{ ...card, borderColor: "#D9A621", background: "#F6E3A1", color: C.ink, marginBottom: 8, padding: 9, fontSize: 12, fontWeight: 700 }}>
           <span style={{ flex: 1, minWidth: 0 }}>這份資料在另一個分頁被修改了，請重新整理這一頁，避免互相覆蓋（這一頁已暫停存檔）</span>
@@ -721,17 +921,17 @@ export default function RotationBoard() {
           <button onClick={() => window.location.reload()} style={{ ...btn, fontWeight: 700 }}>重新整理</button>
         </div>
       )}
-      <div className="flex items-baseline justify-between mb-2 no-print">
+      <div className="flex items-baseline justify-between flex-wrap gap-2 mb-2 no-print">
         <div>
           <div style={{ fontSize: 19, fontWeight: 800 }}>排球輪轉板</div>
           <div style={{ fontSize: 11, color: C.muted }}>
-            {team ? team.name : "尚未選擇團隊"}
+            {team ? team.name : "尚未選擇隊伍"}
           </div>
         </div>
         {team && (
           <div className="flex gap-1 flex-wrap justify-end">
-            <button onClick={() => { setActiveId(null); setSelZone(null); }} style={btn}>切換團隊</button>
-            {[["setup", "① 名單"], ["match", "② 比賽"], ["sheet", "③ 全圖"], ["anchor", "④ 定點"]].map(([k, l]) => (
+            <button onClick={() => { setActiveId(null); setSelZone(null); }} style={btn}>切換隊伍</button>
+            {[["players", "① 球員"], ["setup", "② 陣容"], ["match", "③ 比賽"], ["sheet", "④ 全圖"], ["anchor", "⑤ 定點"]].map(([k, l]) => (
               <button key={k} onClick={() => setTab(k)}
                 style={{ ...btn, background: tab === k ? C.ink : C.panel, color: tab === k ? C.paper : C.ink }}>
                 {l}
@@ -745,10 +945,10 @@ export default function RotationBoard() {
       {!team && (
         <div style={card}>
           <div style={{ fontSize: 14, fontWeight: 800, borderBottom: `2px solid ${C.ink}`, display: "inline-block", paddingBottom: 2 }}>
-            選擇團隊
+            選擇隊伍
           </div>
           <div style={{ fontSize: 11, color: C.muted, marginTop: 6, marginBottom: 10 }}>
-            每個團隊有自己的隊員名單、輪轉順序與定點。點兩下團隊名稱可改名。
+            每支隊伍有自己的球員名單、輪轉順序與定點。點兩下隊伍名稱可改名。
           </div>
 
           {teams.length === 0 && (
@@ -756,7 +956,7 @@ export default function RotationBoard() {
               fontSize: 12, color: C.muted, padding: "14px 10px", marginBottom: 10,
               border: `1px dashed ${C.edge}`, borderRadius: 8, textAlign: "center",
             }}>
-              還沒有任何團隊，先在下面建立一個
+              還沒有任何隊伍，先在下面建立一個
             </div>
           )}
 
@@ -769,7 +969,7 @@ export default function RotationBoard() {
                     onChange={(ev) => renameTeam(t.id, ev.target.value)}
                     onBlur={() => setRenaming(null)}
                     onKeyDown={(ev) => (ev.key === "Enter" || ev.key === "Escape") && setRenaming(null)}
-                    placeholder="團隊名稱"
+                    placeholder="隊伍名稱"
                     style={{
                       width: "100%", fontFamily: FONT, fontSize: 14, fontWeight: 800, color: C.ink,
                       padding: "1px 3px", marginLeft: -4, borderRadius: 5,
@@ -782,35 +982,39 @@ export default function RotationBoard() {
                   </div>
                 )}
                 <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>
-                  {t.roster.length} 名隊員・場上 {t.court.filter(Boolean).length}/6
+                  {t.roster.length} 名球員・場上 {t.court.filter(Boolean).length}/6
                 </div>
               </div>
-              <button onClick={() => { setActiveId(t.id); setTab("setup"); setSelZone(null); }}
+              <button onClick={() => { setActiveId(t.id); setTab("players"); setOpenGame(null); setMView("games"); setSelZone(null); }}
                 style={{ ...btn, background: C.ink, color: C.paper, fontWeight: 700 }}>
                 進入
               </button>
-              <button onClick={() => removeTeam(t.id)} style={{ ...btn, color: C.warn }}>刪</button>
+              <button onClick={() => removeTeam(t.id)} style={{ ...btn, color: armedTeam === t.id ? C.paper : C.red, background: armedTeam === t.id ? C.red : C.panel }}>
+                {armedTeam === t.id ? (shared.on && shared.team.id === t.id ? "只從這台裝置拿掉" : "連同比賽紀錄一起刪除") : "刪除"}
+              </button>
             </div>
           ))}
 
           <div className="flex gap-1 mt-3">
             <input value={newName} onChange={(e) => setNewName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && addTeam()}
-              placeholder="團隊名稱"
+              placeholder="隊伍名稱"
               style={{
                 flex: 1, fontFamily: FONT, fontSize: 13, padding: "8px 10px",
                 borderRadius: 8, border: `1px solid ${C.edge}`, background: "#fff", color: C.ink,
               }} />
             <button onClick={addTeam} disabled={!newName.trim()}
               style={{ ...btn, fontWeight: 700, opacity: newName.trim() ? 1 : 0.4 }}>
-              ＋ 建立團隊
+              ＋ 建立隊伍
             </button>
           </div>
+
+          {!SYNC_ENABLED && loaded && <SharePanel shared={shared} teams={teams} />}
 
           <div style={{ marginTop: 16, paddingTop: 10, borderTop: `1px solid ${C.edge}` }}>
             <div style={{ fontSize: 12, fontWeight: 800 }}>資料備份</div>
             <div style={{ fontSize: 11, color: C.muted, marginTop: 3, marginBottom: 6 }}>
-              資料只存在這台裝置的瀏覽器裡。匯出的檔案可以在別台裝置匯入，或在資料不見時還原。
+              {store.sync ? "資料會存在這台裝置的瀏覽器，也會存進資料庫，別台裝置打開看得到。" : shared.on ? "「" + shared.team.name + "」會跟全隊一起更新，其他隊伍只存在這台裝置。" : "資料只存在這台裝置的瀏覽器裡。"}匯出的檔案可以在別台裝置匯入，或在資料不見時還原。
             </div>
             <div className="flex gap-1 flex-wrap">
               <button onClick={exportBackup} style={{ ...btn, fontWeight: 700 }}>匯出備份</button>
@@ -822,6 +1026,15 @@ export default function RotationBoard() {
               <input ref={importRef} type="file" accept=".json,application/json" style={{ display: "none" }}
                 onChange={(ev) => { const f = ev.target.files && ev.target.files[0]; ev.target.value = ""; importBackup(f); }} />
             </div>
+            {loaded && oldBackup() && (
+              <div style={{ marginTop: 8 }}>
+                <button onClick={() => { download(oldBackup(), backupFileName().replace("備份", "更新前的備份")); setBackupMsg({ ok: true, text: "已下載更新前的紀錄" }); }} style={btn}>下載更新前的紀錄</button>
+                <div style={{ fontSize: 11, color: C.muted, marginTop: 3 }}>換成新版時，原本的紀錄另外留了一份。要還原就下載後按「匯入備份」。</div>
+              </div>
+            )}
+            <button onClick={clearSaved} disabled={otherTab || newerSave} style={{ ...btn, border: "none", background: "none", paddingLeft: 0, color: C.muted, fontSize: 11, opacity: otherTab || newerSave ? 0.4 : 1 }}>
+              {armedTeam === "__all" ? "確定全部清除，救不回來" : "清除儲存並還原預設"}
+            </button>
             {pendingImport && (
               <div style={{ fontSize: 11, marginTop: 6, color: C.red, fontWeight: 700 }}>{newerSave ? "匯入會覆蓋這台裝置上比較新的資料，確定嗎？3 秒內再按一次確認。" : "匯入會覆蓋目前所有資料，確定嗎？3 秒內再按一次確認。"}</div>
             )}
@@ -852,8 +1065,23 @@ export default function RotationBoard() {
           <div style={{ fontSize: 14, fontWeight: 800, borderBottom: `2px solid ${C.ink}`, display: "inline-block", paddingBottom: 2 }}>
             輪轉順序
           </div>
-          <span style={{ fontSize: 11, color: C.muted, marginLeft: 8 }}>點一下編輯，拖曳可互換位置</span>
+          <span style={{ fontSize: 13, color: C.muted, marginLeft: 8 }}>點圓圈選人；按住拖到另一格，兩個人就互換</span>
 
+          {inShared && (
+            <div role="note" className="flex items-center gap-2 flex-wrap" style={{ marginTop: 10, padding: 10, borderRadius: 10, background: C.paper, fontSize: 13 }}>
+              <span style={{ flex: 1, minWidth: 180 }}>
+                {isCaptain ? "你排的陣容會更新給全隊看。" : shared.own ? "這是你自己試排的，只有你看得到。" : "這是管理員排的陣容。你可以改來試試看，改了只有你看得到。"}
+              </span>
+              {!isCaptain && shared.own && <button onClick={() => share.useOfficial()} style={btn}>換回管理員排的</button>}
+            </div>
+          )}
+          {!team.mode && (
+            <div role="note" style={{ marginTop: 10, padding: 12, borderRadius: 10, background: "#FBF0CF" }}>
+              <div style={{ fontSize: 15, fontWeight: 800 }}>先選陣形，再排人</div>
+              <div style={{ fontSize: 12, margin: "4px 0 8px" }}>位置由陣形決定。先排人再選陣形，每個人的位置會變，要重新檢查。</div>
+              <div className="flex gap-1 flex-wrap">{modeButtons()}</div>
+            </div>
+          )}
           <CourtEditor teamMode={teamMode} zoneEntry={zoneEntry} selZone={selZone} onTap={setSelZone} onSwap={swapZones} zoneRole={zoneRole} />
 
           {selOpen && (
@@ -872,29 +1100,38 @@ export default function RotationBoard() {
                 <button onClick={() => setSelZone(null)} style={{ ...btn, padding: "3px 8px" }}>收合</button>
               </div>
 
-              <div style={{ fontSize: 11, color: C.muted, marginBottom: 4 }}>球員</div>
+              <div className="flex items-center gap-1 flex-wrap" style={{ fontSize: 11, color: C.muted, marginBottom: 4 }}>
+                <span style={{ flex: 1 }}>
+                  點名字就排進這一格。比賽表現好的在前面，還沒有比賽數據的在後面
+                  {bench.length > pickLimit && `，還有 ${bench.length - pickLimit} 人沒顯示`}
+                </span>
+                <button onClick={() => setPickSet(!pickSet)} aria-expanded={pickSet} style={{ ...btn, padding: "3px 8px", fontSize: 11 }}>設定</button>
+              </div>
+              {pickSet && (
+                <div className="flex items-center gap-1 flex-wrap mb-2" style={{ fontSize: 11 }}>
+                  <span style={{ color: C.muted }}>最多顯示：</span>
+                  {[5, 10, 15, 20].map((n) => (
+                    <button key={n} onClick={() => patchTeam((t) => ({ ...t, pickLimit: n }))} aria-pressed={pickLimit === n}
+                      style={{ ...btn, padding: "3px 9px", background: pickLimit === n ? C.ink : C.panel, color: pickLimit === n ? C.paper : C.ink }}>
+                      {n} 人
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="flex gap-1 flex-wrap mb-2">
                 {roster.length === 0 && (
-                  <span style={{ fontSize: 11, color: C.muted }}>下方「隊員名單」還沒有人，先新增隊員</span>
+                  <span style={{ fontSize: 11, color: C.muted }}>還沒有球員，先到①球員新增</span>
                 )}
-                {roster.map((e) => {
-                  const z = zoneOf(e.id);
-                  const isHere = selEntry && e.id === selEntry.id;
-                  return (
-                    <button key={e.id} onClick={() => !isHere && assign(selZone, e.id)}
-                      style={{
-                        ...btn, padding: "5px 9px",
-                        background: isHere ? C.ink : C.panel,
-                        color: isHere ? C.paper : C.ink,
-                        opacity: e.name ? 1 : 0.5,
-                      }}>
-                      {e.name || "？"}
-                      {z > 0 && !isHere && (
-                        <span style={{ fontSize: 9, fontFamily: MONO, marginLeft: 4, opacity: 0.65 }}>{z}號</span>
-                      )}
-                    </button>
-                  );
-                })}
+                {bench.slice(0, pickLimit).map((e) => (
+                  <button key={e.id} onClick={() => assign(selZone, e.id)}
+                    style={{ ...btn, padding: "5px 9px", opacity: e.name ? 1 : 0.5 }}>
+                    {e.name || "？"}
+                    {Number.isInteger(e.number) && <span style={{ fontSize: 10, color: C.muted, marginLeft: 4 }}>#{e.number}</span>}
+                  </button>
+                ))}
+                {roster.length > 0 && bench.length === 0 && (
+                  <span style={{ fontSize: 11, color: C.muted }}>沒有其他球員可以排了</span>
+                )}
                 {selEntry && (
                   <button onClick={() => assign(selZone, null)}
                     style={{ ...btn, padding: "5px 9px", color: C.warn }}>清空此位</button>
@@ -902,24 +1139,10 @@ export default function RotationBoard() {
               </div>
 
               {selEntry && (<>
-              <div style={{ fontSize: 11, color: C.muted, marginBottom: 4 }}>位置</div>
-              <div className="flex gap-1 flex-wrap mb-2">
-                {ROLE_LIST.map((r) => (
-                  <button key={r} onClick={() => setMember(selEntry.id, { role: r })}
-                    style={{
-                      ...btn, padding: "5px 9px",
-                      background: selEntry.role === r ? (r === "舉球" ? C.red : C.ink) : C.panel,
-                      color: selEntry.role === r ? "#fff" : C.ink,
-                    }}>
-                    {r}
-                  </button>
-                ))}
-              </div>
-
               {backMode === "custom" && (
                 <>
                   <div style={{ fontSize: 11, color: C.muted, marginBottom: 4 }}>
-                    後排防守位置<span style={{ marginLeft: 4 }}>（輪到後排時固定守哪一格）</span>
+                    後排防守位置<span style={{ marginLeft: 4 }}>（他輪到後排時要守哪裡）</span>
                   </div>
                   <div className="flex gap-1 flex-wrap mb-1">
                     {[[null, "不指定"], ["L", "守左"], ["C", "守中"], ["R", "守右"]].map(([k, l]) => {
@@ -952,46 +1175,63 @@ export default function RotationBoard() {
                 </>
               )}
               <div className="flex gap-1 flex-wrap items-center">
-                <button onClick={() => setMember(selEntry.id, { libero: !selEntry.libero })}
+                <button onClick={() => setMember(selEntry.id, { libero: !selEntry.libero })} disabled={!!libBlock}
                   style={{
                     ...btn, padding: "5px 9px", fontSize: 11,
                     background: selEntry.libero ? C.ink : C.panel,
-                    color: selEntry.libero ? C.paper : C.ink,
+                    color: selEntry.libero ? C.paper : C.ink, opacity: libBlock ? 0.4 : 1,
                   }}>
                   替自由 L
                 </button>
-                <span style={{ fontSize: 10.5, color: C.muted }}>
-                  該員輪到後排時由自由球員替上（輪到發球時仍由本人發球）
+                <span style={{ fontSize: 13, color: C.muted }}>
+                  {libBlock
+                    ? `自由球員一次只能換一個人。${libBlock.map((e) => e.name || "？").join("和")}會同時在後排，要先取消另一位，或改選對角的人`
+                    : selEntry.libero ? "已經設定好，再按一次取消" : "按下去，後排就由自由球員替他守"}
                 </span>
               </div>
+              {!libBlock && (
+                <ul style={{ fontSize: 13, color: C.muted, lineHeight: 1.7, margin: "6px 0 0", paddingLeft: 18, listStyle: "disc" }}>
+                  <li><b>輪到{selEntry.name || "他"}發球：</b>自己發，自由球員不能幫忙發。發完留在場上，把這一球打完。</li>
+                  <li><b>這一球死球後：</b>我們得分，{selEntry.name || "他"}繼續發；對方得分，就可以換自由球員上來。</li>
+                  <li><b>轉到前排：</b>自由球員下去，{selEntry.name || "他"}回來打。</li>
+                </ul>
+              )}
               </>)}
             </div>
           )}
 
           <div className="flex items-center gap-1 flex-wrap mt-3">
-            <span style={{ fontSize: 11, color: C.muted }}>模式：</span>
-            {MODE_ORDER.map((k) => (
-              <button key={k} onClick={() => applyPreset(k)}
-                style={{
-                  ...btn,
-                  background: team.mode === k ? C.ink : C.panel,
-                  color: team.mode === k ? C.paper : C.ink,
-                }}>
-                {MODE_LABEL[k] || k}
-              </button>
-            ))}
-            <button onClick={pressClearCourt}
-              style={{ ...btn, background: clearArmed ? C.red : C.panel, color: clearArmed ? C.paper : C.ink }}>
-              {clearArmed ? "再按一次確認清除" : "清除場上"}
-            </button>
+            {team.mode && <span style={{ fontSize: 11, color: C.muted }}>陣形：</span>}
+            {team.mode && modeButtons()}
           </div>
           {MODE_DESC[team.mode] && (
-            <div style={{ fontSize: 10.5, color: C.muted, marginTop: 4, lineHeight: 1.8 }}>{MODE_DESC[team.mode]}</div>
+            <div style={{ fontSize: 13, color: C.muted, marginTop: 4, lineHeight: 1.7 }}>{MODE_DESC[team.mode]}</div>
           )}
+          <div className="flex items-center gap-1 flex-wrap mt-2">
+            <span style={{ fontSize: 11, color: C.muted }}>自由球員：</span>
+            <select value={liberoId || ""} onChange={(e) => setLiberoId(e.target.value)}
+              style={{
+                fontFamily: FONT, fontSize: 12, padding: "5px 6px", borderRadius: 8,
+                border: `1px solid ${liberoId ? C.ink : C.edge}`, background: C.panel, color: C.ink,
+              }}>
+              <option value="">未指定（圖上顯示 L）</option>
+              {roster.filter((e) => e.id === liberoId || !court.includes(e.id)).map((e) => (
+                <option key={e.id} value={e.id}>{e.name || "？"}{court.includes(e.id) ? "（也在場上，請換人）" : ""}</option>
+              ))}
+            </select>
+          </div>
 
+          <div style={{ fontSize: 13, color: C.muted, marginTop: 4, lineHeight: 1.7 }}>
+            自由球員不算在場上六個人裡。先在上面選誰當自由球員，再點球場上要讓他替的人，按「替自由 L」。
+          </div>
+          {libPair && (
+            <div role="alert" style={{ fontSize: 13, color: C.red, fontWeight: 700, marginTop: 4, lineHeight: 1.7 }}>
+              {libPair.map((e) => e.name || "？").join("和")}都設了「替自由 L」，但是會同時在後排，自由球員只能換其中一位。請取消一位，或讓他們站對角。
+            </div>
+          )}
           <div className="flex items-center gap-1 flex-wrap mt-2">
             <span style={{ fontSize: 11, color: C.muted }}>後排防守：</span>
-            {[["def", "預設"], ["none", "不指定"], ["custom", "特"]].map(([k, l]) => (
+            {[["def", "預設換位"], ["none", "照輪轉"], ["custom", "特殊"]].map(([k, l]) => (
               <button key={k} onClick={() => setBackMode(k)}
                 style={{
                   ...btn,
@@ -1002,31 +1242,17 @@ export default function RotationBoard() {
               </button>
             ))}
           </div>
-          <div style={{ fontSize: 10.5, color: C.muted, marginTop: 4, lineHeight: 1.8 }}>
+          <div style={{ fontSize: 13, color: C.muted, marginTop: 4, lineHeight: 1.7 }}>
             {backMode === "def" && backRuleText(teamMode)}
-            {backMode === "none" && "全部依基本輪轉順序：5號位→左、6號位→中、1號位→右"}
-            {backMode === "custom" && "點場上球員逐一指定；沒指定的人依基本輪轉順序遞補"}
-          </div>
-
-          <div className="flex items-center gap-1 flex-wrap mt-2">
-            <span style={{ fontSize: 11, color: C.muted }}>自由球員：</span>
-            <select value={liberoId || ""} onChange={(e) => setLiberoId(e.target.value)}
-              style={{
-                fontFamily: FONT, fontSize: 12, padding: "5px 6px", borderRadius: 8,
-                border: `1px solid ${liberoId ? C.ink : C.edge}`, background: C.panel, color: C.ink,
-              }}>
-              <option value="">未指定（圖上顯示 L）</option>
-              {roster.map((e) => (
-                <option key={e.id} value={e.id}>{e.name || "？"}</option>
-              ))}
-            </select>
+            {backMode === "none" && KEEP_ZONE_TEXT}
+            {backMode === "custom" && "自己決定每個人守哪裡：點場上的人，選他輪到後排時守左、守中或守右。沒選的人會補上剩下的位置。"}
           </div>
 
           {clashes.length > 0 && (
             <div style={{ borderTop: `1px solid ${C.edge}`, marginTop: 12, paddingTop: 10 }}>
-              <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 2 }}>同一格有兩人想守</div>
-              <div style={{ fontSize: 11, color: C.muted, marginBottom: 6 }}>
-                點名字指定那一輪誰優先，另一人會依基本輪轉順序遞補
+              <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 2 }}>有兩個人要守同一個位置</div>
+              <div style={{ fontSize: 13, color: C.muted, marginBottom: 6 }}>
+                點名字，選那一輪由誰守，另一個人會去守剩下的位置
               </div>
               {clashes.map((c) => {
                 const key = `${c.r}:${c.slot}`;
@@ -1047,7 +1273,7 @@ export default function RotationBoard() {
                         {e.name || ROLE_ABBR[e.role] || "？"}
                       </button>
                     ))}
-                    {!win && <span style={{ fontSize: 10.5, color: C.muted }}>未指定＝先輪到的先取</span>}
+                    {!win && <span style={{ fontSize: 13, color: C.muted }}>還沒選，先照 5、6、1 號位的順序</span>}
                   </div>
                 );
               })}
@@ -1066,122 +1292,93 @@ export default function RotationBoard() {
           )}
           <div className="flex gap-2 mt-2 flex-wrap">
             {/* 六個號位都排得出位置（有人或有模式）就能轉，不必每一格都指定球員 */}
-            <button onClick={rotateOne} disabled={!lineupReady}
-              style={{ ...btn, opacity: lineupReady ? 1 : 0.4 }}>整隊輪轉一格</button>
             <button onClick={rotateBack} disabled={!lineupReady}
               style={{ ...btn, opacity: lineupReady ? 1 : 0.4 }}>逆轉一格</button>
-            <button onClick={() => setTab("sheet")}
-              style={{ ...btn, background: C.ink, color: C.paper, fontWeight: 700 }}>
-              產生輪轉 →
-            </button>
+            <button onClick={rotateOne} disabled={!lineupReady}
+              style={{ ...btn, background: C.ink, color: C.paper, fontWeight: 700, marginLeft: "auto", opacity: lineupReady ? 1 : 0.4 }}>整隊輪轉一格 →</button>
           </div>
 
-          {/* 隊員名單（可收合、可儲存） */}
-          <div style={{ borderTop: `1px solid ${C.edge}`, marginTop: 12, paddingTop: 10 }}>
-            <div className="flex items-center justify-between mb-2">
-              <div style={{ fontSize: 13, fontWeight: 800 }}>
-                隊員名單
-                <span style={{ fontSize: 11, color: C.muted, fontFamily: MONO, fontWeight: 400, marginLeft: 6 }}>
-                  {roster.length}/20
-                </span>
-              </div>
-              <div className="flex gap-1">
-                <button onClick={save} disabled={otherTab || newerSave} style={{ ...btn, padding: "4px 9px", opacity: otherTab || newerSave ? 0.4 : 1 }}>
-                  {saveState === "saving" ? "儲存中…" : saveState === "saved" ? "已儲存 ✓" : saveState === "error" ? "儲存失敗" : "儲存"}
-                </button>
-                <button onClick={() => setRosterOpen((o) => !o)} style={{ ...btn, padding: "4px 9px" }}>
-                  {rosterOpen ? "收起 ▴" : "展開 ▾"}
-                </button>
-              </div>
-            </div>
-            {rosterOpen && (
-              <>
-                {roster.map((e) => {
-                  const z = zoneOf(e.id);
-                  return (
-                    <div key={e.id} className="flex items-center gap-1 mb-1">
-                      <input value={e.name} onChange={(ev) => setMember(e.id, { name: ev.target.value })}
-                        placeholder="名字"
-                        style={{
-                          flex: 1, fontFamily: FONT, fontSize: 13, fontWeight: 700,
-                          padding: "6px 10px", borderRadius: 8, border: `1px solid ${C.edge}`, background: "#fff", color: C.ink,
-                        }} />
-                      {z === 0 && (
-                        <button onClick={() => removeMember(e.id)} style={{ ...btn, padding: "4px 8px", color: C.warn }}>刪</button>
-                      )}
-                    </div>
-                  );
-                })}
-                <div className="flex gap-1 mt-2">
-                  <input value={bulk} onChange={(ev) => setBulk(ev.target.value)}
-                    onKeyDown={(ev) => ev.key === "Enter" && addBulk()}
-                    placeholder="一次貼多個名字，空白或逗號分隔"
-                    style={{
-                      flex: 1, fontFamily: FONT, fontSize: 13, padding: "6px 10px",
-                      borderRadius: 8, border: `1px solid ${C.edge}`, background: "#fff", color: C.ink,
-                    }} />
-                  <button onClick={addBulk} disabled={roster.length >= 20 || !bulk.trim()}
-                    style={{ ...btn, opacity: roster.length >= 20 || !bulk.trim() ? 0.4 : 1 }}>
-                    批次新增
-                  </button>
-                </div>
-                <div className="flex items-center justify-between mt-1">
-                  <button onClick={addMember} disabled={roster.length >= 20}
-                    style={{ ...btn, opacity: roster.length >= 20 ? 0.4 : 1 }}>
-                    ＋ 新增隊員
-                  </button>
-                  <button onClick={clearSaved} disabled={otherTab || newerSave} style={{ ...btn, border: "none", background: "none", color: C.muted, fontSize: 11, opacity: otherTab || newerSave ? 0.4 : 1 }}>
-                    清除儲存並還原預設
-                  </button>
-                </div>
-              </>
-            )}
+          <div className="flex items-center justify-between" style={{ borderTop: `1px solid ${C.edge}`, marginTop: 12, paddingTop: 10 }}>
+            <button onClick={save} disabled={otherTab || newerSave} style={{ ...btn, opacity: otherTab || newerSave ? 0.4 : 1 }}>
+              {saveState === "saving" ? "儲存中…" : saveState === "saved" ? "已儲存 ✓" : saveState === "error" ? "儲存失敗" : "儲存"}
+            </button>
+            <button onClick={() => { setTab("match"); setMView("games"); }} style={{ ...btn, fontWeight: 700 }}>下一步：比賽</button>
+          </div>
+          <div style={{ textAlign: "right", marginTop: 10 }}>
+            <button onClick={pressClearCourt} style={{ background: "none", border: "none", padding: "4px 2px", fontFamily: FONT, fontSize: 13, color: C.red, cursor: "pointer", fontWeight: clearArmed ? 800 : 400 }}>
+              {clearArmed ? "再按一次確認清除" : "清除場上"}
+            </button>
           </div>
         </div>
       )}
 
-      {/* ② 比賽 */}
+      {team && tab === "players" && (
+        <PlayersPage key={team.id} roster={roster} sets={countedSets(sets.filter((x) => x.teamId === activeId))} games={games} keepWhy={keepWhy}
+          locked={!isCaptain} seeOnly={inShared && shared.me.role === "member" ? shared.me.playerId || "none" : null} onAdd={addMember} onAddNames={addNames} onImport={setRoster}
+          onPatch={(id, f) => {
+            setMember(id, f);
+            if (f.name) setSets((S) => S.map((x) => (x.names && x.names[id] && x.names[id] !== f.name ? { ...x, names: { ...x.names, [id]: f.name } } : x)));
+          }}
+          onRemove={removeMember} onNext={() => setTab("setup")} />
+      )}
+
+      {/* ③ 比賽 */}
       {team && tab === "match" && (
         <div>
           <div className="flex gap-1 mb-2">
-            {[["live", "記錄"], ["report", "戰報"]].map(([k, l]) => (
+            {[["games", "比賽清單"], ...(match && matchHere ? [["live", "記分畫面"]] : []), ...(drawnCount ? [["report", `畫記分析 (${drawnCount})`]] : [])].map(([k, l]) => (
               <button key={k} onClick={() => setMView(k)}
                 style={{ ...btn, background: mView === k ? C.ink : C.panel, color: mView === k ? C.paper : C.ink }}>
-                {l}{k === "report" && mySetCount > 0 ? ` (${mySetCount})` : ""}
+                {l}
               </button>
             ))}
           </div>
 
-          {mView === "live" && !match && (
-            <div style={card}>
-              <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 6 }}>開始記錄</div>
-              <div style={{ fontSize: 11, color: C.muted, marginBottom: 10, lineHeight: 1.8 }}>
-                一局 25 分，24 平之後要領先 2 分。輪轉由程式自動處理——只有在我方接發時得分才會轉一格。
-              </div>
-              {court.some((id) => !id) ? (
-                <div style={{ fontSize: 12, color: C.warn, lineHeight: 1.8 }}>
-                  比賽記錄需要指定球員。只想看輪轉的話，到③全圖就可以。
-                </div>
-              ) : (
-                <>
-                  <input value={matchName} onChange={(e) => setMatchName(e.target.value)}
-                    placeholder="比賽名稱（不填就用今天日期）"
-                    style={{
-                      width: "100%", fontFamily: FONT, fontSize: 13, padding: "8px 10px", marginBottom: 8,
-                      borderRadius: 8, border: `1px solid ${C.edge}`, background: "#fff", color: C.ink,
-                    }} />
-                  <div className="flex gap-2">
-                    <button onClick={() => startMatch(true)} style={{ ...btn, background: C.ink, color: C.paper, fontWeight: 700 }}>先發球</button>
-                    <button onClick={() => startMatch(false)} style={{ ...btn, fontWeight: 700 }}>先接發球</button>
-                  </div>
-                </>
-              )}
-            </div>
+          {mView === "names" && nameSet && (
+            <NameLater key={asking.id} set={nameSet} roster={roster} saved={asking.saved} onClose={() => { setAsking(null); setMView("games"); }}
+              onWho={(ri, who) => nameIn(sets.indexOf(nameSet), ri, who)} />
+          )}
+          {(mView === "games" || (mView === "names" && !nameSet) || (mView === "live" && !(match && matchHere)) || (mView === "report" && !drawnCount)) && (
+            <GamesPage key={team.id} team={team} games={games} sets={sets} match={match} openId={openGame} setOpenId={setOpenGame}
+              onCreate={(f) => { const g = newGame(activeId, f); setGames((G) => [...G, g]); setOpenGame(g.id); }}
+              sign={(kind, id) => {
+                const m = inShared && shared.meta[`${kind}:${id}`];
+                return m ? { by: nameBy(m.by), editor: m.editor === m.by ? null : nameBy(m.editor), at: m.at } : null;
+              }}
+              may={may} lives={inShared ? freshLive(shared) : []} hand={inShared ? shared.hand : null} busy={handing} onGrab={grab} onTakeBack={takeBack}
+              onPatch={(id, f) => guard("game", id, () => {
+                setGames((G) => G.map((g) => (g.id === id ? { ...g, ...f } : g)));
+                setSets((S) => S.map((x) => (x.gameId === id && may("set", setId(x)) ? { ...x, name: f.name } : x)));
+                setMatch((m) => (m && m.gameId === id ? { ...m, name: f.name, ...(f.video && f.video !== (games.find((g) => g.id === id) || {}).video ? { video: f.video } : {}) } : m));
+              })}
+              onRemove={(id) => {
+                const other = sets.find((x) => x.gameId === id && !may("set", setId(x)));
+                if (other) { refuse("set", setId(other)); return; }
+                guard("game", id, () => { setGames((G) => G.filter((g) => g.id !== id)); setSets((S) => S.filter((x) => x.gameId !== id)); setPicked([]); });
+              }}
+              onImport={(next) => setGames((G) => next.map((g) => (may("game", g.id) ? g : G.find((x) => x.id === g.id) || g)))}
+              onReopen={(idx) => guardSet(idx, () => reopen(idx))} canReopen={(x) => !!x.court && idsOf(x).every((id) => byId[id])}
+              onStart={startMatch} onResume={() => setMView("live")} onLineup={() => setTab("setup")}
+              onRemoveSet={(idx) => guardSet(idx, () => { setSets((S) => S.filter((_, i) => i !== idx)); setPicked([]); })}
+              onAlign={(idx, ri, clip, sec, length) => guardSet(idx, () => setSets((S) => alignSets(S, { idx, ri, clip, sec, length },
+                (x) => videoFor(games.find((g) => g.id === x.gameId) || {}, x.setNo) || x.video || "", (x) => may("set", setId(x)))))}
+              onStar={(idx, ri) => guardSet(idx, () => setSets((S) => S.map((x, i) => (i === idx ? { ...x, rallies: starRally(x.rallies, ri) } : x))))}
+              onNames={(idx) => { setAsking({ id: setId(sets[idx]), saved: false }); setMView("names"); }}
+              onWho={nameIn} />
           )}
 
-          {mView === "live" && match && (
-            <div style={card}>
-              <div className="flex items-center justify-between mb-2">
+          {mView === "live" && match && matchHere && (
+            <div style={card} className="live">
+              <style>{`
+                .live button { transition: transform .08s, filter .08s; touch-action: manipulation; }
+                .live button:active:not(:disabled) { transform: scale(.94); filter: brightness(.78); }
+                .live .said { animation: said .45s ease-out; }
+                @keyframes said { 0% { transform: scale(.9); filter: brightness(1.6); } 55% { transform: scale(1.04); } 100% { transform: scale(1); filter: none; } }
+              `}</style>
+              <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
+                {match.input === "quick" ? (
+                  <b style={{ fontSize: 15 }}>{match.name}・第 {match.setNo} 局・打到 {match.target} 分</b>
+                ) : (
                 <div className="flex items-baseline gap-2">
                   <span style={{ fontSize: 26, fontWeight: 800, fontFamily: MONO }}>
                     {match.us}<span style={{ color: C.muted, margin: "0 4px" }}>:</span>{match.them}
@@ -1198,35 +1395,66 @@ export default function RotationBoard() {
                     </span>
                   )}
                 </div>
-                <div className="flex gap-1">
-                  <button onClick={() => { setInk(null); setPending(null); setBFlash(null); undo(); }}
-                    disabled={!hist.length}
-                    style={{ ...btn, padding: "4px 9px", opacity: hist.length ? 1 : 0.4 }}>
-                    ← {hist.length ? hist[hist.length - 1].label : "上一步"}
+                )}
+                <div className="flex gap-1 flex-wrap">
+                  {match.input !== "quick" && mReady && !inRally(match) && match.page !== "done" && !showSub && !showFix && (<>
+                    <button onClick={() => { undoAll(); setSubbing(true); }} style={{ ...btn, padding: "4px 9px" }}>換人</button>
+                    <button onClick={() => { undoAll(); setFixing(true); }} style={{ ...btn, padding: "4px 9px" }}>比分不對</button></>
+                  )}
+                  {match.input !== "quick" && <button onClick={() => { setInk(null); setPending(null); setBFlash(null); undo(); }}
+                    disabled={!undoLabel}
+                    style={{ ...btn, padding: "4px 9px", opacity: undoLabel ? 1 : 0.4 }}>
+                    ← {undoLabel || "上一步"}
+                  </button>}
+                  <button onClick={askEnd("drop", () => { undoAll(); setHist([]); setMatch(null); setEndArmed(null); setMView("games"); })}
+                    style={{ ...btn, padding: "4px 9px", ...(endArmed === "drop" ? { background: C.red, color: C.paper } : {}) }}>
+                    {endArmed === "drop" ? `確定不要這 ${match.rallies.length} 球` : "重新開始"}
                   </button>
-                  <button onClick={() => { undoAll(); setHist([]); setMatch(null); }}
-                    style={{ ...btn, padding: "4px 9px" }}>重新開始</button>
-                  <button onClick={finishMatch}
-                    style={{ ...btn, padding: "4px 9px", color: C.warn }}>結束並存檔</button>
+                  {match.page !== "done" && <button onClick={askEnd("finish", finishMatch)}
+                    style={{ ...btn, padding: "4px 9px", color: C.warn, ...(endArmed === "finish" ? { background: C.ink, color: C.paper } : {}) }}>
+                    {endArmed === "finish" ? "還沒打完，確定結束" : "結束並存檔"}
+                  </button>}
+                  {canHand && match.page !== "done" && (
+                    <button disabled={handing || inRally(match)} onClick={handOver} style={{ ...btn, padding: "4px 9px", opacity: handing || inRally(match) ? 0.4 : 1 }}>{handing ? "交出去中…" : "交給別人記"}</button>
+                  )}
+                  {endArmed && <button onClick={() => setEndArmed(null)} style={{ ...btn, padding: "4px 9px" }}>不要，繼續記</button>}
                 </div>
               </div>
+
+              <VideoPanel url={match.video}
+                from={resumeAt([...sets.filter((x) => x.gameId === match.gameId).flatMap((x) => x.rallies), ...match.rallies], match.video)}
+                hold={match.input === "quick" ? !skipped && !!waitingFor(match.rallies[match.rallies.length - 1]) : !!(ink || pending || bFlash)}
+                onChange={(video) => setMatch((m) => ({ ...m, video }))} />
+
+              {match.input !== "quick" && said && (
+                <div key={said.n} role="status" className="said" style={{ textAlign: "center", padding: "7px 10px", marginBottom: 8, borderRadius: 10, fontSize: 14, fontWeight: 800, color: "#fff", background: said.tone }}>{said.text}</div>
+              )}
 
               {!mReady && (
                 <div style={{ fontSize: 12, color: C.warn }}>名單有異動，這場記錄無法繼續。請按「結束」重開一場。</div>
               )}
 
-              {mReady && match.page === "done" && (
-                <div>
-                  <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 4 }}>
-                    {match.winner === "us" ? "我方獲勝" : "對方獲勝"}
-                  </div>
-                  <div style={{ fontSize: 12, color: C.muted, lineHeight: 1.9 }}>
-                    共 {match.rallies.length} 球。按「結束」回到名單頁重排陣容，再開下一局。
-                  </div>
-                </div>
+              {mReady && showSub && !showFix && (
+                <SubForm match={match} roster={roster} liberoId={mLiberoId} onSwap={swapIn} onClose={() => setSubbing(false)} />
               )}
 
-              {mReady && match.page !== "done" && (
+              {mReady && !showSub && !showFix && match.input === "quick" && match.page !== "done" && (
+                <QuickRecord match={match} lineupAt={(i) => entriesAt(match, i, byId)} liberoId={mLiberoId} roster={roster} server={server}
+                  skipped={skipped} onSkip={quickSkip} onSub={() => setSubbing(true)} said={said} undoLabel={undoLabel} onFix={() => setFixing(true)}
+                  onResult={quickResult} onWho={quickWho} onFirst={quickFirst} onUndo={undo} onStar={star} />
+              )}
+
+              {mReady && fixing && !fixed && !inRally(match) && (
+                <FixForm match={match} roster={roster} onFix={fixTo} onClose={() => setFixing(false)} />
+              )}
+              {mReady && fixed && (
+                <FixedNote match={match} server={server ? server.name || "？" : "？"} lines={fixed} onUndo={undo} onGo={() => { setFixed(null); setFixing(false); }} />
+              )}
+              {mReady && !showFix && match.page === "done" && (
+                <EndCheck match={match} undoLabel={undoLabel} onSave={finishMatch} onFix={() => setFixing(true)} onUndo={undo} />
+              )}
+
+              {mReady && !showSub && !showFix && match.input !== "quick" && match.page !== "done" && (
                 <div className="flex items-baseline gap-2" style={{ marginBottom: 8 }}>
                   <span style={{ fontSize: 24, fontWeight: 800, letterSpacing: "0.05em" }}>
                     {{ serve: "發球", def: "防守", atk: "攻擊", recv: "接發" }[match.page]}
@@ -1242,7 +1470,7 @@ export default function RotationBoard() {
                 </div>
               )}
 
-              {mReady && match.page === "serve" && (() => {
+              {mReady && !showSub && !showFix && match.page === "serve" && (() => {
                 const fm = mForm("serve");
                 return (
                   <div>
@@ -1263,7 +1491,7 @@ export default function RotationBoard() {
                 );
               })()}
 
-              {mReady && (match.page === "def" || match.page === "recv" || match.page === "atk") && (() => {
+              {mReady && !showSub && !showFix && (match.page === "def" || match.page === "recv" || match.page === "atk") && (() => {
                 const isDef = match.page === "def";
                 const isAtk = match.page === "atk";
                 const kinds = isAtk
@@ -1542,18 +1770,28 @@ export default function RotationBoard() {
                   </div>
                 );
               })()}
+
+              {mReady && !showFix && (
+                <RallyList key={match.startedAt} match={match} roster={roster} busy={inRally(match) || !!pending || !!bFlash}
+                  onStar={star} onUnswap={unswap}
+                  onChange={(i, f) => amend(`改第 ${i + 1} 球`, changeRally(match, i, f, serverOn))}
+                  onDrop={(i) => amend(`刪掉第 ${i + 1} 球`, dropRally(match, i, serverOn))}
+                  onAdd={(i, kind) => amend(`補第 ${i + 1} 球`, addRally(match, i, kind, serverOn))}
+                  onServe={() => amend("改先發球", flipServe(match, serverOn))} />
+              )}
             </div>
           )}
         </div>
       )}
 
-      {team && tab === "match" && mView === "report" && (() => {
-        const mine = sets.map((x, i) => ({ ...x, _i: i })).filter((x) => x.teamId === activeId);
-        const live = match && match.rallies.length
+      {team && tab === "match" && mView === "report" && drawnCount > 0 && (() => {
+        const mine = sets.map((x, i) => ({ ...x, _i: i })).filter((x) => x.teamId === activeId && x.input !== "quick");
+        const live = match && matchHere && match.input !== "quick" && match.rallies.length
           ? [{ _i: -1, name: match.name, us: match.us, them: match.them, rallies: match.rallies,
                names: null, startedAt: match.startedAt || null }] : [];
         const pool = [...live, ...mine];
-        const use = picked.length ? pool.filter((x) => picked.includes(x._i)) : mine;
+        const use = picked.length ? pool.filter((x) => picked.includes(x._i)) : mine.length ? countedSets(mine) : live;
+        const liveOn = use.some((x) => x._i === -1);
         const multi = use.length > 1;
         // 帶上該場的起始時間，逐球回顧才算得出「第幾分幾秒」
         const rallies = use.flatMap((x) =>
@@ -1655,16 +1893,16 @@ export default function RotationBoard() {
             <div className="flex gap-1 mb-2 flex-wrap items-center">
               <button onClick={() => togglePick(-1)} disabled={!live.length}
                 style={{ ...btn, fontSize: 11, padding: "5px 9px", opacity: live.length ? 1 : 0.4,
-                  background: picked.includes(-1) ? C.ink : C.panel, color: picked.includes(-1) ? C.paper : C.ink }}>
+                  background: liveOn ? C.ink : C.panel, color: liveOn ? C.paper : C.ink }}>
                 記錄中
               </button>
               <button onClick={() => setPicked([])}
                 style={{ ...btn, fontSize: 11, padding: "5px 9px",
-                  background: picked.length ? C.panel : C.ink, color: picked.length ? C.ink : C.paper }}>
+                  background: picked.length || liveOn ? C.panel : C.ink, color: picked.length || liveOn ? C.ink : C.paper }}>
                 全部 {mine.length} 場
               </button>
               <span style={{ fontSize: 11, color: C.muted, marginLeft: 4 }}>
-                {picked.length
+                {picked.length || liveOn
                   ? `已選 ${use.length} 場：${use.map((x) => x.name || "未命名").join("、")}`
                   : "下方可複選要合併的場次"}
               </span>
@@ -1705,10 +1943,12 @@ export default function RotationBoard() {
                       </button>
                     )}
                     <button onClick={() => {
+                        if (armedSet !== x._i) { setArmedSet(x._i); return; }
+                        setArmedSet(null);
                         setSets((S) => S.filter((_, i) => i !== x._i));
                         setPicked([]); // 索引會位移，直接回到全部
                       }}
-                      style={{ ...btn, padding: "4px 8px", fontSize: 11, color: C.warn }}>刪</button>
+                      style={{ ...btn, padding: "4px 8px", fontSize: 11, color: armedSet === x._i ? C.paper : C.warn, background: armedSet === x._i ? C.red : C.panel }}>{armedSet === x._i ? "確定刪除" : "刪除"}</button>
                   </div>
                 ))}
               </div>
@@ -1892,7 +2132,7 @@ export default function RotationBoard() {
                     return (
                       <div style={{ maxWidth: 300, margin: "0 auto" }}>
                         {fm.ok ? <Court teamMode={teamMode} spots={fm.spots} fluid marks={mk} />
-                          : <div style={{ fontSize: 12, color: C.warn }}>還有格子沒排位置：到①名單按一個模式，或把人排進場上。</div>}
+                          : <div style={{ fontSize: 12, color: C.warn }}>還有格子沒排位置：到②陣容按一個陣形，或把人排進場上。</div>}
                         <div style={{ fontSize: 10.5, color: C.muted, marginTop: 4, textAlign: "center" }}>
                           共 {mk.length} 個記號
                         </div>
@@ -1974,9 +2214,9 @@ export default function RotationBoard() {
         <>
         <div className="flex items-center gap-1 mb-2 no-print">
           <span style={{ fontSize: 11, color: C.muted }}>顯示：</span>
-          {[["名字", false], ["位置", true]].map(([l, v]) => (
-            <button key={l} onClick={() => setShowRole(v)}
-              style={{ ...btn, background: showRole === v ? C.ink : C.panel, color: showRole === v ? C.paper : C.ink }}>
+          {[["名字", "name"], ["背號", "number"], ["位置", "role"]].map(([l, v]) => (
+            <button key={l} onClick={() => setShow(v)}
+              style={{ ...btn, background: show === v ? C.ink : C.panel, color: show === v ? C.paper : C.ink }}>
               {l}
             </button>
           ))}
@@ -1986,7 +2226,7 @@ export default function RotationBoard() {
           <div style={{ minWidth: 632 }}>
             <div className="flex" style={{ paddingLeft: 92, marginBottom: 2 }}>
               <div style={{ width: 200, ...groupHead }}>發球權</div>
-              <div style={{ width: 300, marginLeft: SHEET_GAP, ...groupHead }}>對方進攻</div>
+              <div style={{ width: 300, marginLeft: SHEET_GAP, ...groupHead }}>對方進攻（我方發球時）</div>
             </div>
             <div className="flex" style={{ paddingLeft: 92 }}>
               {SCENES.map((s, i) => (
@@ -2004,8 +2244,8 @@ export default function RotationBoard() {
                   <div style={{ fontFamily: MONO, fontSize: 11, fontWeight: 700, color: C.muted }}>R{r + 1}</div>
                   <div className="flex flex-wrap" style={{ marginTop: 2 }}>
                     {[...FRONT, ...BACK].map((p) => {
-                      const e = occupancy(lineup, r)[p];
-                      const txt = e ? (showRole || !e.name ? tagOf(lineup, r, e) : e.name) : "？";
+                      const e = occupancy(chart, r)[p];
+                      const txt = e ? (showRole || !e.name ? tagOf(chart, r, e) : e.name) : "？";
                       return (
                         <span key={p} style={{
                           width: "33.3%", fontSize: String(txt).length > 1 ? 12 : 14, fontWeight: 800,
@@ -2020,7 +2260,7 @@ export default function RotationBoard() {
                 </div>
                 {SCENES.map((s, i) => {
                   const gap = i === 2 ? SHEET_GAP : 0;
-                  const fm = form(lineup, r, s.id);
+                  const fm = form(chart, r, s.id);
                   if (!fm.ok)
                     return (
                       <div key={s.id} style={{ width: 100, marginLeft: gap, padding: "0 2px" }}>
@@ -2038,7 +2278,7 @@ export default function RotationBoard() {
                     <button key={s.id} onClick={() => setZoom({ r, scene: s })}
                       style={{ width: 100, marginLeft: gap, background: "none", border: "none", padding: "0 2px" }}>
                       <div style={{ position: "relative" }}>
-                        <Court teamMode={teamMode} spots={fm.spots} byRole={showRole} ball={s.ball && DEF_MAP[s.id]} size={96}
+                        <Court teamMode={teamMode} spots={fm.spots} byRole={showRole} ball={s.ball && DEF_MAP[s.id]} size={96} reachOf={s.ball ? reachOf : null}
                           flag={viol.length > 0} rowColor={s.id !== "serve"} />
                         {hasTweak(r, s.id) && (
                           <span style={{
@@ -2058,6 +2298,8 @@ export default function RotationBoard() {
               <span style={{ display: "inline-flex", alignItems: "center", gap: 4, marginRight: 10 }}>
               <span style={{ width: 11, height: 11, borderRadius: "50%", background: C.back, display: "inline-block" }} />＝後排
             </span>
+            淺色大圓＝防守範圍，在球員頁設定；自由球員還沒設定時先畫兩步。
+            對方進攻的三張圖是我方發球時的站位，所以 1 號位的人發完球留在場上，自由球員不會換他。
             紅框＝接發在擊球瞬間有位置錯誤。點小圖放大看細節。
             </div>
             <button onClick={exportPng} disabled={pngBusy}
@@ -2071,117 +2313,8 @@ export default function RotationBoard() {
 
       {/* 定點 */}
       {team && tab === "anchor" && (
-        <div style={card}>
-          <div className="flex items-baseline gap-2 flex-wrap" style={{ marginBottom: 6 }}>
-            <span style={{ fontSize: 16, fontWeight: 800 }}>{team.name || "未命名"}</span>
-            <span style={{ fontSize: 11, color: C.muted }}>的定點</span>
-            {teams.length > 1 && (
-              <select value="" onChange={(e) => { if (e.target.value) copyAnchorsFrom(e.target.value); }}
-                style={{
-                  marginLeft: "auto", fontFamily: FONT, fontSize: 11, padding: "5px 6px",
-                  borderRadius: 8, border: `1px solid ${C.edge}`, background: C.panel, color: C.ink,
-                }}>
-                <option value="">複製其他隊的定點…</option>
-                {teams.filter((t) => t.id !== team.id).map((t) => (
-                  <option key={t.id} value={t.id}>{t.name || "未命名"}</option>
-                ))}
-              </select>
-            )}
-          </div>
-          <div style={{ fontSize: 12, color: C.muted, marginBottom: 8 }}>
-            拖動任一個點，全部輪轉同步更新，並自動儲存。這些定點<b>只屬於這一隊</b>，改動不影響其他隊伍。
-          </div>
-          {/* 第一行：要編哪一組定點。純篩選，不會動到 team.mode、場上陣容與名單 */}
-          <div className="flex items-center gap-1 mb-2 flex-wrap">
-            <span style={{ fontSize: 11, color: C.muted, width: 72, flexShrink: 0, whiteSpace: "nowrap" }}>模式</span>
-            {MODE_ORDER.map((m) => (
-              <button key={m} onClick={() => switchAnchorMode(m)}
-                style={{ ...btn, fontSize: 11, padding: "5px 8px", background: aMode === m ? C.ink : C.panel, color: aMode === m ? C.paper : C.ink }}>
-                {MODE_LABEL[m] || m}
-              </button>
-            ))}
-            <span style={{ fontSize: 10.5, color: C.muted, marginLeft: 4 }}>只是挑要編哪一套，不會改到隊伍設定</span>
-          </div>
-          {/* 第二行：接發人數（全圖也跟著換） */}
-          <div className="flex items-center gap-1 mb-2 flex-wrap">
-            <span style={{ fontSize: 11, color: C.muted, width: 72, flexShrink: 0, whiteSpace: "nowrap" }}>人數</span>
-            {[["R3", "3人接發"], ["R4", "4人接發"], ["R5", "5人接發"]].map(([m, l]) => (
-              <button key={m} onClick={() => switchRecvMode(m)}
-                style={{ ...btn, fontSize: 11, padding: "5px 8px", background: recvMode === m ? C.ink : C.panel, color: recvMode === m ? C.paper : C.ink }}>
-                {l}
-              </button>
-            ))}
-            <span style={{ fontSize: 10.5, color: C.muted, marginLeft: 4 }}>全圖也會跟著換</span>
-          </div>
-          {/* 第三行起：這個模式真正會用到的接發與防守套別 */}
-          {EDIT_ROWS.map(([g, sets]) => (
-            <div key={g} className="flex items-center gap-1 mb-2 flex-wrap">
-              <span style={{ fontSize: 11, color: C.muted, width: 72, flexShrink: 0, whiteSpace: "nowrap" }}>{g}</span>
-              {sets.map((s) => (
-                <button key={s.key} onClick={() => setEditKey(s.key)}
-                  style={{ ...btn, fontSize: 11, padding: "5px 8px", background: curKey === s.key ? C.ink : C.panel, color: curKey === s.key ? C.paper : C.ink }}>
-                  {s.label}
-                </button>
-              ))}
-            </div>
-          ))}
-          <div style={{ display: "flex", gap: 16, alignItems: "flex-start", flexWrap: "wrap", justifyContent: "center" }}>
-            <div className="flex justify-center" onPointerMove={onPointerMove}
-              onPointerUp={() => setDrag(null)} onPointerLeave={() => setDrag(null)}>
-              <Court teamMode={teamMode} spots={editSpots} labels ball={cur.ball} size={260}
-                svgRef={svgRef} onDown={(e, k) => { e.preventDefault(); setDrag(k); }} />
-            </div>
-            {/* 輪轉排序：跟著目前選到的那一套走（recvLab 就是 recvZoneLabels 的結果）。
-                純參考，不能點也不能拖；桌機在球場右邊，手機靠 flexWrap 掉到球場下面 */}
-            <div style={{
-              minWidth: 190, background: C.paper, border: `1px solid ${C.edge}`,
-              borderRadius: 10, padding: 12,
-            }}>
-              <div style={{ fontSize: 12, fontWeight: 800 }}>輪轉排序</div>
-              <div style={{ fontSize: 10.5, color: C.muted, marginTop: 2, marginBottom: 8 }}>
-                {/* 接發那幾套跟著上面選到的模式，防守那幾套只標自己的套別 */}
-                {MODE_LABEL[aMode] || aMode}・{DEF_VAR_NAME[defVar] ? `${DEF_VAR_NAME[defVar]}・` : ""}{cur.label}
-              </div>
-              {recvLab ? (
-                <>
-                  {[["前排", FRONT], ["後排", BACK]].map(([lab, zs]) => (
-                    <div key={lab} className="flex items-start" style={{ marginBottom: 6 }}>
-                      <span style={{ fontSize: 10, color: C.muted, width: 28, flexShrink: 0, paddingTop: 13 }}>{lab}</span>
-                      {zs.map((z) => (
-                        <span key={z} style={{ width: 40, textAlign: "center" }}>
-                          <span style={{ display: "block", fontFamily: MONO, fontSize: 9.5, color: C.muted }}>{z}號</span>
-                          <span style={{ display: "block", fontSize: 16, fontWeight: 800, lineHeight: 1.2 }}>{recvLab[z]}</span>
-                        </span>
-                      ))}
-                    </div>
-                  ))}
-                  <div style={{ fontSize: 10, color: C.muted, marginTop: 2 }}>左到右為場上由左至右</div>
-                </>
-              ) : (
-                <div style={{ fontSize: 10.5, color: C.muted, lineHeight: 1.7 }}>
-                  防守套別不對應特定輪次
-                </div>
-              )}
-            </div>
-          </div>
-          <div style={{ fontSize: 11, color: C.muted, marginTop: 8, lineHeight: 1.7 }}>
-            上面「模式」只是挑要編哪一組定點，第三、四行就是該模式真正用得到的套別。
-            接發每種人數各一套；4人接發把不接的那兩位拖到網前即可，
-            <b>3人接發目前只排開舉球與副攻，還剩 4 人在接</b>，第三個不接發的人請自行拖走。
-            防守前排三點：砲中＝砲・中・<b>舉</b>；砲背＝砲・<b>舉</b>・背；砲中背＝砲・中・背（由左至右）；
-            後排點按照基本輪轉順序，除非適用特殊規則。
-            前排的點只要碰到網線就算那一套的攔網球員。
-          </div>
-          <div className="flex gap-2 mt-2">
-            <button onClick={() => setAnchors(JSON.parse(JSON.stringify(DEFAULT_ANCHORS)))} style={btn}>
-              還原預設（只影響這一隊）
-            </button>
-          </div>
-          <pre style={{
-            fontFamily: MONO, fontSize: 9.5, background: C.paper, border: `1px solid ${C.edge}`,
-            borderRadius: 8, padding: 8, marginTop: 10, maxHeight: 150, overflow: "auto", lineHeight: 1.5,
-          }}>{JSON.stringify(anchors, null, 1)}</pre>
-        </div>
+        <AnchorPage key={team.id} team={team} teams={teams} anchors={anchors} setAnchors={setAnchors}
+          recvMode={recvMode} onRecvMode={setRecvMode} onCopy={copyAnchorsFrom} />
       )}
 
       {/* 輸出圖片 */}
@@ -2216,7 +2349,7 @@ export default function RotationBoard() {
 
       {/* 放大 */}
       {zoom && (() => {
-        const fm = form(lineup, zoom.r, zoom.scene.id);
+        const fm = form(chart, zoom.r, zoom.scene.id);
         const viol = fm.ok && zoom.scene.id === "recv" ? checkLegal(fm.spots) : [];
         return (
           <div onClick={() => setZoom(null)} className="fixed inset-0 flex items-center justify-center"
@@ -2242,7 +2375,7 @@ export default function RotationBoard() {
                   }}
                   onPointerUp={() => setZDrag(null)} onPointerLeave={() => setZDrag(null)}>
                   <Court teamMode={teamMode} spots={fm.spots} byRole={showRole} svgRef={zRef}
-                    ball={zoom.scene.ball && DEF_MAP[zoom.scene.id]} size={250} flag={viol.length > 0}
+                    ball={zoom.scene.ball && DEF_MAP[zoom.scene.id]} reachOf={zoom.scene.ball ? reachOf : null} size={250} flag={viol.length > 0}
                     rowColor={zoom.scene.id !== "serve"}
                     onDown={(ev, k) => { ev.preventDefault(); setZDrag(k); }} />
                 </div>
@@ -2264,12 +2397,13 @@ export default function RotationBoard() {
                 )}
               </div>
               <div style={{ fontSize: 11, color: C.muted, marginTop: 4 }}>
-                紅圈＝前排舉球{"　"}深色底＝自由球員
+                紅圈＝這一輪的舉球{"　"}深色底＝自由球員
               </div>
             </div>
           </div>
         );
       })()}
+      </div>
     </div>
   );
 }
