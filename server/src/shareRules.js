@@ -1,12 +1,20 @@
 export const ROLES = ["captain", "coach", "member"];
-const KINDS = ["roster", "body", "lineup", "game", "set", "live"];
+const KINDS = ["roster", "body", "lineup", "game", "set", "live", "plan", "leave", "day", "pub"];
+const LASTING = ["plan", "leave", "day", "pub"];
 export const KEPT = ["game", "set"];
 const MAX_ITEM = 1024 * 1024;
 
-export const canSee = (me, item) => item.kind !== "body" || me.role !== "member" || (!!me.playerId && item.id === me.playerId);
+const isOwn = (me, item) => !!me.playerId && item.id === me.playerId;
+export const canSee = (me, item) => {
+  if (me.role !== "member") return true;
+  if (item.kind === "day") return false;
+  return !["body", "leave"].includes(item.kind) || isOwn(me, item);
+};
 
 export const canWrite = (me, item, authorId) => {
+  if (LASTING.includes(item.kind) && item.body === null) return false;
   if (item.kind === "live") return item.id === me.id;
+  if (item.kind === "leave" && isOwn(me, item)) return true;
   if (me.role === "captain") return true;
   return KEPT.includes(item.kind) && (!authorId || authorId === me.id);
 };

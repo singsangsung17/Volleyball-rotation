@@ -28,11 +28,37 @@ export const splitKey = (key) => ({ kind: key.slice(0, key.indexOf(MARK)), id: k
 export const setId = (x) => `${x.gameId || "none"}|${x.startedAt || x.at || 0}`;
 export const LINEUP = keyOf("lineup", "main");
 
+const PRACTICE = ["plan", "leave", "day", "pub"];
+export const isPracticeKind = (kind) => PRACTICE.includes(kind);
+const practiceItems = (practice, me) => {
+  const out = {};
+  if (!practice) return out;
+  if (practice.plan) out[keyOf("plan", "main")] = practice.plan;
+  [["leave", practice.leaves], ["day", practice.days], ["pub", practice.pubs]].forEach(([kind, all]) =>
+    Object.entries(all || {}).forEach(([id, body]) => {
+      if (kind === "leave" && me.role === "member" && id !== me.playerId) return;
+      if (kind === "day" && me.role === "member") return;
+      out[keyOf(kind, id)] = body;
+    }));
+  return out;
+};
+const putPractice = (practice, items) => {
+  const out = { ...(practice || {}) };
+  items.forEach(({ key, body }) => {
+    const { kind, id } = splitKey(key);
+    if (!body) return;
+    if (kind === "plan") { out.plan = body; return; }
+    const box = { leave: "leaves", day: "days", pub: "pubs" }[kind];
+    out[box] = { ...(out[box] || {}), [id]: body };
+  });
+  return out;
+};
+
 const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 const omit = (o, keys) => clean(Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k))));
 
 export const lineupOf = (team) => ({
-  ...omit(team, ["id", "roster"]),
+  ...omit(team, ["id", "roster", "practice"]),
   who: Object.fromEntries((team.roster || []).filter((e) => PLACED.some((k) => e[k]))
     .map((e) => [e.id, Object.fromEntries(PLACED.filter((k) => e[k]).map((k) => [k, e[k]]))])),
 });
@@ -51,6 +77,7 @@ export const toItems = ({ teams, sets, games, match }, teamId, me) => {
     team.roster.forEach((e) => { out[keyOf("body", e.id)] = omit(e, [...PUBLIC, ...PLACED]); });
   }
   out[LINEUP] = lineupOf(team);
+  Object.assign(out, practiceItems(team.practice, me));
   games.filter((g) => g.teamId === teamId).forEach((g) => { out[keyOf("game", g.id)] = clean(g); });
   sets.filter((x) => x.teamId === teamId && !isHeld(match, setId(x))).forEach((x) => { out[keyOf("set", setId(x))] = clean(x); });
   if (match && (!match.teamId || match.teamId === teamId)) {
@@ -70,13 +97,13 @@ const dropGone = (team) => {
 const wearLineup = (team, body) => {
   const { who = {}, ...rest } = body;
   return {
-    ...rest, id: team.id, court: rest.court || [...EMPTY_COURT],
+    ...rest, ...(team.practice ? { practice: team.practice } : {}), id: team.id, court: rest.court || [...EMPTY_COURT],
     roster: team.roster.map((e) => ({ ...e, role: "", libero: false, back: null, ...(who[e.id] || {}) })),
   };
 };
 
 export const putTeams = (teams, items, { teamId, teamName }) => {
-  const mine = items.filter(({ key }) => ["roster", "body", "lineup"].includes(splitKey(key).kind));
+  const mine = items.filter(({ key }) => ["roster", "body", "lineup", ...PRACTICE].includes(splitKey(key).kind));
   const had = teams.some((t) => t.id === teamId);
   if (had && !mine.length) return teams;
   const base = had ? teams.find((t) => t.id === teamId) : { ...newTeam(teamName), id: teamId };
@@ -90,6 +117,8 @@ export const putTeams = (teams, items, { teamId, teamName }) => {
     team = { ...team, roster: team.roster.map((e) => (e.id === id && body ? { ...Object.fromEntries([...PUBLIC, ...PLACED].filter((k) => k in e).map((k) => [k, e[k]])), ...body } : e)) };
   });
   pick("lineup").filter((x) => x.body).forEach(({ body }) => { team = wearLineup(team, body); });
+  const plans = mine.filter(({ key }) => isPracticeKind(splitKey(key).kind));
+  if (plans.length) team = { ...team, practice: putPractice(team.practice, plans) };
   if (pick("roster").length) team = dropGone(team);
   return had ? teams.map((t) => (t.id === teamId ? team : t)) : [...teams, team];
 };

@@ -5,6 +5,8 @@ import { DEF_MAP, anchorsOf } from "./domain/team/anchors.js";
 import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, KEEP_ZONE_TEXT, backConflicts, fillSlots, occupancy, roleTagsAt, formation, liberoClash, checkLegal, setterPos, SCENES } from "./domain/rotation/rotation.js";
 import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, clock, attackByPlayer, attackOf, labelOf, applyAction, inRally } from "./domain/match/match.js";
 import { recognize } from "./domain/match/gesture.js";
+import { practiceOf } from "./domain/practice/practice.js";
+import { PracticePage } from "./ui/pages/PracticePage.jsx";
 import { EMPTY_COURT, newPlayer, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, rotateTeam, roundsAhead, splitNames, ROSTER_LIMIT, PRESETS, slotRoleAt } from "./domain/team/team.js";
 import { STORAGE_KEY, store, upgradeSave, buildBackup, parseBackup, backupFileName, createSaveGate, keepOld, oldBackup, dropOld } from "./data/storage.js";
 import { share, freshLive } from "./data/share.js";
@@ -931,7 +933,7 @@ export default function RotationBoard() {
         {team && (
           <div className="flex gap-1 flex-wrap justify-end">
             <button onClick={() => { setActiveId(null); setSelZone(null); }} style={btn}>切換隊伍</button>
-            {[["players", "① 球員"], ["setup", "② 陣容"], ["match", "③ 比賽"], ["sheet", "④ 全圖"], ["anchor", "⑤ 定點"]].map(([k, l]) => (
+            {[["practice", "練習"], ["players", "① 球員"], ["setup", "② 陣容"], ["match", "③ 比賽"], ["sheet", "④ 全圖"], ["anchor", "⑤ 定點"]].map(([k, l]) => (
               <button key={k} onClick={() => setTab(k)}
                 style={{ ...btn, background: tab === k ? C.ink : C.panel, color: tab === k ? C.paper : C.ink }}>
                 {l}
@@ -1045,7 +1047,13 @@ export default function RotationBoard() {
         </div>
       )}
 
-      {team && issues.length > 0 && (
+      {team && tab === "practice" && (
+        <PracticePage key={team.id} team={team} games={games} me={inShared ? shared.me : null}
+          onPractice={(fn) => patchTeam((t) => ({ ...t, practice: fn(practiceOf(t)) }))}
+          onGames={() => { setTab("match"); setMView("games"); }} />
+      )}
+
+      {team && tab !== "practice" && issues.length > 0 && (
         <div className="no-print" style={{ ...card, borderColor: C.warn, marginBottom: 8, padding: 9 }}>
           <div style={{ fontSize: 12, color: C.warn, fontWeight: 700 }}>
             位置錯誤 {issues.length} 處

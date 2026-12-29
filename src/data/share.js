@@ -1,4 +1,4 @@
-import { hashOf, keyOf, splitKey, toItems, LINEUP, isHeld, setId, handBody } from "./shareItems.js";
+import { hashOf, keyOf, splitKey, toItems, LINEUP, isPracticeKind, isHeld, setId, handBody } from "./shareItems.js";
 
 export const SHARE_KEY = "volley-squad-share";
 const URL_BASE = "/api/share";
@@ -6,7 +6,8 @@ const BATCH = 40;
 const EVERY = 10000;
 const SOON = 1200;
 const LIVE_MS = 10 * 60 * 1000;
-const EMPTY = { token: null, team: null, me: null, seq: 0, pulled: false, base: {}, meta: {}, live: {}, people: [], official: null, hand: null };
+const REV = 2;
+const EMPTY = { rev: REV, token: null, team: null, me: null, seq: 0, pulled: false, base: {}, meta: {}, live: {}, people: [], official: null, hand: null };
 
 export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, soon = SOON, timeout = 15000, storage = () => window.localStorage } = {}) => {
   const listeners = new Set();
@@ -23,7 +24,10 @@ export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, so
   let saved = null;
 
   const read = () => {
-    try { return { ...EMPTY, ...JSON.parse(storage().getItem(SHARE_KEY)) }; } catch { return { ...EMPTY }; }
+    try {
+      const had = { ...EMPTY, rev: 1, ...JSON.parse(storage().getItem(SHARE_KEY)) };
+      return had.rev === REV ? had : { ...had, rev: REV, seq: 0, base: Object.fromEntries(Object.entries(had.base).filter(([k]) => !isPracticeKind(splitKey(k).kind))) };
+    } catch { return { ...EMPTY }; }
   };
   const persist = () => {
     unsaved = false;
@@ -73,15 +77,15 @@ export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, so
     if (taken) memo = { ...memo, hand: null };
   };
 
-  const mayPush = (kind) => memo.me.role === "captain" || ["game", "set", "live"].includes(kind);
+  const mayPush = (kind, id) => memo.me.role === "captain" || ["game", "set", "live"].includes(kind) || (kind === "leave" && !!memo.me.playerId && id === memo.me.playerId);
   const changesOf = (local) => {
     const out = [];
     Object.entries(local).forEach(([key, body]) => {
-      if (mayPush(splitKey(key).kind) && memo.base[key] !== hashOf(body)) out.push({ key, body });
+      if (mayPush(splitKey(key).kind, splitKey(key).id) && memo.base[key] !== hashOf(body)) out.push({ key, body });
     });
     Object.keys(memo.base).forEach((key) => {
       const { kind, id } = splitKey(key);
-      if (key in local || !mayPush(kind) || kind === "lineup" || kind === "roster" || (kind === "set" && isHeld(saved.match, id))) return;
+      if (key in local || !mayPush(kind, id) || isPracticeKind(kind) || kind === "lineup" || kind === "roster" || (kind === "set" && isHeld(saved.match, id))) return;
       if (kind === "live" && id !== memo.me.id) return;
       out.push({ key, body: null });
     });
@@ -107,7 +111,7 @@ export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, so
       if (it.body) meta[key] = { by: it.by, editor: it.editor, at: it.at }; else delete meta[key];
       if (it.kind === "lineup") official = it.body;
       if (it.kind === "set" && isHeld(state.match, it.id)) return;
-      if (["roster", "body"].includes(it.kind) && res.me.role !== "captain") { put.push({ key, body: it.body }); return; }
+      if (["roster", "body", "plan", "day", "pub"].includes(it.kind) && res.me.role !== "captain") { put.push({ key, body: it.body }); return; }
       const cur = key in now ? hashOf(now[key]) : null;
       if (cur === h) return;
       if (!forced && (sent.has(key) || (known && cur !== known))) return;

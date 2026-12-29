@@ -23,6 +23,7 @@ const RULES = [
   { name: "domain/team/ 只能 import foundation/ 與 domain/team/", from: "domain/team/", allow: ["foundation/", "domain/team/"] },
   { name: "domain/rotation/ 只能 import foundation/、domain/team/ 與 domain/rotation/", from: "domain/rotation/", allow: ["foundation/", "domain/team/", "domain/rotation/"] },
   { name: "domain/match/ 只能 import foundation/、domain/team/ 與 domain/match/", from: "domain/match/", allow: ["foundation/", "domain/team/", "domain/match/"] },
+  { name: "domain/practice/ 只能 import foundation/、domain/team/ 與 domain/practice/", from: "domain/practice/", allow: ["foundation/", "domain/team/", "domain/practice/"] },
   { name: "data/ 只能 import foundation/ 與 domain/", from: "data/", allow: ["foundation/", "domain/", "data/"] },
   { name: "foundation/ 不能 import 任何專案內的檔案", from: "foundation/", allow: ["foundation/"] },
 ];
