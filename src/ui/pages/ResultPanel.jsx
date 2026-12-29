@@ -122,7 +122,7 @@ export function ResultPanel({ sets, seeOnly = null, onWho, onStar, tagOf = () =>
           {open.list.map((i) => {
             const ra = rows[i];
             const g = groupOf(ra);
-            const canFix = ra._set.input !== "draw" && QUICK[g].ask;
+            const canFix = ra._set.input !== "draw" && QUICK[g].ask && (!seeOnly || mayAlign(ra._set));
             return (
               <div key={`${ra._set._i}-${ra._ri}`} className="flex items-center gap-2 flex-wrap" style={{ fontSize: 13, padding: "5px 0", borderTop: `1px solid ${C.edge}` }}>
                 <button onClick={() => onStar(ra._set._i, ra._ri)} aria-pressed={!!ra.star} aria-label={`標記第 ${ra._set.setNo} 局第 ${ra._ri + 1} 球`}
@@ -143,7 +143,7 @@ export function ResultPanel({ sets, seeOnly = null, onWho, onStar, tagOf = () =>
                     {g === "usGift" && <option value={TEAM}>全隊</option>}
                     {Object.entries(ra._set.names || {}).map(([id, n]) => <option key={id} value={id}>{n}</option>)}
                   </select>
-                ) : QUICK[g].ask && <span>{nameOf(whoOf(ra))}</span>}
+                ) : QUICK[g].ask && (!seeOnly || ra.won || whoOf(ra) === seeOnly) && <span>{nameOf(whoOf(ra))}</span>}
               </div>
             );
           })}
