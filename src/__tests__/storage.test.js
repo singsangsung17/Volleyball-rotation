@@ -151,3 +151,26 @@ describe("createSaveGate：另一個分頁修改後暫停存檔", () => {
     expect(setItem).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("createSaveGate：存檔比程式新時鎖住", () => {
+  it("鎖住時不會寫入，解鎖後照常寫入", async () => {
+    const write = vi.fn(async () => true);
+    const gate = createSaveGate(write);
+    gate.lock();
+    expect(gate.isLocked()).toBe(true);
+    expect(await gate.save(sample())).toBe(null);
+    expect(write).not.toHaveBeenCalled();
+    gate.unlock();
+    expect(await gate.save(sample())).toBe(true);
+  });
+
+  it("解鎖不會解除另一個分頁造成的暫停", async () => {
+    const write = vi.fn(async () => true);
+    const gate = createSaveGate(write);
+    gate.pause();
+    gate.lock();
+    gate.unlock();
+    expect(await gate.save(sample())).toBe(null);
+    expect(write).not.toHaveBeenCalled();
+  });
+});
