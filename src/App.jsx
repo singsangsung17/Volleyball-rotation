@@ -282,7 +282,7 @@ export default function RotationBoard() {
   // 場上六格：沒指定球員的格子由模式補上佔位球員（見 fillSlots）
   const lineup = useMemo(() => fillSlots(court.map((id) => byId[id]), teamMode, slotRot), [court, byId, teamMode, slotRot]);
   const chart = lineup.map((e) => (e ? { ...e, name: faceOf(e) } : e));
-  const bench = rankPlayers(roster.filter((e) => !court.includes(e.id)), sets.filter((x) => x.teamId === activeId));
+  const bench = rankPlayers(roster.filter((e) => !court.includes(e.id) && e.id !== liberoId), sets.filter((x) => x.teamId === activeId));
   const matchHere = !!match && (!match.teamId || match.teamId === activeId);
   const drawnCount = useMemo(
     () => sets.filter((x) => x.teamId === activeId && x.input !== "quick").length
@@ -461,6 +461,16 @@ export default function RotationBoard() {
     });
   // 按模式：場上的人保留，依對角三組搬到新模式對應的號位，位置跟著人走（見 switchMode）
   const applyPreset = (key) => patchTeam((t) => switchMode(t, key));
+  const modeButtons = () => MODE_ORDER.map((k) => (
+    <button key={k} onClick={() => applyPreset(k)}
+      style={{
+        ...btn,
+        background: teamMode === k ? C.ink : C.panel,
+        color: teamMode === k ? C.paper : C.ink,
+      }}>
+      {MODE_LABEL[k] || k}
+    </button>
+  ));
   const [clearArmed, setClearArmed] = useState(false);
   useEffect(() => {
     if (!clearArmed) return;
@@ -919,6 +929,13 @@ export default function RotationBoard() {
           </div>
           <span style={{ fontSize: 11, color: C.muted, marginLeft: 8 }}>點一下編輯，拖曳可互換位置</span>
 
+          {!team.mode && (
+            <div role="note" style={{ marginTop: 10, padding: 12, borderRadius: 10, background: "#FBF0CF" }}>
+              <div style={{ fontSize: 15, fontWeight: 800 }}>先選陣形，再排人</div>
+              <div style={{ fontSize: 12, margin: "4px 0 8px" }}>位置由陣形決定。先排人再選陣形，每個人的位置會變，要重新檢查。</div>
+              <div className="flex gap-1 flex-wrap">{modeButtons()}</div>
+            </div>
+          )}
           <CourtEditor teamMode={teamMode} zoneEntry={zoneEntry} selZone={selZone} onTap={setSelZone} onSwap={swapZones} zoneRole={zoneRole} />
 
           {selOpen && (
@@ -967,7 +984,7 @@ export default function RotationBoard() {
                   </button>
                 ))}
                 {roster.length > 0 && bench.length === 0 && (
-                  <span style={{ fontSize: 11, color: C.muted }}>球員都在場上了</span>
+                  <span style={{ fontSize: 11, color: C.muted }}>沒有其他球員可以排了</span>
                 )}
                 {selEntry && (
                   <button onClick={() => assign(selZone, null)}
@@ -1029,17 +1046,8 @@ export default function RotationBoard() {
           )}
 
           <div className="flex items-center gap-1 flex-wrap mt-3">
-            <span style={{ fontSize: 11, color: C.muted }}>陣形：</span>
-            {MODE_ORDER.map((k) => (
-              <button key={k} onClick={() => applyPreset(k)}
-                style={{
-                  ...btn,
-                  background: team.mode === k ? C.ink : C.panel,
-                  color: team.mode === k ? C.paper : C.ink,
-                }}>
-                {MODE_LABEL[k] || k}
-              </button>
-            ))}
+            {team.mode && <span style={{ fontSize: 11, color: C.muted }}>陣形：</span>}
+            {team.mode && modeButtons()}
             <button onClick={pressClearCourt}
               style={{ ...btn, background: clearArmed ? C.red : C.panel, color: clearArmed ? C.paper : C.ink }}>
               {clearArmed ? "再按一次確認清除" : "清除場上"}
@@ -1053,8 +1061,8 @@ export default function RotationBoard() {
                 border: `1px solid ${liberoId ? C.ink : C.edge}`, background: C.panel, color: C.ink,
               }}>
               <option value="">未指定（圖上顯示 L）</option>
-              {roster.map((e) => (
-                <option key={e.id} value={e.id}>{e.name || "？"}</option>
+              {roster.filter((e) => e.id === liberoId || !court.includes(e.id)).map((e) => (
+                <option key={e.id} value={e.id}>{e.name || "？"}{court.includes(e.id) ? "（也在場上，請換人）" : ""}</option>
               ))}
             </select>
           </div>
@@ -1146,7 +1154,11 @@ export default function RotationBoard() {
 
       {team && tab === "players" && (
         <PlayersPage key={team.id} roster={roster} sets={sets.filter((x) => x.teamId === activeId)} games={games} zoneOf={zoneOf} onAdd={addMember} onAddNames={addNames}
-          onPatch={setMember} onRemove={removeMember} onNext={() => setTab("setup")} />
+          onPatch={(id, f) => {
+            setMember(id, f);
+            if (f.name) setSets((S) => S.map((x) => (x.names && x.names[id] && x.names[id] !== f.name ? { ...x, names: { ...x.names, [id]: f.name } } : x)));
+          }}
+          onRemove={removeMember} onNext={() => setTab("setup")} />
       )}
 
       {/* ③ 比賽 */}

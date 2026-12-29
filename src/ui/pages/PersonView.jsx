@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { C, BODY } from "../../foundation/constants.js";
 import { playerRecord, rankPlayers } from "../../domain/match/quick.js";
-import { btn, title, hint, pick, field } from "../theme.js";
+import { btn, primary, title, hint, pick, field } from "../theme.js";
 import { PlayerForm } from "../components/PlayerForm.jsx";
 import { PersonSkills } from "./PersonSkills.jsx";
 
@@ -9,15 +9,24 @@ const head = { ...title, fontSize: 15, marginTop: 20, marginBottom: 8 };
 const box = { background: C.paper, borderRadius: 10, padding: "8px 10px" };
 const COLS = [["sets", "局數"], ["kill", "打下"], ["gift", "送掉"], ["net", "打下減送掉"], ["lost", "被打下"]];
 
-export function PersonView({ roster, sets, games, who, setWho, zoneOf, onPatch, onRemove, onItem }) {
+export function PersonView({ roster, sets, levelOf, games, who, setWho, zoneOf, onPatch, onRemove, onItem }) {
   const [editing, setEditing] = useState(false);
   const [listing, setListing] = useState(false);
+  const [naming, setNaming] = useState(null);
   const [armed, setArmed] = useState(false);
   const at = Math.max(0, roster.findIndex((e) => e.id === who));
   const e = roster[at];
-  const go = (id) => { setWho(id); setEditing(false); setArmed(false); setListing(false); };
+  const go = (id) => { setWho(id); setEditing(false); setArmed(false); setListing(false); setNaming(null); };
   const step = (d) => go(roster[(at + d + roster.length) % roster.length].id);
   const zone = zoneOf(e.id);
+  const newName = (naming || "").trim();
+  const nameBad = !newName ? "請填名字" : roster.some((x) => x.id !== e.id && x.name === newName) ? `已經有「${newName}」了` : null;
+  const rename = (ev) => {
+    ev.preventDefault();
+    if (nameBad) return;
+    onPatch(e.id, { name: newName });
+    setNaming(null);
+  };
   const facts = [
     ["背號", e.number], ["第一志願", e.wish1], ["第二志願", e.wish2], ["慣用手", e.hand],
     ...BODY.map(([k, label]) => [label, e[k]]),
@@ -38,10 +47,22 @@ export function PersonView({ roster, sets, games, who, setWho, zoneOf, onPatch, 
             <span style={{ fontSize: 26, fontWeight: 800 }}>{e.name || "還沒有名字"}</span>
             <sub style={{ fontSize: 13, color: C.muted, marginLeft: 6 }}>{at + 1}/{roster.length}</sub>
           </button>
+          <button onClick={() => setNaming(naming === null ? e.name || "" : null)} aria-label={`改 ${e.name} 的名字`} aria-expanded={naming !== null}
+            style={{ ...btn, padding: "2px 9px", marginLeft: 8, fontSize: 12 }}>改名</button>
           {zone > 0 && <div style={hint}>在場上 {zone} 號位</div>}
         </div>
         <button onClick={() => step(1)} aria-label="下一位" style={btn}>→</button>
       </div>
+      {naming !== null && (
+        <form onSubmit={rename} noValidate style={{ marginTop: 10 }}>
+          <div className="flex gap-2">
+            <input autoFocus value={naming} onChange={(ev) => setNaming(ev.target.value)} aria-label="新的名字" style={{ ...field, flex: 1 }} />
+            <button type="submit" disabled={!!nameBad} style={{ ...primary, opacity: nameBad ? 0.4 : 1 }}>改好了</button>
+            <button type="button" onClick={() => setNaming(null)} style={btn}>取消</button>
+          </div>
+          {nameBad && <div role="alert" style={{ color: C.red, fontSize: 13, fontWeight: 700, marginTop: 6 }}>{nameBad}</div>}
+        </form>
+      )}
       {listing && (
         <div className="flex gap-1 flex-wrap" role="group" aria-label="選一個人" style={{ marginTop: 10, justifyContent: "center" }}>
           {roster.map((x) => (
@@ -82,7 +103,7 @@ export function PersonView({ roster, sets, games, who, setWho, zoneOf, onPatch, 
         <input value={e.note || ""} maxLength={100} onChange={(ev) => onPatch(e.id, { note: ev.target.value })}
           placeholder="例如：最近發球變穩了" style={{ ...field, width: "100%", boxSizing: "border-box" }} />
       </label>
-      <PersonSkills e={e} roster={roster} sets={sets} onPatch={onPatch} onItem={onItem} />
+      <PersonSkills e={e} roster={roster} sets={sets} levelOf={levelOf} onPatch={onPatch} onItem={onItem} />
 
       <div style={head}>比賽算出來的結果</div>
       {rec.total.sets === 0 ? <div style={hint}>還沒有比賽記錄。記完一局，這裡就會算出來。</div> : (

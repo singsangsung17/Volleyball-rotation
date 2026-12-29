@@ -1,36 +1,23 @@
-import { useState } from "react";
 import { C } from "../../foundation/constants.js";
-import { ABILITIES, LEVELS, abilityOf, levelOf, withLevel, needsAbility, whoNeeds, orderForAbility } from "../../domain/team/ability.js";
+import { ABILITIES, abilityOf, whoNeeds } from "../../domain/team/ability.js";
+import { RATED, STRONG_PR, WEAK_PR, rankItem } from "../../domain/match/rating.js";
 import { btn, title, hint, pick } from "../theme.js";
 import { Level } from "../components/Level.jsx";
 
-const ON = {
-  3: { background: C.ink, color: "#fff", borderColor: C.ink },
-  2: { background: C.edge, color: C.ink, borderColor: C.edge },
-  1: { background: C.red, color: "#fff", borderColor: C.red },
-  0: { background: "#FBF0CF", color: C.ink, borderColor: "#C9A23A" },
-};
-
-export function AbilityView({ roster, item, setItem, onPatch }) {
-  const [order] = useState(() => orderForAbility(roster, item));
-  const [all, setAll] = useState(false);
+export function AbilityView({ roster, sets, item, setItem, onPerson }) {
   const a = abilityOf(item);
-  const list = [...roster].sort((x, y) => order.indexOf(x.id) - order.indexOf(y.id));
-  const main = list.filter((e) => needsAbility(e, item));
-  const rest = list.filter((e) => !needsAbility(e, item));
-  const row = (e) => (
-    <div key={e.id} className="flex items-center gap-1" style={{ borderTop: `1px solid ${C.edge}`, padding: "8px 0" }}>
-      <div style={{ width: 72, flexShrink: 0, fontWeight: 800, fontSize: 15, overflowWrap: "anywhere" }}>{e.name || "？"}</div>
-      <div role="group" aria-label={`${e.name}的${a.name}`} style={{ flex: 1, display: "grid", gap: 5, gridTemplateColumns: "repeat(4, 1fr)" }}>
-        {LEVELS.map(([v, l]) => {
-          const on = levelOf(e, item) === v;
-          return (
-            <button key={v} aria-pressed={on} onClick={() => onPatch(e.id, withLevel(e, item, v))}
-              style={{ ...btn, padding: "10px 0", color: C.muted, ...(on ? { ...ON[v], fontWeight: 800 } : {}) }}>{l}</button>
-          );
-        })}
+  const ranked = rankItem(item, roster, sets);
+  const rest = roster.filter((e) => !ranked.some((x) => x.id === e.id));
+  const nameOf = (id) => (roster.find((e) => e.id === id) || {}).name || "？";
+  const row = (id, rank, text, level) => (
+    <li key={id} className="flex items-center gap-2" style={{ borderTop: `1px solid ${C.edge}`, padding: "8px 0" }}>
+      <span style={{ width: 22, color: C.muted, textAlign: "right" }}>{rank}</span>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <button onClick={() => onPerson(id)} aria-label={`看 ${nameOf(id)}`} style={{ ...btn, border: "none", background: "none", padding: 0, fontSize: 16, fontWeight: 800 }}>{nameOf(id)}</button>
+        <div style={hint}>{text}</div>
       </div>
-    </div>
+      <Level v={level} />
+    </li>
   );
   return (
     <div>
@@ -41,21 +28,15 @@ export function AbilityView({ roster, item, setItem, onPatch }) {
       </div>
       <div style={{ ...title, fontSize: 24, marginTop: 16 }}>{a.name}</div>
       <div style={hint}>{whoNeeds(item)}</div>
-      <div style={{ display: "grid", gap: 5, margin: "8px 0 14px" }}>
-        {a.levels.map((say, i) => (
-          <div key={say} className="flex items-center gap-2" style={{ fontSize: 13 }}>
-            <span style={{ width: 44, textAlign: "center" }}><Level v={3 - i} /></span>{say}
-          </div>
-        ))}
+      <div style={{ ...hint, margin: "4px 0 12px" }}>
+        {RATED[item]
+          ? `照${RATED[item].by}，跟隊上有數據的人比。PR ${STRONG_PR} 以上是強，PR ${WEAK_PR} 以下是弱，中間是普通。`
+          : "這一項還沒有算法，先當作不確定。"}
       </div>
-      {main.map(row)}
-      {main.length === 0 && <div style={hint}>還沒有人選要看這一項的位置。志願在「看人」按「編輯」填。</div>}
-      {rest.length > 0 && (
-        <button onClick={() => setAll(!all)} aria-expanded={all} style={{ ...btn, marginTop: 10 }}>
-          {all ? "收起其他人" : `也列出其他 ${rest.length} 個人`}
-        </button>
-      )}
-      {all && <div style={{ marginTop: 10 }}>{rest.map(row)}</div>}
+      <ol aria-label={`${a.name}排名`} style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        {ranked.map((x) => row(x.id, x.rank, `${x.text}・PR ${x.pr}`, x.level))}
+        {rest.map((e) => row(e.id, "", RATED[item] ? "還沒有比賽數據" : "", 0))}
+      </ol>
     </div>
   );
 }

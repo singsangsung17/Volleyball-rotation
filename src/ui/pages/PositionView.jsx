@@ -1,18 +1,19 @@
 import { useState } from "react";
 import { C, BODY } from "../../foundation/constants.js";
-import { POSITIONS, POSITION_KEYS, abilityOf, levelOf, wishOf, rankForPosition } from "../../domain/team/ability.js";
+import { POSITIONS, POSITION_KEYS, abilityOf, wishOf, rankForPosition } from "../../domain/team/ability.js";
+import { RATED } from "../../domain/match/rating.js";
 import { btn, primary, title, hint, pick } from "../theme.js";
 import { Level } from "../components/Level.jsx";
 
 const short = (k) => abilityOf(k).short || abilityOf(k).name;
 
-export function PositionView({ roster, onItem, onPerson }) {
+export function PositionView({ roster, levelOf, onItem, onPerson }) {
   const [pos, setPos] = useState("舉球");
   const [firsts, setFirsts] = useState({});
   const { need, body, say } = POSITIONS[pos];
   const first = firsts[pos] || need[0];
-  const list = rankForPosition(roster, pos, first);
-  const unsure = list.filter((e) => !levelOf(e, first)).length;
+  const list = rankForPosition(roster, pos, first, levelOf);
+  const unsure = list.filter((e) => !levelOf(e.id, first)).length;
   const td = { textAlign: "center", padding: "8px 2px" };
   return (
     <div>
@@ -52,7 +53,7 @@ export function PositionView({ roster, onItem, onPerson }) {
                         <span style={{ fontSize: 11, color: C.muted }}>{wishOf(e, pos)}</span>
                       </button>
                     </td>
-                    {need.map((k) => <td key={k} style={td}><Level v={levelOf(e, k)} /></td>)}
+                    {need.map((k) => <td key={k} style={td}><Level v={levelOf(e.id, k)} /></td>)}
                     {body.map((k) => <td key={k} style={td}>{e[k] ?? "—"}</td>)}
                   </tr>
                 ))}
@@ -62,8 +63,8 @@ export function PositionView({ roster, onItem, onPerson }) {
           <div style={{ ...hint, marginTop: 8 }}>先比{abilityOf(first).name}，一樣再比右邊那一項。順序是強、普通、不確定、弱。點上面的項目，就改成先比那一項。</div>
           {unsure > 0 && (
             <div className="flex items-center gap-2" style={{ marginTop: 12, padding: 12, borderRadius: 10, background: "#FBF0CF" }}>
-              <b style={{ flex: 1 }}>{abilityOf(first).name}還有 {unsure} 個人不確定。</b>
-              <button onClick={() => onItem(first)} style={primary}>去填</button>
+              <b style={{ flex: 1 }}>{RATED[first] ? `${abilityOf(first).name}還有 ${unsure} 個人沒有比賽數據，先當作不確定。` : `${abilityOf(first).name}還沒有算法，先當作不確定。`}</b>
+              {RATED[first] && <button onClick={() => onItem(first)} style={primary}>看排名</button>}
             </div>
           )}
         </>

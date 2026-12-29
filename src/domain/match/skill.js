@@ -37,15 +37,24 @@ export const spikeOf = (id, sets) => {
   return { point: ratio(n("v"), mine.length), miss: ratio(n("x"), mine.length) };
 };
 
+const killerOf = (ra) =>
+  (groupOf(ra) === "usKill" && !NOT_SET.includes(ra.end) && ra.first !== "ace" ? whoOf(ra) : null);
+
+export const spikeRateOf = (id, sets) => {
+  const mine = sets.filter((x) => (x.court || []).includes(id)).flatMap((x) => x.rallies || []);
+  return ratio(mine.filter((ra) => killerOf(ra) === id).length, mine.length);
+};
+
 const pairs = (sets) => {
   const out = {};
   sets.forEach((x) => (x.rallies || []).forEach((ra) => {
     const setter = x.setters && x.setters[ra.rot];
     if (!setter) return;
-    const o = (out[setter] = out[setter] || { won: 0, total: 0, hitters: {} });
+    const o = (out[setter] = out[setter] || { won: 0, kills: 0, total: 0, hitters: {} });
     o.total += 1;
     if (ra.won) o.won += 1;
-    const killer = groupOf(ra) === "usKill" && !NOT_SET.includes(ra.end) && ra.first !== "ace" ? whoOf(ra) : null;
+    const killer = killerOf(ra);
+    if (killer && killer !== setter) o.kills += 1;
     x.court.filter((id) => id !== setter).forEach((id) => {
       const h = (o.hitters[id] = o.hitters[id] || { kill: 0, total: 0 });
       h.total += 1;
@@ -61,6 +70,7 @@ export const settingOf = (id, sets) => {
   const own = all[id];
   return {
     team: ratio(own ? own.won : 0, own ? own.total : 0),
+    kills: ratio(own ? own.kills : 0, own ? own.total : 0),
     hitters: Object.entries(own ? own.hitters : {}).filter(([, h]) => h.kill)
       .map(([k, h]) => ({ id: k, ...ratio(h.kill, h.total) })).sort(byRate),
     setters: Object.entries(all).filter(([, o]) => o.hitters[id])

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { serveOf, receiveOf, spikeOf, settingOf, steadyRank } from "../domain/match/skill.js";
+import { rankItem, levelsOf } from "../domain/match/rating.js";
 
 const mk = (src, kind, playerId) => ({ src, kind, playerId });
 const court = ["s1", "a", "b", "s2", "c", "d"];
@@ -50,5 +51,23 @@ describe("每個項目的算法", () => {
   it("穩定度：送掉少的在前面，一樣多就同名次", () => {
     const list = steadyRank(["a", "b", "c", "z"].map((id) => ({ id })), sets);
     expect(list.map((x) => [x.id, x.gift, x.rank])).toEqual([["c", 0, 1], ["b", 1, 2], ["a", 2, 3]]);
+  });
+
+  it("強、普通、弱照 PR 分：80 以上強，20 以下弱", () => {
+    const roster = Array.from({ length: 10 }, (_, i) => ({ id: `p${i}` }));
+    const set = { input: "quick", court: [], rallies: roster.flatMap((e, i) => Array.from({ length: 10 }, (_, j) => (
+      { rot: 0, serving: false, won: true, end: "oppMiss", first: j < i ? "good" : "plain", firstBy: e.id }))) };
+    const list = rankItem("rcv", roster, [set]);
+    expect(list.map((x) => x.pr)).toEqual([95, 85, 75, 65, 55, 45, 35, 25, 15, 5]);
+    expect(list.map((x) => x.level)).toEqual([3, 3, 2, 2, 2, 2, 2, 2, 1, 1]);
+    const lv = levelsOf(roster, [set]);
+    expect([lv("p9", "rcv"), lv("p0", "rcv"), lv("p9", "blk")]).toEqual([3, 1, 0]);
+  });
+
+  it("攻擊和舉球的打下率，發球得分不算", () => {
+    const roster = ["a", "b", "s1", "s2"].map((id) => ({ id }));
+    expect(rankItem("atk", roster, sets)[0]).toMatchObject({ id: "a", text: "38%（3／8）", rank: 1 });
+    expect(rankItem("set", roster, sets).map((x) => [x.id, x.text])).toEqual([["s2", "67%（2／3）"], ["s1", "20%（1／5）"]]);
+    expect(rankItem("iq", roster, sets)).toEqual([]);
   });
 });

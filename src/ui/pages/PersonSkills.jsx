@@ -1,5 +1,5 @@
 import { C } from "../../foundation/constants.js";
-import { ABILITIES, abilityOf, levelOf } from "../../domain/team/ability.js";
+import { ABILITIES, abilityOf } from "../../domain/team/ability.js";
 import { serveOf, receiveOf, spikeOf, settingOf, steadyRank } from "../../domain/match/skill.js";
 import { btn, title, hint, pick } from "../theme.js";
 import { Level } from "../components/Level.jsx";
@@ -38,11 +38,11 @@ function Lines({ label, list, nameOf, tail }) {
   );
 }
 
-export function PersonSkills({ e, roster, sets, onPatch, onItem }) {
+export function PersonSkills({ e, roster, sets, levelOf, onPatch, onItem }) {
   const nameOf = (id) => (roster.find((x) => x.id === id) || {}).name || "已刪除的球員";
   const level = (k) => (
-    <button onClick={() => onItem(k)} aria-label={`去評${abilityOf(k).name}`} style={{ ...btn, border: "none", background: "none", padding: 0 }}>
-      <Level v={levelOf(e, k)} />
+    <button onClick={() => onItem(k)} aria-label={`看${abilityOf(k).name}排名`} style={{ ...btn, border: "none", background: "none", padding: 0 }}>
+      <Level v={levelOf(e.id, k)} />
     </button>
   );
   const serve = serveOf(e.id, sets);
@@ -72,7 +72,7 @@ export function PersonSkills({ e, roster, sets, onPatch, onItem }) {
         {!setting.team.total && !setting.setters.length && <div style={hint}>還沒有資料。</div>}
       </>
     ),
-    iq: <div style={{ fontSize: 14 }}>{levelOf(e, "iq") ? abilityOf("iq").levels[3 - levelOf(e, "iq")] : "還不確定。"}</div>,
+    iq: <div style={hint}>還沒有算法，先當作不確定。</div>,
     std: steady.length === 0 ? <div style={hint}>還沒有比賽記錄。</div> : (
       <ol aria-label="比賽穩定度排名" style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {steady.map((x) => (
@@ -103,9 +103,9 @@ export function PersonSkills({ e, roster, sets, onPatch, onItem }) {
       )))}
       <div className="flex gap-1 flex-wrap" style={{ borderTop: `1px solid ${C.edge}`, paddingTop: 12 }}>
         {ABILITIES.filter((a) => !ORDER.includes(a.k)).map((a) => (
-          <button key={a.k} onClick={() => onItem(a.k)} aria-label={`去評${a.name}`} className="flex items-center gap-1"
+          <button key={a.k} onClick={() => onItem(a.k)} aria-label={`看${a.name}排名`} className="flex items-center gap-1"
             style={{ ...btn, padding: "4px 5px 4px 10px" }}>
-            {a.name}<Level v={levelOf(e, a.k)} />
+            {a.name}<Level v={levelOf(e.id, a.k)} />
           </button>
         ))}
       </div>

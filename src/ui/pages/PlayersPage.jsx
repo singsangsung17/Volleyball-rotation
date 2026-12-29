@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { C } from "../../foundation/constants.js";
+import { levelsOf } from "../../domain/match/rating.js";
 import { btn, primary, card, field, title, hint, pick } from "../theme.js";
 import { PlayerForm } from "../components/PlayerForm.jsx";
 import { PersonView } from "./PersonView.jsx";
@@ -13,7 +14,8 @@ export function PlayersPage({ roster, sets, games, zoneOf, onAdd, onAddNames, on
   const [bulk, setBulk] = useState("");
   const [view, setView] = useState("person");
   const [who, setWho] = useState(null);
-  const [item, setItem] = useState("rcv");
+  const [item, setItem] = useState("srv");
+  const levelOf = levelsOf(roster, sets);
   const full = roster.length >= LIMIT;
   const addNames = () => { onAddNames(bulk); setBulk(""); };
   const openPerson = (id) => { setWho(id); setView("person"); };
@@ -47,11 +49,11 @@ export function PlayersPage({ roster, sets, games, zoneOf, onAdd, onAddNames, on
         {roster.length === 0 ? <div style={hint}>還沒有球員，先在上面新增。</div> : (
           <>
             {view === "person" && (
-              <PersonView roster={roster} sets={sets} games={games} who={who} setWho={setWho} zoneOf={zoneOf}
+              <PersonView roster={roster} sets={sets} levelOf={levelOf} games={games} who={who} setWho={setWho} zoneOf={zoneOf}
                 onPatch={onPatch} onRemove={onRemove} onItem={openItem} />
             )}
-            {view === "ability" && <AbilityView key={item} roster={roster} item={item} setItem={setItem} onPatch={onPatch} />}
-            {view === "position" && <PositionView roster={roster} onItem={openItem} onPerson={openPerson} />}
+            {view === "ability" && <AbilityView roster={roster} sets={sets} item={item} setItem={setItem} onPerson={openPerson} />}
+            {view === "position" && <PositionView roster={roster} levelOf={levelOf} onItem={openItem} onPerson={openPerson} />}
           </>
         )}
       </div>

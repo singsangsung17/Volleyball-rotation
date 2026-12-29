@@ -107,37 +107,56 @@ describe("看人、看項目、看位置", () => {
     fireEvent.change(screen.getAllByLabelText("第一志願")[1], { target: { value: wish1 } });
     press("存起來");
   };
-  const rate = (name, item, level) => fireEvent.click(within(screen.getByRole("group", { name: `${name}的${item}` })).getByRole("button", { name: level }));
   const rowNames = () => screen.getAllByRole("button", { name: /^看 / }).map((b) => b.getAttribute("aria-label").slice(2));
 
-  it("看項目評的，看位置照強、普通、不確定、弱排，也存得起來", async () => {
-    await makeTeam();
-    ["甲", "乙", "丙", "丁"].forEach((n) => edit(n, "攔中"));
+  it("看項目照比賽數據排，沒有數據的在後面，沒有算法的說清楚；看位置跟著用", async () => {
+    await startSet();
+    for (const [name, how] of [["甲", "直接得分"], ["甲", "破壞一傳"]]) { press("我們打下的"); press(name); press(how); }
+    press("我們送的");
+    press("乙");
+    press("發球失誤");
+    for (const [name, how] of [["乙", "到位"], ["丙", "不到位"], ["丁", "沒接起來"]]) {
+      press("被打下的");
+      press("乙");
+      fireEvent.click(within(screen.getByRole("group", { name: `${name}接發` })).getByRole("button", { name: how }));
+    }
+    press("結束並存檔");
+    press("還沒打完，確定結束");
+    press("① 球員");
+    ["甲", "乙", "丙", "丁"].forEach((n) => edit(n, "自由"));
     press("看項目");
+    const items = [...screen.getByRole("group", { name: "選一個項目" }).children].map((x) => x.textContent);
+    expect(items).toEqual(["發球", "接發球", "攻擊", "舉球", "比賽穩定度", "防守", "觀念與跑位", "處理球", "後排攻擊", "攔網", "腳步"]);
+    press("接發球");
+    const rows = () => [...screen.getByRole("list").children].map((x) => x.textContent);
+    expect(rows().slice(0, 2)).toEqual(["1乙100%（1／1）・PR 83強", "2丙0%（0／1）・PR 33普通"]);
+    expect(rows()[3]).toContain("還沒有比賽數據");
+    expect(screen.queryByRole("button", { name: "強" })).toBe(null);
     press("攔網");
-    expect(screen.queryByRole("group", { name: "戊的攔網" })).toBe(null);
-    press("也列出其他 3 個人");
-    expect(screen.getByRole("group", { name: "戊的攔網" })).toBeTruthy();
-    rate("甲", "攔網", "弱");
-    rate("乙", "攔網", "普通");
-    rate("丁", "攔網", "強");
+    expect(screen.getByText("這一項還沒有算法，先當作不確定。")).toBeTruthy();
     press("看位置");
-    press(/^攔中/);
-    expect(rowNames()).toEqual(["丁", "乙", "丙", "甲"]);
-    expect(screen.getByText("攔網還有 1 個人不確定。")).toBeTruthy();
-    press("去填");
-    rate("甲", "攔網", "不確定");
-    press("腳步");
-    rate("丙", "腳步", "強");
-    press("看位置");
-    press(/^攔中/);
-    press("先比腳步");
-    expect(rowNames()[0]).toBe("丙");
-    press("看 丙");
-    expect(button("編輯 丙")).toBeTruthy();
+    press(/^自由/);
+    expect(rowNames()[0]).toBe("乙");
+    expect(screen.getByText(/接發球還有 1 個人沒有比賽數據/)).toBeTruthy();
+  });
+
+  it("改名字，不能重複，以前的比賽結果也跟著改", async () => {
+    await startSet();
+    press("我們打下的");
+    press("甲");
+    press("沒破壞");
+    press("結束並存檔");
+    press("還沒打完，確定結束");
+    press("① 球員");
+    press("改 甲 的名字");
+    fill("新的名字", "乙");
+    expect(screen.getByRole("alert").textContent).toBe("已經有「乙」了");
+    fill("新的名字", "甲甲");
+    press("改好了");
+    expect(button("改 甲甲 的名字")).toBeTruthy();
     await flush(900);
-    const roster = saved().teams.find((x) => x.name === "新隊").roster;
-    expect(roster.slice(0, 4).map((e) => e.ability)).toEqual([{}, { blk: 2 }, { ftw: 3 }, { blk: 3 }]);
+    expect(Object.values(saved().sets[0].names)).toContain("甲甲");
+    expect(Object.values(saved().sets[0].names)).not.toContain("甲");
   });
 
   it("看人算得出比賽結果，跟記的一樣", async () => {
@@ -212,6 +231,23 @@ describe("看人、看項目、看位置", () => {
 });
 
 describe("排陣容", () => {
+  it("沒選陣形會提醒，選了就不提醒；自由球員和場上的人不會重複", async () => {
+    await makeTeam();
+    press("② 陣容");
+    expect(screen.getByRole("note").textContent).toContain("先選陣形，再排人");
+    press("4-2 兩邊");
+    expect(screen.queryByRole("note")).toBe(null);
+    await flush(900);
+    await fillCourt();
+    press("② 陣容");
+    const box = screen.getAllByRole("combobox").find((x) => x.textContent.includes("未指定"));
+    expect([...box.options].map((o) => o.textContent)).toEqual(["未指定（圖上顯示 L）", "庚"]);
+    fireEvent.change(box, { target: { value: box.options[1].value } });
+    fireEvent.pointerDown(document.querySelectorAll('button[style*="absolute"]')[0]);
+    fireEvent.pointerUp(document.querySelectorAll('button[style*="absolute"]')[0]);
+    expect(screen.getByText("沒有其他球員可以排了")).toBeTruthy();
+  });
+
   const tapZone = (n) => {
     const b = screen.getAllByRole("button").find((x) => x.firstChild && x.firstChild.textContent === String(n) && x.style.position === "absolute");
     fireEvent.pointerDown(b, { clientX: 0, clientY: 0 });
