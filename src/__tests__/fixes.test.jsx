@@ -36,7 +36,8 @@ const startSet = async () => {
   press("＋ 新增比賽");
   fill(/比賽名稱/, "系際盃");
   press("建立比賽");
-  press("先發球");
+  press("我們先發球");
+  press("跟場上一樣，開始");
 };
 
 beforeEach(() => {
@@ -114,16 +115,16 @@ describe("完整測試找到的問題", () => {
     });
     press("③ 比賽");
     press(/系際盃/);
-    expect(screen.queryByRole("button", { name: "先發球" })).toBe(null);
+    expect(screen.queryByRole("button", { name: "我們先發球" })).toBe(null);
     expect(screen.getByText(/已經 2：0，我們贏了/)).toBeTruthy();
     press("還是要再記一局");
-    expect(screen.getByRole("button", { name: "先發球" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "我們先發球" })).toBeTruthy();
   });
 
   it("全隊失誤、按下有回饋、記錯前面的球可以改，重新整理後還在記分畫面而且能退", async () => {
     await startSet();
     press("我們打下的");
-    expect(screen.getByRole("status").textContent).toBe("✓ 記到了：我們打下的，1：0");
+    expect(screen.getByRole("status").textContent).toBe("我們得分，甲繼續發球");
     expect(screen.queryByRole("button", { name: "全隊" })).toBe(null);
     press("乙");
     press("不確定，下一球");
@@ -196,7 +197,8 @@ describe("完整測試找到的問題", () => {
     await flush(900);
     expect(saved().games.map((g) => [g.name, g.date, g.opponent])).toEqual([["系際盃", "2026-12-05", "資工"], ["系際盃", "2026-12-06", "電機"]]);
     press(/系際盃.*資工/);
-    press("先發球");
+    press("我們先發球");
+  press("跟場上一樣，開始");
     await flush(900);
     expect(saved().match.video).toBe("https://youtu.be/aaaaaaaaaa1");
     delete window.YT;

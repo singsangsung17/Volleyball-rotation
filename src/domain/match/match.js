@@ -216,10 +216,10 @@ export const inRally = (m) => m.input !== "quick" && ["def", "atk"].includes(m.p
 export const replay = (m, rallies, serverAt, weServe) => {
   const start = weServe === undefined ? (m.rallies.length ? m.rallies[0].serving : m.serving) : weServe;
   let us = 0, them = 0, rot = 0, serving = start, count = 0;
-  const done = rallies.map((ra) => {
+  const done = rallies.map((ra, i) => {
     const same = ra.rot === rot && ra.serving === serving;
     const before = m.input === "quick" || !serving || ra.end === "serveMiss" ? count : count + 1;
-    const row = { ...ra, rot, serving, serverId: !serving ? null : (same && ra.serverId) || serverAt(rot), serveCount: before };
+    const row = { ...ra, rot, serving, serverId: !serving ? null : (same && ra.serverId) || serverAt(rot, i, m), serveCount: before };
     if (ra.won) {
       us += 1;
       if (serving) count += 1;

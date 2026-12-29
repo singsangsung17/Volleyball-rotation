@@ -1,4 +1,5 @@
 import { summaryOf, groupOf, whoOf } from "./quick.js";
+import { courtAt, idsOf, playingAt, settersAt } from "./court.js";
 
 export const REACH_RADIUS = { 1: 11, 2: 22, 3: 27 };
 export const LIBERO_STEPS = 2;
@@ -41,22 +42,35 @@ export const spikeOf = (id, sets) => {
 const killerOf = (ra) =>
   (groupOf(ra) === "usKill" && !NOT_SET.includes(ra.end) && ra.first !== "ace" ? whoOf(ra) : null);
 
+const floors = new WeakMap();
+const floorOf = (x) => {
+  if (!floors.has(x)) {
+    floors.set(x, (x.rallies || []).map((ra, i) => {
+      const on = new Set(playingAt(x, i));
+      const killer = killerOf(ra);
+      if (killer && courtAt(x, i).includes(killer)) on.add(killer);
+      return on;
+    }));
+  }
+  return floors.get(x);
+};
+
 export const spikeRateOf = (id, sets) => {
-  const mine = sets.filter((x) => (x.court || []).includes(id)).flatMap((x) => x.rallies || []);
+  const mine = sets.filter((x) => idsOf(x).includes(id)).flatMap((x) => (x.rallies || []).filter((_, i) => floorOf(x)[i].has(id)));
   return ratio(mine.filter((ra) => killerOf(ra) === id).length, mine.length);
 };
 
 const pairs = (sets) => {
   const out = {};
-  sets.forEach((x) => (x.rallies || []).forEach((ra) => {
-    const setter = x.setters && x.setters[ra.rot];
+  sets.forEach((x) => (x.rallies || []).forEach((ra, i) => {
+    const setter = x.setters && settersAt(x, i)[ra.rot];
     if (!setter) return;
     const o = (out[setter] = out[setter] || { won: 0, kills: 0, total: 0, hitters: {} });
     o.total += 1;
     if (ra.won) o.won += 1;
     const killer = killerOf(ra);
     if (killer && killer !== setter) o.kills += 1;
-    x.court.filter((id) => id !== setter).forEach((id) => {
+    [...floorOf(x)[i]].filter((id) => id !== setter).forEach((id) => {
       const h = (o.hitters[id] = o.hitters[id] || { kill: 0, total: 0 });
       h.total += 1;
       if (id === killer) h.kill += 1;
@@ -84,7 +98,7 @@ export const steadyRank = (roster, sets) => {
   const played = roster.map((e) => ({
     id: e.id,
     gift: players[e.id] ? players[e.id].usGift.length : 0,
-    sets: sets.filter((x) => (x.court || []).includes(e.id) || x.liberoId === e.id || summaryOf(x.rallies || []).players[e.id]).length,
+    sets: sets.filter((x) => idsOf(x).includes(e.id) || x.liberoId === e.id || summaryOf(x.rallies || []).players[e.id]).length,
   })).filter((x) => x.sets > 0).sort((a, b) => a.gift - b.gift || b.sets - a.sets);
   return played.map((x) => ({ ...x, rank: played.findIndex((y) => y.gift === x.gift) + 1 }));
 };

@@ -39,6 +39,9 @@ export const lineupOf = (team) => ({
 
 export const isHeld = (match, id) => !!match && setId(match) === id;
 
+const liveBody = (match) => ({ gameId: match.gameId || null, setNo: match.setNo || null, name: match.name || "", us: match.us, them: match.them, set: setId(match) });
+export const handBody = (match) => ({ ...liveBody(match), hand: clean(match) });
+
 export const toItems = ({ teams, sets, games, match }, teamId, me) => {
   const team = teams.find((t) => t.id === teamId);
   if (!team) return null;
@@ -51,7 +54,7 @@ export const toItems = ({ teams, sets, games, match }, teamId, me) => {
   games.filter((g) => g.teamId === teamId).forEach((g) => { out[keyOf("game", g.id)] = clean(g); });
   sets.filter((x) => x.teamId === teamId && !isHeld(match, setId(x))).forEach((x) => { out[keyOf("set", setId(x))] = clean(x); });
   if (match && (!match.teamId || match.teamId === teamId)) {
-    out[keyOf("live", me.id)] = { gameId: match.gameId || null, setNo: match.setNo || null, name: match.name || "", us: match.us, them: match.them };
+    out[keyOf("live", me.id)] = liveBody(match);
   }
   return out;
 };

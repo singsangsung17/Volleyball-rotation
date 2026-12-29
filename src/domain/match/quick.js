@@ -1,4 +1,5 @@
 import { applyAction, inRally, replay, END_LABEL } from "./match.js";
+import { idsOf, shiftSubs } from "./court.js";
 
 export const TEAM = "__team";
 
@@ -32,7 +33,7 @@ export const whoOf = (ra) => {
   return null;
 };
 
-export const recordQuick = (m, end, serverId, at) => applyAction(m, { page: "quick", kind: end, won: QUICK[end].won, serverId, at });
+export const recordQuick = (m, end, serverId, at = Date.now()) => applyAction(m, { page: "quick", kind: end, won: QUICK[end].won, serverId, at });
 
 export const nameLast = (m, who) => ({
   ...m, rallies: m.rallies.map((ra, i) => (i === m.rallies.length - 1 ? { ...ra, who } : ra)),
@@ -51,9 +52,19 @@ export const markFirst = (m, first, firstBy = null) => ({
   ...m, rallies: m.rallies.map((ra, i) => (i === m.rallies.length - 1 ? { ...ra, first, ...(firstBy ? { firstBy } : {}) } : ra)),
 });
 
+export const needsName = (ra) => ra.who === undefined && !!QUICK[ra.end] && !!QUICK[ra.end].ask;
+
+export const turnText = (m, server) => {
+  const last = m.rallies[m.rallies.length - 1];
+  const who = last.won ? "我們得分" : "對方得分";
+  if (m.winner) return `${who}，這一局打完了`;
+  if (!last.won) return last.serving ? `${who}，換對方發球` : `${who}，對方繼續發球`;
+  return last.serving ? `${who}，${server}繼續發球` : `${who}，轉一格，換${server}發球`;
+};
+
 export const waitingFor = (ra) => {
   if (!ra) return null;
-  if (ra.who === undefined && QUICK[ra.end] && QUICK[ra.end].ask) return "who";
+  if (needsName(ra)) return "who";
   return ra.first === undefined ? "first" : null;
 };
 
@@ -97,7 +108,7 @@ export const keepStars = (back, now) => ({
   }),
 });
 
-export const dropRally = (m, i, serverAt) => rebuild(m, m.rallies.filter((_, j) => j !== i), serverAt);
+export const dropRally = (m, i, serverAt) => rebuild(shiftSubs(m, i, -1), m.rallies.filter((_, j) => j !== i), serverAt);
 
 export const addRally = (m, i, end, serverAt) => {
   const near = m.rallies[i - 1] || m.rallies[i] || {};
@@ -106,14 +117,15 @@ export const addRally = (m, i, end, serverAt) => {
     rot: 0, serving: null, serverId: null, serveCount: 0, marks: [], won: QUICK[end].won, end, at: near.at || null,
     touched: 0, touchers: [], blockBy: null, atkSkip: 0, ...(m.input === "quick" ? { first: "none" } : {}), ...(QUICK[end].ask ? { who: null } : {}), ...extra,
   };
-  return rebuild(m, [...m.rallies.slice(0, i), ra, ...m.rallies.slice(i)], serverAt);
+  return rebuild(shiftSubs(m, i, 1), [...m.rallies.slice(0, i), ra, ...m.rallies.slice(i)], serverAt);
 };
 
 export const flipServe = (m, serverAt) => rebuild(m, m.rallies, serverAt, !(m.rallies.length ? m.rallies[0].serving : m.serving));
 
 export const stepBack = (m, serverAt) => {
-  if (!m || (!m.rallies.length && !inRally(m))) return null;
+  if (!m || (!m.rallies.length && !inRally(m) && !(m.subs || []).length)) return null;
   if (inRally(m)) return { label: "這一球", run: () => replay(m, m.rallies, serverAt) };
+  if (m.subs && m.subs.some((s) => s.at === m.rallies.length)) return { label: "換人", run: () => ({ ...m, subs: m.subs.slice(0, -1) }) };
   const at = m.rallies.length - 1;
   const last = m.rallies[at];
   const without = (key) => ({ ...m, rallies: m.rallies.map((ra, i) => (i === at ? Object.fromEntries(Object.entries(ra).filter(([k]) => !key.includes(k))) : ra)) });
@@ -125,6 +137,7 @@ export const stepBack = (m, serverAt) => {
 export const reopenSet = (x, serverAt) => replay({
   name: x.name, gameId: x.gameId, setNo: x.setNo, input: x.input, target: x.target, teamId: x.teamId,
   ...(x.video ? { video: x.video } : {}), startedAt: x.startedAt, court: x.court, setters: x.setters,
+  ...(x.subs ? { subs: x.subs } : {}), ...(x.libs ? { libs: x.libs, liberoId: x.liberoId } : {}),
   serving: true, rallies: x.rallies,
 }, x.rallies, serverAt);
 
@@ -151,7 +164,7 @@ export const playerRecord = (id, sets) => {
     const [kill, gift, lost] = [p.usKill.length, p.usGift.length, p.themKill.length];
     return { sets: list.length, kill, gift, net: kill - gift, lost };
   };
-  const mine = sets.filter((x) => (x.court || []).includes(id) || x.liberoId === id || summaryOf(x.rallies || []).players[id]);
+  const mine = sets.filter((x) => idsOf(x).includes(id) || x.liberoId === id || summaryOf(x.rallies || []).players[id]);
   const byGame = [...new Set(mine.map((x) => x.gameId))]
     .map((gameId) => ({ gameId, ...tally(mine.filter((x) => x.gameId === gameId)) }));
   return { total: tally(mine), games: byGame };

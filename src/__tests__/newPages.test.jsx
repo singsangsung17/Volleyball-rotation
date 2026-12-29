@@ -36,7 +36,8 @@ const startSet = async () => {
   press("＋ 新增比賽");
   fill(/比賽名稱/, "系際盃");
   press("建立比賽");
-  press("先發球");
+  press("我們先發球");
+  press("跟場上一樣，開始");
 };
 
 beforeEach(() => {
@@ -327,7 +328,7 @@ describe("開比賽", () => {
     expect(screen.getByLabelText("比賽種類").value).toBe("練習賽");
     fill(/比賽名稱/, "系際盃");
     press("建立比賽");
-    expect(screen.queryByRole("button", { name: "先發球" })).toBe(null);
+    expect(screen.queryByRole("button", { name: "我們先發球" })).toBe(null);
     expect(button("去排陣容")).toBeTruthy();
   });
 });
@@ -379,5 +380,92 @@ describe("按兩下記分", () => {
     expect(button("撿到").disabled).toBe(true);
     press("存起來，看結果");
     expect(screen.getByLabelText("局數").textContent).toBe("1：0");
+  });
+});
+
+describe("現場記分", () => {
+  const status = () => screen.getByRole("status").textContent;
+
+  it("開始前先對場上六個人，沒選誰先發球不能開始", async () => {
+    await makeTeam();
+    await fillCourt();
+    await flush(900);
+    const d = saved();
+    const t = d.teams.find((x) => x.name === "新隊");
+    t.liberoId = t.roster[6].id;
+    t.roster[1].libero = true;
+    t.roster[4].libero = true;
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(d));
+    cleanup();
+    await openApp();
+    press("③ 比賽");
+    press("＋ 新增比賽");
+    fill(/比賽名稱/, "系際盃");
+    press("建立比賽");
+    expect(button("先選誰先發球").disabled).toBe(true);
+    expect([...screen.getByLabelText("場上六個人").children].map((x) => x.textContent)).toEqual(["丁", "丙", "乙", "戊", "己", "甲"]);
+    press("我們先接發");
+    expect(screen.getByText(/換右上角的乙發球/)).toBeTruthy();
+    press("我們先發球");
+    expect(screen.getByText(/右下角的甲第一個發球。自由球員庚替乙、戊，一開始會先替戊上場/)).toBeTruthy();
+    press("打到 15 分");
+    press("跟場上一樣，開始");
+    await flush(900);
+    expect(saved().match).toMatchObject({ target: 15, serving: true, libs: [1, 4], liberoId: t.liberoId });
+  });
+
+  it("先跳過可以一直記下去，之後再補是誰；退回去會再問一次", async () => {
+    await startSet();
+    press("我們打下的");
+    expect(status()).toBe("我們得分，甲繼續發球");
+    press("先跳過，記下一球");
+    expect(screen.queryByText("誰打下的？")).toBe(null);
+    press(/^← 上一步/);
+    expect(screen.getByText("誰打下的？")).toBeTruthy();
+    press("先跳過，記下一球");
+    press("難球");
+    expect(status()).toBe("對方得分，換對方發球");
+    expect(screen.getByText("等一下補：2 球")).toBeTruthy();
+    press("先跳過，記下一球");
+    press("撿到");
+    expect(status()).toBe("我們得分，轉一格，換乙發球");
+    press("先跳過，記下一球");
+    expect(screen.getByText(/還有 2 球沒點是誰/)).toBeTruthy();
+    press("改第 1 球");
+    fireEvent.change(screen.getByLabelText("第 1 球是誰"), { target: { value: screen.getByRole("option", { name: "丙" }).value } });
+    expect(screen.getByText(/還有 1 球沒點是誰/)).toBeTruthy();
+  });
+
+  it("換人：發球的人跟著換，存得起來，按錯可以拿掉，重新打開還在", async () => {
+    await startSet();
+    press("撿到");
+    press("先跳過，記下一球");
+    press("換人");
+    press("甲下去");
+    press("庚上來");
+    press("庚 換 甲");
+    expect(status()).toBe("✓ 庚 換 甲，庚發球");
+    press("我們打下的");
+    expect(status()).toBe("我們得分，庚繼續發球");
+    press("庚");
+    press("直接得分");
+    await flush(900);
+    const [a, g] = ["甲", "庚"].map((n) => saved().teams.find((x) => x.name === "新隊").roster.find((e) => e.name === n).id);
+    expect(saved().match.subs).toEqual([{ at: 1, slot: 0, in: g }]);
+    expect(saved().match.rallies.map((r) => r.serverId)).toEqual([a, g]);
+    cleanup();
+    await openApp();
+    expect(screen.getByText("換人：庚 換 甲")).toBeTruthy();
+    press("拿掉換人：庚 換 甲");
+    expect(screen.queryByText("換人：庚 換 甲")).toBe(null);
+    await flush(900);
+    expect(saved().match.rallies.map((r) => r.serverId)).toEqual([a, a]);
+    press(/^← 上一步/);
+    press("結束並存檔");
+    press("還沒打完，確定結束");
+    await flush(900);
+    expect(saved().sets[0]).toMatchObject({ us: 2, subs: [{ at: 1, slot: 0, in: g }] });
+    press("打開第 1 局來改");
+    expect(screen.getByText("換人：庚 換 甲")).toBeTruthy();
   });
 });
