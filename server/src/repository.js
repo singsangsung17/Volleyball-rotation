@@ -1,4 +1,4 @@
-import { hashOf, teamToRows, teamFromRows, setToRows, setFromRows } from "./mapping.js";
+import { hashOf, teamToRows, teamFromRows, setToRows, setFromRows, gameToRow, gameFromRow } from "./mapping.js";
 
 const CHUNK = 500;
 
@@ -38,6 +38,7 @@ export class SaveRepository {
       const players = groupBy(await all("SELECT * FROM player ORDER BY team_id, seq"), "team_id");
       const slots = groupBy(await all("SELECT * FROM lineup_slot ORDER BY team_id, zone"), "team_id");
       const anchors = groupBy(await all("SELECT * FROM anchor_point"), "team_id");
+      const games = await all("SELECT *, DATE_FORMAT(game_date, '%Y-%m-%d') AS game_date FROM game ORDER BY seq");
       const sets = await all("SELECT * FROM game_set ORDER BY seq");
       const names = groupBy(await all("SELECT * FROM set_player"), "set_id");
       const rallies = groupBy(await all("SELECT * FROM rally ORDER BY set_id, seq"), "set_id");
@@ -54,6 +55,7 @@ export class SaveRepository {
         activeId: state.active_team_id,
         match: live ? build(live) : null,
         sets: sets.filter((s) => !s.is_live).map(build),
+        games: games.map(gameFromRow),
       };
     } finally {
       await cx.query("ROLLBACK").catch(() => {});
@@ -70,6 +72,8 @@ export class SaveRepository {
       if (state && onlyIfEmpty) throw new AlreadySaved();
       if (state && state.save_version > data.v) throw new VersionConflict();
       await this.saveTeams(cx, data.teams);
+      await cx.query("DELETE FROM game");
+      await insertAll(cx, "game", (data.games || []).map(gameToRow));
       await this.saveSets(cx, data.sets || [], data.match || null);
       await cx.query(
         "INSERT INTO app_state (id, save_version, active_team_id) VALUES (1, ?, ?) AS n "

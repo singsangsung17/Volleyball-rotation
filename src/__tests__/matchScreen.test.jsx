@@ -14,7 +14,7 @@ const VIEW_H = 1480;
 const makeSave = () => {
   const roster = NAMES.map((name, i) => ({ id: `p${i + 1}`, name, role: PRESETS[MODE][i], libero: false }));
   return {
-    v: STORAGE_V, activeId: "t1", match: null, sets: [],
+    v: STORAGE_V, activeId: "t1", match: null, sets: [], games: [],
     teams: [{
       id: "t1", name: "測試隊", roster, court: roster.map((e) => e.id), mode: MODE, slotRot: 0,
       pri: {}, backMode: "def", tweaks: {}, liberoId: null, recvMode: "R5",
@@ -26,13 +26,20 @@ const makeSave = () => {
 const openMatch = async () => {
   const view = render(<RotationBoard />);
   await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-  press("② 比賽");
+  press("③ 比賽");
   return view;
 };
 
 const button = (name) => screen.getByRole("button", { name });
 const press = (name) => fireEvent.click(button(name));
 const pause = (ms) => act(() => { vi.advanceTimersByTime(ms); });
+const startDraw = (serve, name = "練習賽") => {
+  press("＋ 新增比賽");
+  fireEvent.change(screen.getByLabelText(/比賽名稱/), { target: { value: name } });
+  press("建立比賽");
+  press("用畫的");
+  press(serve);
+};
 const settle = () => pause(420);
 const undoButton = () => screen.getByRole("button", { name: /^← / });
 const courts = () => [...document.querySelectorAll("svg")];
@@ -89,11 +96,11 @@ afterEach(() => {
 describe("開始一場比賽", () => {
   it.each([["先發球", 0], ["先接發球", 1]])("%s：記錄畫面的站位和全圖第一輪一樣", async (start, scene) => {
     await openMatch();
-    press("③ 全圖");
+    press("④ 全圖");
     const want = spotsOf(courts()[scene]);
     expect(Object.keys(want).sort()).toEqual([...NAMES].sort());
-    press("② 比賽");
-    press(start);
+    press("③ 比賽");
+    startDraw(start);
     expect(spotsOf(courts()[0])).toEqual(want);
   });
 });
@@ -120,7 +127,7 @@ describe("上一步", () => {
 
   it("記 5 球再按上一步，比分、輪轉和發球權都退回第 4 球", async () => {
     await openMatch();
-    press("先接發球");
+    startDraw("先接發球");
     expect(recordFive()).toEqual([
       "0:0 R1 對方發球", "1:0 R2 我方發球", "1:1 R2 對方發球",
       "2:1 R3 我方發球", "2:2 R3 對方發球", "3:2 R4 我方發球",
@@ -133,7 +140,7 @@ describe("上一步", () => {
 
   it("一直按上一步，每一球都照順序退，退到開頭就不能再按", async () => {
     await openMatch();
-    press("先接發球");
+    startDraw("先接發球");
     const seen = recordFive();
     const back = [status()];
     while (!undoButton().disabled) {
@@ -146,13 +153,13 @@ describe("上一步", () => {
 
   it("退回以後改記別的結果，從退回的那一球接著算", async () => {
     await openMatch();
-    press("先接發球");
+    startDraw("先接發球");
     recordFive();
     fireEvent.click(undoButton());
     drawOn("乙", "slash");
     settle();
     expect(status()).toBe("2:3 R3 對方發球");
-    press("戰報");
+    press("畫記分析 (1)");
     press("記錄中");
     expect(screen.getByText("共 5 球・2 得 3 失")).toBeTruthy();
   });
@@ -169,7 +176,7 @@ describe("在球場上畫記號", () => {
 
   it("接發畫圈：先顯示接起，記號停一下才進到攻擊", async () => {
     await openMatch();
-    press("先接發球");
+    startDraw("先接發球");
     drawOn("甲", "circle");
     expect(screen.getByText("○ 接起", { selector: "span" })).toBeTruthy();
     expect(markCount(courts()[0])).toBe(1);
@@ -182,7 +189,7 @@ describe("在球場上畫記號", () => {
 
   it("接發畫斜線：對方得分，留在接發", async () => {
     await openMatch();
-    press("先接發球");
+    startDraw("先接發球");
     drawOn("甲", "slash");
     expect(screen.getByText("✕ 失誤", { selector: "span" })).toBeTruthy();
     settle();
@@ -196,7 +203,7 @@ describe("在球場上畫記號", () => {
     ["slash", "recv", "0:1 R1 對方發球"],
   ])("攻擊畫 %s：到 %s，比分輪轉是 %s", async (shape, page, want) => {
     await openMatch();
-    press("先接發球");
+    startDraw("先接發球");
     drawOn("甲", "circle");
     settle();
     drawOn("乙", shape);
@@ -207,7 +214,7 @@ describe("在球場上畫記號", () => {
 
   it("攻擊的記號沒畫在球員身上：提醒，而且不記", async () => {
     await openMatch();
-    press("先接發球");
+    startDraw("先接發球");
     drawOn("甲", "circle");
     settle();
     draw(courts()[0], "circle", [0.5, 0.9]);
@@ -219,7 +226,7 @@ describe("在球場上畫記號", () => {
 
   it("接發頁打勾，看不出是什麼：可以按下面的按鈕指定", async () => {
     await openMatch();
-    press("先接發球");
+    startDraw("先接發球");
     expect(button("○ 接起").disabled).toBe(true);
     drawOn("甲", "tick");
     expect(screen.getByText("看不出畫的是什麼，按下面的按鈕指定")).toBeTruthy();
@@ -232,7 +239,7 @@ describe("在球場上畫記號", () => {
 
   it("防守碰到網子畫圈：算攔網 touch，留在防守", async () => {
     await openMatch();
-    press("先發球");
+    startDraw("先發球");
     press("成功");
     draw(courts()[1], "circle", [0.5, 0.05]);
     expect(screen.getByText("○ 攔網 touch")).toBeTruthy();
@@ -244,7 +251,7 @@ describe("在球場上畫記號", () => {
 
   it("防守碰到網子打勾：算攔網得分", async () => {
     await openMatch();
-    press("先發球");
+    startDraw("先發球");
     press("成功");
     draw(courts()[1], "tick", [0.5, 0.05]);
     expect(screen.getByText("✓ 攔網得分")).toBeTruthy();
@@ -256,7 +263,7 @@ describe("在球場上畫記號", () => {
 
 describe("看統計", () => {
   const recordSet = () => {
-    press("先接發球");
+    startDraw("先接發球");
     drawOn("甲", "circle");
     settle();
     drawOn("乙", "tick");
@@ -272,11 +279,11 @@ describe("看統計", () => {
 
   const openReport = async () => {
     await openMatch();
-    fireEvent.change(screen.getByPlaceholderText("比賽名稱（不填就用今天日期）"), { target: { value: "練習賽" } });
     recordSet();
     expect(status()).toBe("2:3 R3 對方發球");
     press("結束並存檔");
-    press("戰報 (1)");
+    press("還沒打完，確定結束");
+    press("畫記分析 (1)");
   };
 
   it("結束並存檔以後，戰報的總數、得失分原因都跟記的一樣", async () => {
@@ -336,7 +343,7 @@ describe("看統計", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(900); });
     cleanup();
     await openMatch();
-    press("戰報 (1)");
+    press("畫記分析 (1)");
     expect(screen.getByText("共 5 球・2 得 3 失")).toBeTruthy();
     expect(button(/練習賽/)).toBeTruthy();
   });

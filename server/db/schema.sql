@@ -20,6 +20,10 @@ CREATE TABLE IF NOT EXISTS player (
   name VARCHAR(255) NOT NULL,
   role VARCHAR(16) NOT NULL,
   is_libero BOOLEAN NULL,
+  first_wish VARCHAR(16) NULL,
+  second_wish VARCHAR(16) NULL,
+  height_cm SMALLINT NULL,
+  hand VARCHAR(8) NULL,
   back_position VARCHAR(16) NULL,
   extra JSON NULL,
   PRIMARY KEY (team_id, id),
@@ -48,10 +52,27 @@ CREATE TABLE IF NOT EXISTS anchor_point (
   CONSTRAINT fk_anchor_team FOREIGN KEY (team_id) REFERENCES team (id) ON DELETE CASCADE
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
 
+CREATE TABLE IF NOT EXISTS game (
+  id VARCHAR(64) NOT NULL PRIMARY KEY,
+  seq INT NOT NULL,
+  team_id VARCHAR(64) NULL,
+  name VARCHAR(255) NOT NULL,
+  game_date DATE NOT NULL,
+  opponent VARCHAR(255) NOT NULL,
+  kind VARCHAR(32) NOT NULL,
+  best_of SMALLINT NOT NULL,
+  extra JSON NULL,
+  KEY idx_game_team (team_id)
+) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
+
 CREATE TABLE IF NOT EXISTS game_set (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   seq INT NOT NULL,
   is_live BOOLEAN NOT NULL,
+  game_id VARCHAR(64) NULL,
+  set_no SMALLINT NULL,
+  target_score SMALLINT NULL,
+  input_mode VARCHAR(8) NULL,
   team_id VARCHAR(64) NULL,
   team_name VARCHAR(255) NULL,
   name VARCHAR(255) NULL,
@@ -62,7 +83,8 @@ CREATE TABLE IF NOT EXISTS game_set (
   live_state JSON NULL,
   extra JSON NULL,
   content_hash CHAR(64) NOT NULL,
-  KEY idx_set_team (team_id)
+  KEY idx_set_team (team_id),
+  KEY idx_set_game (game_id)
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
 
 CREATE TABLE IF NOT EXISTS set_player (
@@ -82,6 +104,8 @@ CREATE TABLE IF NOT EXISTS rally (
   serve_count INT NULL,
   we_won BOOLEAN NOT NULL,
   end_reason VARCHAR(32) NULL,
+  key_player_id VARCHAR(64) NULL,
+  key_player_asked BOOLEAN NOT NULL,
   ended_at BIGINT NULL,
   block_touches INT NULL,
   block_player_id VARCHAR(64) NULL,

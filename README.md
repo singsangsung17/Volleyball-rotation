@@ -1,6 +1,8 @@
 # 排球輪轉板
 
-給排球隊用的輪轉與站位工具。排好場上六個人、選一種攻守模式（4-2 舉砲中、4-2 舉中砲、4-2 兩邊、5-1 單舉、6-2），就能看到六輪在發球、接發、防守時每個人該站哪裡，並自動檢查接發站位是否合法。也可以在定點頁微調每個站位、在比賽時用手畫記號記錄每一球，最後輸出整張輪轉表圖片。
+給排球隊用的輪轉與站位工具。排好場上六個人、選一種攻守模式（4-2 舉砲中、4-2 舉中砲、4-2 兩邊、5-1 單舉、6-2），就能看到六輪在發球、接發、防守時每個人該站哪裡，並自動檢查接發站位是否合法。也可以在定點頁微調每個站位，最後輸出整張輪轉表圖片。
+
+使用順序：建立隊伍、輸入球員資料、排陣容、新增比賽（名稱、日期、第幾局必填）、記分、看分數丟在哪。記分有兩種：「按兩下」選怎麼得分或失分再點一個名字；「用畫的」一下一下畫記號。
 
 線上網址：https://volleyball-rotation-azure.vercel.app/
 
@@ -58,10 +60,10 @@ docker compose exec mysql mysql --default-character-set=utf8mb4 -u volleyball -p
 
 | 資料夾 | Layer | Package | 內容 |
 |---|---|---|---|
-| `src/ui/`、`src/App.jsx` | 人機互動層 | 畫面 | 畫面元件（`components/Court.jsx`、`components/CourtEditor.jsx`）與主畫面 `App.jsx` |
+| `src/ui/`、`src/App.jsx` | 人機互動層 | 畫面 | 畫面元件（`components/Court.jsx`、`components/CourtEditor.jsx`）、新的頁面（`pages/`：球員、比賽、記分、結果）與主畫面 `App.jsx` |
 | `src/domain/team/` | 問題領域層 | 隊伍與陣容 | 模式與位置表、切換模式、團隊預設值（`team.js`）；定點（`anchors.js`） |
 | `src/domain/rotation/` | 問題領域層 | 輪轉站位 | 輪轉、站位計算、合法性檢查（`rotation.js`） |
-| `src/domain/match/` | 問題領域層 | 比賽記錄 | 比賽記錄與統計（`match.js`）、手勢辨識（`gesture.js`） |
+| `src/domain/match/` | 問題領域層 | 比賽記錄 | 比賽和局（`game.js`）、按兩下記分和結果統計（`quick.js`）、用畫的記分與統計（`match.js`）、手勢辨識（`gesture.js`） |
 | `src/data/` | 資料管理層 | 資料存取 | 存檔讀寫與舊版存檔升級（`storage.js`）、跟後端同步（`remote.js`） |
 | `server/` | 後端 | 後端 | API（`app.js`）、存檔與資料表互轉（`mapping.js`）、讀寫 MySQL（`repository.js`）、資料表（`db/schema.sql`） |
 | `src/foundation/` | 基礎層 | 基礎 | 共用常數：角色、模式、號位、顏色、字型（`constants.js`） |
@@ -70,7 +72,7 @@ docker compose exec mysql mysql --default-character-set=utf8mb4 -u volleyball -p
 
 ## 資料存在哪裡
 
-**線上網址和 `npm run dev`**：所有資料（團隊、名單、定點、比賽記錄）都存在瀏覽器的 localStorage，**每台裝置、每個瀏覽器各自一份**，不會上傳到任何伺服器，也不會在裝置之間同步。清除瀏覽器的網站資料、或使用無痕模式，資料就會消失。
+**線上網址和 `npm run dev`**：所有資料（隊伍、球員、定點、比賽記錄）都存在瀏覽器的 localStorage，**每台裝置、每個瀏覽器各自一份**，不會上傳到任何伺服器，也不會在裝置之間同步。清除瀏覽器的網站資料、或使用無痕模式，資料就會消失。
 
 **用 container 跑的時候**：瀏覽器照樣存一份，另外同步一份進 MySQL。
 

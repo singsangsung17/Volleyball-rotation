@@ -14208,6 +14208,7 @@ exports[`g. upgradeSave > 沒有 v 的舊存檔升級到 STORAGE_V，且至少�
 {
   "activeId": null,
   "anchors": undefined,
+  "games": [],
   "match": null,
   "recvMode": undefined,
   "roleMap": null,
@@ -15691,6 +15692,6 @@ exports[`g. upgradeSave > 沒有 v 的舊存檔升級到 STORAGE_V，且至少�
       ],
     },
   ],
-  "v": 18,
+  "v": 19,
 }
 `;

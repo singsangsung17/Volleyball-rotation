@@ -55,7 +55,7 @@ describe("bug 2：位置錯誤警告要跟著微調即時更新", () => {
 describe("bug 3：選團隊畫面的說明文字", () => {
   it("說明定點是每隊一份，不再寫全部團隊共用", () => {
     const html = renderToStaticMarkup(<RotationBoard />);
-    expect(html).toContain("每個團隊有自己的隊員名單、輪轉順序與定點。點兩下團隊名稱可改名。");
+    expect(html).toContain("每支隊伍有自己的球員名單、輪轉順序與定點。點兩下隊伍名稱可改名。");
     expect(html).not.toContain("全部團隊共用");
   });
 });

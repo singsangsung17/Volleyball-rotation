@@ -12,10 +12,11 @@ const rest = (obj, known) => {
 };
 
 const TEAM_KEYS = ["id", "name", "mode", "slotRot", "backMode", "recvMode", "liberoId", "pri", "tweaks", "roster", "court", "anchors"];
-const PLAYER_KEYS = ["id", "name", "role", "libero", "back"];
-const SET_KEYS = ["teamId", "teamName", "name", "us", "them", "rallies", "startedAt", "endedAt", "names"];
-const LIVE_KEYS = ["name", "us", "them", "rallies", "startedAt"];
-const RALLY_KEYS = ["rot", "serving", "serverId", "serveCount", "marks", "won", "end", "at", "touched", "blockBy", "atkSkip"];
+const PLAYER_KEYS = ["id", "name", "role", "libero", "back", "wish1", "wish2", "height", "hand"];
+const GAME_KEYS = ["id", "teamId", "name", "date", "opponent", "kind", "bestOf"];
+const SET_KEYS = ["gameId", "setNo", "target", "input", "teamId", "teamName", "name", "us", "them", "rallies", "startedAt", "endedAt", "names"];
+const LIVE_KEYS = ["gameId", "setNo", "target", "input", "teamId", "name", "us", "them", "rallies", "startedAt"];
+const RALLY_KEYS = ["rot", "serving", "serverId", "serveCount", "marks", "won", "end", "who", "at", "touched", "blockBy", "atkSkip"];
 const MARK_KEYS = ["src", "kind", "dir", "playerId", "x", "y"];
 
 const anchorRows = (teamId, anchors) => {
@@ -56,7 +57,7 @@ export const teamToRows = (t, seq) => {
     },
     players: roster.map((e, i) => ({
       team_id: t.id, id: e.id, seq: i, name: e.name || "", role: e.role || "",
-      is_libero: bool(e.libero), back_position: nn(e.back), extra: rest(e, PLAYER_KEYS),
+      is_libero: bool(e.libero), first_wish: nn(e.wish1), second_wish: nn(e.wish2), height_cm: nn(e.height), hand: nn(e.hand), back_position: nn(e.back), extra: rest(e, PLAYER_KEYS),
     })),
     slots: (t.court || []).map((id, i) => ({
       team_id: t.id, zone: i + 1, player_id: ids.has(id) ? id : null,
@@ -82,14 +83,25 @@ export const teamFromRows = ({ team, players, slots, anchors }) => defined({
   tweaks: opt(parse(team.tweaks)),
   roster: players.map((p) => defined({
     ...(parse(p.extra) || {}), id: p.id, name: p.name, role: p.role, libero: flag(p.is_libero), back: opt(p.back_position),
+    wish1: opt(p.first_wish), wish2: opt(p.second_wish), height: opt(p.height_cm), hand: opt(p.hand),
   })),
   court: slots.map((s) => s.player_id),
   anchors: anchorsFrom(anchors),
 });
 
+export const gameToRow = (g, seq) => ({
+  id: g.id, seq, team_id: nn(g.teamId), name: g.name || "", game_date: g.date, opponent: g.opponent || "",
+  kind: g.kind || "", best_of: g.bestOf || 1, extra: rest(g, GAME_KEYS),
+});
+
+export const gameFromRow = (r) => ({
+  ...(parse(r.extra) || {}), id: r.id, teamId: r.team_id, name: r.name, date: r.game_date, opponent: r.opponent, kind: r.kind, bestOf: r.best_of,
+});
+
 export const setToRows = (s, seq, live = false) => ({
   set: {
-    seq, is_live: live, team_id: live ? null : nn(s.teamId), team_name: live ? null : nn(s.teamName),
+    seq, is_live: live, game_id: nn(s.gameId), set_no: nn(s.setNo), target_score: nn(s.target), input_mode: nn(s.input),
+    team_id: nn(s.teamId), team_name: live ? null : nn(s.teamName),
     name: nn(s.name), our_score: s.us || 0, their_score: s.them || 0,
     started_at: nn(s.startedAt), ended_at: live ? null : nn(s.endedAt),
     live_state: live ? rest(s, LIVE_KEYS) : null, extra: live ? null : rest(s, SET_KEYS), content_hash: hashOf(s),
@@ -97,7 +109,7 @@ export const setToRows = (s, seq, live = false) => ({
   names: live ? [] : Object.entries(s.names || {}).map(([player_id, name]) => ({ player_id, name: name || "" })),
   rallies: (s.rallies || []).map((ra, i) => ({
     seq: i, rotation: ra.rot || 0, we_serve: !!ra.serving, server_player_id: nn(ra.serverId), serve_count: nn(ra.serveCount),
-    we_won: !!ra.won, end_reason: nn(ra.end), ended_at: nn(ra.at), block_touches: nn(ra.touched),
+    we_won: !!ra.won, end_reason: nn(ra.end), key_player_id: nn(ra.who), key_player_asked: ra.who !== undefined, ended_at: nn(ra.at), block_touches: nn(ra.touched),
     block_player_id: nn(ra.blockBy), attack_skips: nn(ra.atkSkip), extra: rest(ra, RALLY_KEYS),
   })),
   marks: (s.rallies || []).flatMap((ra, i) => (ra.marks || []).map((mk, j) => ({
@@ -112,21 +124,24 @@ export const setFromRows = ({ set, names, rallies, marks }) => {
     ...(parse(m.extra) || {}), kind: m.kind, x: opt(m.x), y: opt(m.y), dir: m.direction, src: m.phase, playerId: m.player_id,
   })));
   const common = {
+    gameId: opt(set.game_id), setNo: opt(set.set_no), target: opt(set.target_score), input: opt(set.input_mode),
     name: set.name, us: set.our_score, them: set.their_score, startedAt: set.started_at,
     rallies: rallies.map((r) => defined({
       ...(parse(r.extra) || {}), rot: r.rotation, serving: !!r.we_serve, serverId: r.server_player_id,
-      serveCount: opt(r.serve_count), marks: byRally[r.seq] || [], won: !!r.we_won, end: r.end_reason, at: r.ended_at,
+      serveCount: opt(r.serve_count), marks: byRally[r.seq] || [], won: !!r.we_won, end: r.end_reason, who: r.key_player_asked ? r.key_player_id : undefined, at: r.ended_at,
       touched: opt(r.block_touches), blockBy: r.block_player_id, atkSkip: opt(r.attack_skips),
     })),
   };
-  if (set.is_live) return { ...(parse(set.live_state) || {}), ...common };
-  return {
+  if (set.is_live) return defined({ ...(parse(set.live_state) || {}), ...common, teamId: opt(set.team_id) });
+  return defined({
     ...(parse(set.extra) || {}), ...common, teamId: set.team_id, teamName: set.team_name, endedAt: set.ended_at,
     names: Object.fromEntries(names.map((n) => [n.player_id, n.name])),
-  };
+  });
 };
 
 export const isSave = (d) =>
   !!d && typeof d === "object" && Number.isInteger(d.v) && Array.isArray(d.teams)
   && d.teams.every((t) => t && typeof t.id === "string")
-  && (d.sets === undefined || d.sets === null || (Array.isArray(d.sets) && d.sets.every((s) => s && typeof s === "object")));
+  && (d.sets === undefined || d.sets === null || (Array.isArray(d.sets) && d.sets.every((s) => s && typeof s === "object")))
+  && (d.games === undefined || (Array.isArray(d.games)
+    && d.games.every((g) => g && typeof g.id === "string" && /^\d{4}-\d{2}-\d{2}$/.test(g.date))));

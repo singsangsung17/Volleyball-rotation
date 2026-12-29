@@ -26,16 +26,19 @@ export const slotRoleAt = (seq, zoneIdx, rot) => seq[(zoneIdx + (rot || 0)) % 6]
 
 // 沒有存檔時的起始團隊
 export const DEFAULT_TEAMS = [{
-  id: "t-giants",
-  name: "小巨人",
+  id: "t-demo",
+  name: "示範隊",
   mode: null,
   anchors: JSON.parse(JSON.stringify(DEFAULT_ANCHORS)),
   recvMode: "R5",
   court: [...EMPTY_COURT],
-  roster: ["安", "佾", "羊", "蓁", "宋", "妙", "張", "邱"].map((n, i) => ({
-    id: "g" + (i + 1), name: n, role: "", libero: false,
+  roster: ["小安", "小琪", "小雨", "小晴", "小葵", "小恩", "小柔", "小嵐"].map((n, i) => ({
+    id: "d" + (i + 1), name: n, role: "", libero: false,
   })),
 }];
+export const newPlayer = (fields = {}) => ({
+  id: uid("m"), name: "", role: "", wish1: "", wish2: "", height: null, hand: "", ...fields,
+});
 // 後排依位置固定防守位置（可改；設為 null 即不套用）
 export const DEFAULT_ROLE_MAP = { 攔中: "L", 副攻: "L", 大砲: "C", 舉球: "R", 自由: null };
 

@@ -7,6 +7,7 @@
 export const END_LABEL = {
   ace: "Ace", oppMiss: "對方失誤", atkPoint: "攻擊得分", blockPoint: "攔網得分",
   serveMiss: "發球失誤", recvMiss: "接發失誤", defMiss: "防守失誤", atkMiss: "攻擊失誤",
+  usKill: "我們打下的", usUnsure: "不知道怎麼得的", usGift: "我們送的", themKill: "被打下的", themUnsure: "不知道怎麼丟的",
   blockOut: "攔網出界", blockMiss: "攔網失分", netTouch: "觸網", overLine: "越界",
 };
 export const WIN_ENDS = ["ace", "oppMiss", "atkPoint", "blockPoint"];
@@ -128,8 +129,8 @@ export function labelOf(a) {
 }
 
 const SET_TARGET = 25;
-const setWinner = (us, them) => {
-  const done = (a, b) => a >= SET_TARGET && a - b >= 2;
+const setWinner = (us, them, target = SET_TARGET) => {
+  const done = (a, b) => a >= target && a - b >= 2;
   return done(us, them) ? "us" : done(them, us) ? "them" : null;
 };
 
@@ -158,7 +159,13 @@ export function applyAction(m, act) {
     n.ovBack = null; // 臨時換位只在這一球有效
   };
 
-  if (act.page === "serve") {
+  if (act.page === "quick") {
+    if (m.serving) n.serveCount = m.serveCount + 1;
+    n.serverId = m.serving ? act.serverId || null : null;
+    if (act.won) winRally(); else loseRally();
+    endRally(act.won, act.kind);
+    n.page = "quick";
+  } else if (act.page === "serve") {
     n.serveCount = m.serveCount + 1;
     n.serverId = act.serverId;
     if (act.kind === "miss") { loseRally(); endRally(false, "serveMiss"); n.page = "recv"; }
@@ -199,7 +206,7 @@ export function applyAction(m, act) {
       else { loseRally(); endRally(false, "atkMiss"); n.page = "recv"; }
     }
   }
-  n.winner = setWinner(n.us, n.them);
+  n.winner = setWinner(n.us, n.them, m.target || SET_TARGET);
   if (n.winner) n.page = "done";
   return n;
 }

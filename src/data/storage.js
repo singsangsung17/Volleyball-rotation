@@ -1,10 +1,11 @@
 import { MODE_KEYS, MODE_VARIANTS } from "../foundation/constants.js";
 import { normalizeAnchors, defAnchors } from "../domain/team/anchors.js";
 import { DEFAULT_TEAMS, DEFAULT_ROLE_MAP } from "../domain/team/team.js";
+import { gamesFromSets } from "../domain/match/game.js";
 import { SYNC_ENABLED, createRemote } from "./remote.js";
 
 export const STORAGE_KEY = "volley-squad-v1";
-export const STORAGE_V = 18; // 每次改變存檔結構就 +1，並在 MIGRATIONS 補一步
+export const STORAGE_V = 19; // 每次改變存檔結構就 +1，並在 MIGRATIONS 補一步
 
 /* ---- 存檔位置 ----------------------------------------------------------
    Claude 內建環境有 window.storage（每位使用者各自一份，預設 shared=false）。
@@ -150,8 +151,9 @@ const MIGRATIONS = {
       })),
     };
   },
+  18: (d) => ({ ...d, ...gamesFromSets(d.sets, d.match, d.activeId) }),
   // 下次改結構時照這個形狀往下加：
-  // 18: (d) => ({ ...d, 新欄位: 預設值 }),
+  // 19: (d) => ({ ...d, 新欄位: 預設值 }),
 };
 
 
@@ -204,8 +206,8 @@ export const BACKUP_APP = "volleyball-rotation";
 const NOT_BACKUP = "這不是排球輪轉板的備份檔";
 const TOO_NEW = "備份檔版本比目前程式新，請先更新網頁";
 
-export const buildBackup = ({ teams, activeId, match, sets }, now = new Date()) =>
-  JSON.stringify({ app: BACKUP_APP, v: STORAGE_V, exportedAt: now.toISOString(), teams, activeId, match, sets });
+export const buildBackup = ({ teams, activeId, match, sets, games }, now = new Date()) =>
+  JSON.stringify({ app: BACKUP_APP, v: STORAGE_V, exportedAt: now.toISOString(), teams, activeId, match, sets, games });
 
 export const backupFileName = (now = new Date()) => {
   const p = (n) => String(n).padStart(2, "0");
@@ -223,9 +225,9 @@ export const parseBackup = (text) => {
   return { ok: true, data };
 };
 
-export const writeSave = async ({ teams, activeId, match, sets }) => {
+export const writeSave = async ({ teams, activeId, match, sets, games }) => {
   try {
-    return !!(await store.set(STORAGE_KEY, JSON.stringify({ v: STORAGE_V, teams, activeId, match, sets })));
+    return !!(await store.set(STORAGE_KEY, JSON.stringify({ v: STORAGE_V, teams, activeId, match, sets, games })));
   } catch {
     return false;
   }

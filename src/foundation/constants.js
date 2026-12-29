@@ -28,7 +28,7 @@ export const MODE_LABEL = {
 };
 export const MODE_DESC = {
   "砲中(雙)": "兩位舉球，輪到前排的那位負責舉球，後排的那位負責防守；攻擊手是大砲×2、攔中×2。發球順序是 舉球→大砲→攔中。",
-  "中砲(雙)": "跟 4-2 舉砲中 同一批人，只有輪轉順序不同：發球順序是 舉球→攔中→大砲。防守站位與 4-2 舉砲中 相同；接發定點目前兩個模式共用同一組。",
+  "中砲(雙)": "跟 4-2 舉砲中 同一批人，只有輪轉順序不同：發球順序是 舉球→攔中→大砲。防守站位與 4-2 舉砲中 相同；接發定點目前兩個陣形共用同一組。",
   "砲背(雙)": "兩位舉球，輪到前排的那位負責舉球，後排的那位負責防守；攻擊手是大砲×2、副攻×2。",
   "砲中背(雙)": "兩位舉球，只有後排的那位負責舉球，前排的那位改當副攻進攻；前排永遠有三位攻擊手。",
   單舉: "一位舉球打滿六輪；舉球在後排時前排有三位攻擊手。",
@@ -44,9 +44,9 @@ export const FRONT = [4, 3, 2]; // 左4 中3 右2
 export const BACK = [5, 6, 1];  // 左5 中6 右1
 export const ZONE_NAME = { 1: "右後・先發球", 2: "右前", 3: "中前", 4: "左前", 5: "左後", 6: "中後" };
 export const C = {
-  paper: "#E7E3D9", dot: "#C6C0B0", court: "#DAB596", courtDeep: "#CDA889",
-  line: "#F6F1E8", ink: "#221D17", red: "#C4402B", blue: "#4C9FD4",
-  panel: "#FBF9F5", edge: "#D8D2C4", muted: "#7B7365", warn: "#B5552F", green: "#4F8A3F",
+  paper: "#F3F5F8", dot: "#DCE1E8", court: "#DAB596", courtDeep: "#CDA889",
+  line: "#F6F1E8", ink: "#1B2430", red: "#C4402B", blue: "#4C9FD4",
+  panel: "#FFFFFF", edge: "#D9DFE7", muted: "#5F6B7A", warn: "#B5552F", green: "#4F8A3F",
   back: "#C9DCE4",
 };
 export const FONT = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif';

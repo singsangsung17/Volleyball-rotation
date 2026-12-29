@@ -189,6 +189,11 @@ function frontByRole(occ, set, mode) {
 // keepServer＝1號位那位還在場上（他剛發完球，整個回合都留著），自由球員不會替他
 const liberoIn = (e, pos, keepServer) => !!(e && e.libero) && BACK.includes(pos) && !(keepServer && pos === 1);
 
+export const onCourt = (lineup, r, weServe) => {
+  const occ = occupancy(lineup, r);
+  return [4, 3, 2, 5, 6, 1].map((pos) => ({ pos, e: occ[pos], lib: liberoIn(occ[pos], pos, weServe) }));
+};
+
 // 站位解析：{ok, spots:[{pos, e, xy, lib}]} 或 {ok:false, reason}
 export function formation(lineup, r, sceneId, A, recvMode, pri, backMode, weServe, ovBack, teamMode) {
   if (lineup.length !== 6 || lineup.some((e) => !e)) return { ok: false, reason: "有格子還沒排位置" };

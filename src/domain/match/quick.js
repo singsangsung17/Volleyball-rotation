@@ -1,0 +1,71 @@
+import { applyAction } from "./match.js";
+
+export const QUICK = {
+  usKill: { won: true, label: "我們打下的", ask: "誰打下的？" },
+  oppMiss: { won: true, label: "對方送的", ask: null },
+  usUnsure: { won: true, label: "不知道怎麼得的", ask: null },
+  usGift: { won: false, label: "我們送的", ask: "誰失誤？" },
+  themKill: { won: false, label: "被打下的", ask: "在誰那裡丟的？" },
+  themUnsure: { won: false, label: "不知道怎麼丟的", ask: null },
+};
+export const QUICK_WIN = ["usKill", "oppMiss", "usUnsure"];
+export const QUICK_LOSE = ["usGift", "themKill", "themUnsure"];
+
+const GROUP_OF = {
+  usKill: "usKill", ace: "usKill", atkPoint: "usKill", blockPoint: "usKill",
+  oppMiss: "oppMiss",
+  usGift: "usGift", serveMiss: "usGift", atkMiss: "usGift", netTouch: "usGift", overLine: "usGift",
+  themKill: "themKill", recvMiss: "themKill", defMiss: "themKill", blockOut: "themKill", blockMiss: "themKill",
+};
+export const groupOf = (ra) => GROUP_OF[ra.end] || (ra.won ? "usUnsure" : "themUnsure");
+
+export const whoOf = (ra) => {
+  if (ra.who) return ra.who;
+  if (["ace", "serveMiss"].includes(ra.end)) return ra.serverId || null;
+  if (["blockPoint", "blockOut", "blockMiss", "netTouch", "overLine"].includes(ra.end)) return ra.blockBy || null;
+  if (["atkPoint", "atkMiss", "recvMiss", "defMiss"].includes(ra.end)) {
+    const mk = (ra.marks || []).slice(-1)[0];
+    return (mk && mk.playerId) || null;
+  }
+  return null;
+};
+
+export const recordQuick = (m, end, serverId, at) => applyAction(m, { page: "quick", kind: end, won: QUICK[end].won, serverId, at });
+
+export const nameLast = (m, who) => ({
+  ...m, rallies: m.rallies.map((ra, i) => (i === m.rallies.length - 1 ? { ...ra, who } : ra)),
+});
+
+export const summaryOf = (rallies) => {
+  const groups = { usKill: [], oppMiss: [], usUnsure: [], usGift: [], themKill: [], themUnsure: [] };
+  const rots = Array.from({ length: 6 }, () => ({ won: 0, lost: 0 }));
+  const players = {};
+  rallies.forEach((ra, i) => {
+    const g = groupOf(ra);
+    groups[g].push(i);
+    rots[ra.rot][ra.won ? "won" : "lost"] += 1;
+    if (!["usKill", "usGift", "themKill"].includes(g)) return;
+    const id = whoOf(ra) || "__none";
+    players[id] = players[id] || { usKill: [], usGift: [], themKill: [] };
+    players[id][g].push(i);
+  });
+  const us = rallies.filter((ra) => ra.won).length;
+  return { groups, rots, players, us, them: rallies.length - us, total: rallies.length };
+};
+
+export const conclusionOf = (s) => {
+  if (!s.total) return "";
+  const { usGift, themKill, themUnsure } = s.groups;
+  const lost = s.them;
+  if (!lost) return "這個範圍沒有失分。";
+  const known = lost - themUnsure.length;
+  if (known * 2 < lost) return `失 ${lost} 分，超過一半不知道怎麼丟的，還看不出原因。`;
+  const main = usGift.length === themKill.length
+    ? `自己送的和被打下的一樣多，各 ${usGift.length} 分。`
+    : usGift.length > themKill.length
+      ? `失分最多的是自己送的：失 ${lost} 分，其中 ${usGift.length} 分是自己送的。`
+      : `失分最多的是被打下的：失 ${lost} 分，其中 ${themKill.length} 分是被打下的。`;
+  const gap = s.rots.map((r, i) => ({ r: i + 1, d: r.lost - r.won })).sort((a, b) => b.d - a.d)[0];
+  return gap.d > 0 ? `${main}第 ${gap.r} 輪輸最多，淨輸 ${gap.d} 分。` : main;
+};
+
