@@ -11,7 +11,7 @@ import { share, freshLive } from "./data/share.js";
 import { SYNC_ENABLED } from "./data/remote.js";
 import { setId, putTeams, putSets, putGames } from "./data/shareItems.js";
 import { newGame, videoFor, countedSets } from "./domain/match/game.js";
-import { QUICK, TEAM, firstChoices, changeRally, starRally, keepStars, dropRally, addRally, flipServe, stepBack, reopenSet, recordQuick, nameLast, markFirst, waitingFor, rankPlayers, turnText } from "./domain/match/quick.js";
+import { QUICK, TEAM, firstChoices, changeRally, starRally, keepStars, dropRally, addRally, flipServe, stepBack, reopenSet, recordQuick, nameLast, markFirst, waitingFor, needsName, rankPlayers, turnText } from "./domain/match/quick.js";
 import { addSub, dropSub, entriesAt, idsOf, serverOn } from "./domain/match/court.js";
 import { stampClip, resumeAt, alignSets } from "./domain/match/video.js";
 import { AnchorPage } from "./ui/pages/AnchorPage.jsx";
@@ -23,6 +23,9 @@ import { PlayersPage } from "./ui/pages/PlayersPage.jsx";
 import { GamesPage } from "./ui/pages/GamesPage.jsx";
 import { QuickRecord } from "./ui/pages/QuickRecord.jsx";
 import { RallyList } from "./ui/pages/RallyList.jsx";
+import { FixForm, FixedNote } from "./ui/pages/FixForm.jsx";
+import { EndCheck, NameLater } from "./ui/pages/EndCheck.jsx";
+import { applyFix, fixText } from "./domain/match/fix.js";
 import { SubForm } from "./ui/pages/SubForm.jsx";
 import { useAwake } from "./ui/awake.js";
 import { SharePanel } from "./ui/pages/SharePanel.jsx";
@@ -86,6 +89,9 @@ export default function RotationBoard() {
   const [said, setSaid] = useState(null);
   const [skipAt, setSkipAt] = useState(null);
   const [subbing, setSubbing] = useState(false);
+  const [fixing, setFixing] = useState(false);
+  const [fixed, setFixed] = useState(null);
+  const [asking, setAsking] = useState(null);
   const [ink, setInk] = useState(null);         // { dir, pts } 目前這一筆
   const [pending, setPending] = useState(null); // 已辨識、正在顯示確認的記號
   const [note, setNote] = useState("");
@@ -400,6 +406,8 @@ export default function RotationBoard() {
     setSaid(null);
     setSkipAt(null);
     setSubbing(false);
+    setFixing(false);
+    setFixed(null);
     setEndArmed(null);
     setMatch(m);
     setMView("live");
@@ -423,6 +431,8 @@ export default function RotationBoard() {
     setSaid(null);
     setSkipAt(null);
     setSubbing(false);
+    setFixing(false);
+    setFixed(null);
     setEndArmed(null);
     setMatch({
       name: game.name, gameId: game.id, setNo, input, target, teamId: activeId, ...(videoFor(game, setNo) ? { video: videoFor(game, setNo) } : {}),
@@ -480,6 +490,16 @@ export default function RotationBoard() {
     setEndArmed(null);
     tell({ rallies: [] }, `✓ ${personName(id)} 換 ${out.name || "？"}${next.serving ? `，${serverName(next)}發球` : ""}`);
   };
+  const fixTo = (ops) => {
+    remember("照場上改");
+    const next = applyFix(match, ops);
+    setMatch(next);
+    setSaid(null);
+    setSkipAt(next.rallies.length);
+    setSubbing(false);
+    setEndArmed(null);
+    setFixed(fixText(match, ops));
+  };
   const unswap = (k) => {
     const next = dropSub(match, k);
     if (!next) return false;
@@ -498,6 +518,7 @@ export default function RotationBoard() {
   const actRef = useRef(act);
   useEffect(() => { actRef.current = act; });
   useAwake(tab === "match" && mView === "live" && matchHere && !match.winner);
+  const showFix = !!fixed || (fixing && !!match && !inRally(match));
   const showSub = subbing && !!match && !inRally(match) && match.page !== "done";
   const undoAll = () => { setInk(null); setPending(null); setNote(""); setBFlash(null); };
   // 結束時把這一局收進清單，統計才看得到歷史
@@ -516,11 +537,19 @@ export default function RotationBoard() {
       }]);
     }
     if (match) setOpenGame(match.gameId);
+    const later = !!match && match.rallies.some(needsName);
+    if (later) setAsking({ id: setId(match), saved: true });
     setMatch(null);
     setHist([]);
+    setSubbing(false);
+    setFixing(false);
+    setFixed(null);
     setEndArmed(null);
-    setMView("games");
+    setMView(later ? "names" : "games");
   };
+  const nameSet = asking ? sets.find((x) => x.teamId === activeId && setId(x) === asking.id) : null;
+  const nameIn = (idx, ri, who) => guardSet(idx, () => setSets((S) => S.map((x, i) => (i === idx
+    ? { ...x, rallies: x.rallies.map((ra, j) => (j === ri ? { ...ra, who } : ra)) } : x))));
   const askEnd = (key, run) => () => {
     if (match.winner || !match.rallies.length || endArmed === key) run();
     else setEndArmed(key);
@@ -532,7 +561,9 @@ export default function RotationBoard() {
     const back = hist.length ? keepStars(hist[hist.length - 1].m, match) : derived.run();
     setMatch(back);
     setSubbing(false);
-    setSkipAt(null);
+    setFixing(false);
+    setFixed(null);
+    setSkipAt(fixed ? back.rallies.length : null);
     setHist((H) => H.slice(0, -1));
     setSaid((S) => ({ n: (S ? S.n : 0) + 1, text: `← 退回了「${undoLabel}」，現在 ${back.us}：${back.them}`, tone: C.ink }));
   };
@@ -543,6 +574,8 @@ export default function RotationBoard() {
     setSaid(null);
     setSkipAt(null);
     setSubbing(false);
+    setFixing(false);
+    setFixed(null);
     setEndArmed(null);
     setMatch(reopenSet(x, serverOn));
     setSets((S) => S.filter((_, i) => i !== idx));
@@ -1291,7 +1324,11 @@ export default function RotationBoard() {
             ))}
           </div>
 
-          {(mView === "games" || (mView === "live" && !(match && matchHere)) || (mView === "report" && !drawnCount)) && (
+          {mView === "names" && nameSet && (
+            <NameLater key={asking.id} set={nameSet} roster={roster} saved={asking.saved} onClose={() => { setAsking(null); setMView("games"); }}
+              onWho={(ri, who) => nameIn(sets.indexOf(nameSet), ri, who)} />
+          )}
+          {(mView === "games" || (mView === "names" && !nameSet) || (mView === "live" && !(match && matchHere)) || (mView === "report" && !drawnCount)) && (
             <GamesPage key={team.id} team={team} games={games} sets={sets} match={match} openId={openGame} setOpenId={setOpenGame}
               onCreate={(f) => { const g = newGame(activeId, f); setGames((G) => [...G, g]); setOpenGame(g.id); }}
               sign={(kind, id) => {
@@ -1316,8 +1353,8 @@ export default function RotationBoard() {
               onAlign={(idx, ri, clip, sec, length) => guardSet(idx, () => setSets((S) => alignSets(S, { idx, ri, clip, sec, length },
                 (x) => videoFor(games.find((g) => g.id === x.gameId) || {}, x.setNo) || x.video || "", (x) => may("set", setId(x)))))}
               onStar={(idx, ri) => guardSet(idx, () => setSets((S) => S.map((x, i) => (i === idx ? { ...x, rallies: starRally(x.rallies, ri) } : x))))}
-              onWho={(idx, ri, who) => guardSet(idx, () => setSets((S) => S.map((x, i) => (i === idx
-                ? { ...x, rallies: x.rallies.map((ra, j) => (j === ri ? { ...ra, who } : ra)) } : x))))} />
+              onNames={(idx) => { setAsking({ id: setId(sets[idx]), saved: false }); setMView("names"); }}
+              onWho={nameIn} />
           )}
 
           {mView === "live" && match && matchHere && (
@@ -1350,8 +1387,9 @@ export default function RotationBoard() {
                 </div>
                 )}
                 <div className="flex gap-1 flex-wrap">
-                  {match.input !== "quick" && mReady && !inRally(match) && match.page !== "done" && !showSub && (
+                  {match.input !== "quick" && mReady && !inRally(match) && match.page !== "done" && !showSub && !showFix && (<>
                     <button onClick={() => { undoAll(); setSubbing(true); }} style={{ ...btn, padding: "4px 9px" }}>換人</button>
+                    <button onClick={() => { undoAll(); setFixing(true); }} style={{ ...btn, padding: "4px 9px" }}>比分不對</button></>
                   )}
                   {match.input !== "quick" && <button onClick={() => { setInk(null); setPending(null); setBFlash(null); undo(); }}
                     disabled={!undoLabel}
@@ -1362,10 +1400,10 @@ export default function RotationBoard() {
                     style={{ ...btn, padding: "4px 9px", ...(endArmed === "drop" ? { background: C.red, color: C.paper } : {}) }}>
                     {endArmed === "drop" ? `確定不要這 ${match.rallies.length} 球` : "重新開始"}
                   </button>
-                  <button onClick={askEnd("finish", finishMatch)}
+                  {match.page !== "done" && <button onClick={askEnd("finish", finishMatch)}
                     style={{ ...btn, padding: "4px 9px", color: C.warn, ...(endArmed === "finish" ? { background: C.ink, color: C.paper } : {}) }}>
                     {endArmed === "finish" ? "還沒打完，確定結束" : "結束並存檔"}
-                  </button>
+                  </button>}
                   {canHand && match.page !== "done" && (
                     <button disabled={handing || inRally(match)} onClick={handOver} style={{ ...btn, padding: "4px 9px", opacity: handing || inRally(match) ? 0.4 : 1 }}>{handing ? "交出去中…" : "交給別人記"}</button>
                   )}
@@ -1386,28 +1424,27 @@ export default function RotationBoard() {
                 <div style={{ fontSize: 12, color: C.warn }}>名單有異動，這場記錄無法繼續。請按「結束」重開一場。</div>
               )}
 
-              {mReady && showSub && (
+              {mReady && showSub && !showFix && (
                 <SubForm match={match} roster={roster} liberoId={mLiberoId} onSwap={swapIn} onClose={() => setSubbing(false)} />
               )}
 
-              {mReady && !showSub && match.input === "quick" && (
+              {mReady && !showSub && !showFix && match.input === "quick" && match.page !== "done" && (
                 <QuickRecord match={match} lineupAt={(i) => entriesAt(match, i, byId)} liberoId={mLiberoId} roster={roster} server={server}
-                  skipped={skipped} onSkip={quickSkip} onSub={() => setSubbing(true)} said={said} undoLabel={undoLabel}
-                  onResult={quickResult} onWho={quickWho} onFirst={quickFirst} onUndo={undo} onFinish={finishMatch} onStar={star} />
+                  skipped={skipped} onSkip={quickSkip} onSub={() => setSubbing(true)} said={said} undoLabel={undoLabel} onFix={() => setFixing(true)}
+                  onResult={quickResult} onWho={quickWho} onFirst={quickFirst} onUndo={undo} onStar={star} />
               )}
 
-              {mReady && match.input !== "quick" && match.page === "done" && (
-                <div>
-                  <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 4 }}>
-                    {match.winner === "us" ? "我方獲勝" : "對方獲勝"}
-                  </div>
-                  <div style={{ fontSize: 12, color: C.muted, lineHeight: 1.9 }}>
-                    共 {match.rallies.length} 球。按「結束並存檔」，再開下一局。
-                  </div>
-                </div>
+              {mReady && fixing && !fixed && !inRally(match) && (
+                <FixForm match={match} roster={roster} onFix={fixTo} onClose={() => setFixing(false)} />
+              )}
+              {mReady && fixed && (
+                <FixedNote match={match} server={server ? server.name || "？" : "？"} lines={fixed} onUndo={undo} onGo={() => { setFixed(null); setFixing(false); }} />
+              )}
+              {mReady && !showFix && match.page === "done" && (
+                <EndCheck match={match} undoLabel={undoLabel} onSave={finishMatch} onFix={() => setFixing(true)} onUndo={undo} />
               )}
 
-              {mReady && !showSub && match.input !== "quick" && match.page !== "done" && (
+              {mReady && !showSub && !showFix && match.input !== "quick" && match.page !== "done" && (
                 <div className="flex items-baseline gap-2" style={{ marginBottom: 8 }}>
                   <span style={{ fontSize: 24, fontWeight: 800, letterSpacing: "0.05em" }}>
                     {{ serve: "發球", def: "防守", atk: "攻擊", recv: "接發" }[match.page]}
@@ -1423,7 +1460,7 @@ export default function RotationBoard() {
                 </div>
               )}
 
-              {mReady && !showSub && match.page === "serve" && (() => {
+              {mReady && !showSub && !showFix && match.page === "serve" && (() => {
                 const fm = mForm("serve");
                 return (
                   <div>
@@ -1444,7 +1481,7 @@ export default function RotationBoard() {
                 );
               })()}
 
-              {mReady && !showSub && (match.page === "def" || match.page === "recv" || match.page === "atk") && (() => {
+              {mReady && !showSub && !showFix && (match.page === "def" || match.page === "recv" || match.page === "atk") && (() => {
                 const isDef = match.page === "def";
                 const isAtk = match.page === "atk";
                 const kinds = isAtk
@@ -1724,7 +1761,7 @@ export default function RotationBoard() {
                 );
               })()}
 
-              {mReady && (
+              {mReady && !showFix && (
                 <RallyList key={match.startedAt} match={match} roster={roster} busy={inRally(match) || !!pending || !!bFlash}
                   onStar={star} onUnswap={unswap}
                   onChange={(i, f) => amend(`改第 ${i + 1} 球`, changeRally(match, i, f, serverOn))}

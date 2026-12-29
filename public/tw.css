@@ -554,6 +554,10 @@ video {
   display: none;
 }
 
+.\!fixed {
+  position: fixed !important;
+}
+
 .fixed {
   position: fixed;
 }

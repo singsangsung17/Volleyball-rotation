@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { C, MODE_LABEL } from "../../foundation/constants.js";
 import { GAME_KINDS, BEST_OF, BEST_LABEL, dateOf, gameProblem, setProblem, setsOf, nextSetNo, targetOf, gameScore, videoFor, countedSets } from "../../domain/match/game.js";
+import { needsName } from "../../domain/match/quick.js";
 import { setId } from "../../data/shareItems.js";
 import { btn, primary, card, field, title, hint, pick } from "../theme.js";
 import { onCourt } from "../../domain/rotation/rotation.js";
@@ -162,7 +163,7 @@ function Lives({ list, free, busy, onGrab }) {
   )));
 }
 
-export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreate, onPatch, onRemove, onStart, onResume, onLineup, onRemoveSet, onWho, onStar, onImport, onReopen, canReopen, onAlign, sign = () => null, may = () => true, lives = [], hand = null, busy = false, onGrab, onTakeBack }) {
+export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreate, onPatch, onRemove, onStart, onResume, onLineup, onRemoveSet, onWho, onStar, onImport, onReopen, onNames, canReopen, onAlign, sign = () => null, may = () => true, lives = [], hand = null, busy = false, onGrab, onTakeBack }) {
   const [creating, setCreating] = useState(false);
   const [importing, setImporting] = useState(false);
   const [told, setTold] = useState(null);
@@ -221,6 +222,9 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
                 {sign("set", setId(x)) && <span style={{ display: "block" }}>{signText(sign("set", setId(x)))}</span>}
                 {twin(x) && <span style={{ display: "block", fontWeight: 700 }}>{counted.includes(x) ? "這一局有兩份以上，用球數最多的這一份算" : "這一份不算進比分和數據"}</span>}
               </span>
+              {canReopen(x) && may("set", setId(x)) && x.rallies.some(needsName) && (
+                <button onClick={() => onNames(x._i)} aria-label={`補第 ${x.setNo} 局是誰`} style={btn}>補是誰（{x.rallies.filter(needsName).length} 球）</button>
+              )}
               {!match && canReopen(x) && may("set", setId(x)) && <button onClick={() => onReopen(x._i)} aria-label={`打開第 ${x.setNo} 局來改`} style={btn}>打開來改</button>}
               {may("set", setId(x)) && (
                 <button onClick={confirm(`s${x._i}`, () => onRemoveSet(x._i))} aria-label={`刪除第 ${x.setNo} 局`} style={danger(`s${x._i}`)}>
