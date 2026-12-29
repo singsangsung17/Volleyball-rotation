@@ -72,14 +72,20 @@ export function Court({ spots, ball, size = 96, fluid, svgRef, onDown, labels, f
             onPointerDown={onDown ? (ev) => onDown(ev, s.key != null ? s.key : s.pos) : undefined}
             style={{ cursor: onDown ? "grab" : "default" }}>
             <circle cx={toPx(s.xy[0])} cy={toPy(s.xy[1])} r={labels ? r + 1 : r}
-              fill={s.lib ? C.ink : labels ? C.panel : rowColor && BACK.includes(s.pos) ? C.back : C.court}
+              fill={s.lib || s.strong ? C.ink : labels ? C.panel : rowColor && BACK.includes(s.pos) ? C.back : C.court}
               stroke={isSetter ? C.red : labels ? C.ink : "none"} strokeWidth="1.4" />
             <text x={toPx(s.xy[0])} y={toPy(s.xy[1]) + 3.4} textAnchor="middle"
               fontSize={labels ? (String(label).length > 1 ? 6.5 : 8) : String(label).length > 1 ? 8 : 10}
               fontFamily={s.lib ? MONO : FONT}
-              fontWeight={s.lib ? 800 : 600} fill={s.lib ? C.paper : ghost ? C.muted : C.ink}>
+              fontWeight={s.lib ? 800 : 600} fill={s.lib || s.strong ? C.paper : ghost ? C.muted : C.ink}>
               {label}
             </text>
+            {s.badge && (
+              <g>
+                <circle cx={toPx(s.xy[0]) - 7.5} cy={toPy(s.xy[1]) - 7.5} r="3.8" fill={C.blue} />
+                <text x={toPx(s.xy[0]) - 7.5} y={toPy(s.xy[1]) - 5.6} textAnchor="middle" fontSize="5.4" fontWeight="800" fontFamily={MONO} fill="#fff">{s.badge}</text>
+              </g>
+            )}
           </g>
         );
       })}

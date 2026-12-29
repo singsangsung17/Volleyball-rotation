@@ -1,7 +1,7 @@
 import { useState, useMemo, useRef, useEffect } from "react";
-import { ROLE_LIST, MODE_VARIANTS, MODE_KEYS, MODE_ORDER, MODE_LABEL, MODE_DESC, MODE_TURN, ROLE_ABBR, RECV_N, FRONT, BACK, ZONE_NAME, C, FONT, MONO, VB_H, BALL_X } from "./foundation/constants.js";
-import { DEFAULT_ANCHORS, DEF_MAP, anchorsOf, defAnchors } from "./domain/team/anchors.js";
-import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, backConflicts, fillSlots, occupancy, roleTagsAt, formation, checkLegal, setterPos, SCENES, recvZoneLabels, DEF_VAR_NAME, MODE_RECV_POS, anchorSetKeys } from "./domain/rotation/rotation.js";
+import { ROLE_LIST, MODE_ORDER, MODE_LABEL, MODE_DESC, MODE_TURN, ROLE_ABBR, RECV_N, FRONT, BACK, ZONE_NAME, C, FONT, MONO, VB_H, BALL_X } from "./foundation/constants.js";
+import { DEF_MAP, anchorsOf } from "./domain/team/anchors.js";
+import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, backConflicts, fillSlots, occupancy, roleTagsAt, formation, checkLegal, setterPos, SCENES } from "./domain/rotation/rotation.js";
 import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, clock, attackByPlayer, attackOf, labelOf, applyAction } from "./domain/match/match.js";
 import { recognize } from "./domain/match/gesture.js";
 import { EMPTY_COURT, newPlayer, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, PRESETS, slotRoleAt } from "./domain/team/team.js";
@@ -9,6 +9,7 @@ import { STORAGE_KEY, store, upgradeSave, buildBackup, parseBackup, backupFileNa
 import { newGame } from "./domain/match/game.js";
 import { QUICK, recordQuick, nameLast, markFirst, waitingFor, rankPlayers } from "./domain/match/quick.js";
 import { stampClip, resumeAt } from "./domain/match/video.js";
+import { AnchorPage } from "./ui/pages/AnchorPage.jsx";
 import { clipNow } from "./ui/youtube.js";
 import { VideoPanel } from "./ui/components/VideoPanel.jsx";
 import { REACH_RADIUS } from "./domain/match/skill.js";
@@ -74,12 +75,8 @@ export default function RotationBoard() {
   const [pending, setPending] = useState(null); // 已辨識、正在顯示確認的記號
   const [note, setNote] = useState("");
 
-  const [editKey, setEditKey] = useState("recv.R5.P2");
-  const [anchorMode, setAnchorMode] = useState(null); // 定點頁在編哪一組定點（不影響 team.mode）
-  const [drag, setDrag] = useState(null);
   const [zDrag, setZDrag] = useState(null);
   const zRef = useRef(null);
-  const svgRef = useRef(null);
 
   // 目前團隊的名單／場上陣容；setRoster / setCourt 只改到這一隊
   const team = teams.find((t) => t.id === activeId) || null;
@@ -503,10 +500,6 @@ export default function RotationBoard() {
   // 規則寫在人身上；再點一次同一格＝取消
   const clearAllPins = () =>
     setRoster((R) => R.map((e) => (e.libero || e.back ? { ...e, libero: false, back: null } : e)));
-  const switchRecvMode = (m) => {
-    setRecvMode(m);
-    setEditKey((k) => (k.startsWith("recv.") ? k.replace(/^recv\.(R3|R4|R5)\./, `recv.${m}.`) : k));
-  };
   // 把這位球員目前的後排設定，一次套用到所有同位置的人
   const applyBackToRole = (role, k) =>
     setRoster((R) => R.map((e) => (e.role === role ? { ...e, back: k } : e)));
@@ -673,81 +666,6 @@ export default function RotationBoard() {
       [n[idx[0]], n[idx[1]]] = [n[idx[1]], n[idx[0]]];
       return n;
     });
-
-  // 單舉有三輪舉球在後排，六個號位都要能編；其餘模式舉球一定在前排，只有 P2/P3/P4
-  /* 定點頁的模式：只決定「要編哪一組定點」，不會動到 team.mode／court／roster。
-     預設跟著隊伍模式；隊伍還沒選模式就用第一個 */
-  const aMode = (anchorMode && PRESETS[anchorMode]) ? anchorMode
-    : (teamMode && PRESETS[teamMode]) ? teamMode : MODE_KEYS[0];
-  const switchAnchorMode = (m) => {
-    setAnchorMode(m);
-    const keys = anchorSetKeys(m, recvMode);
-    setEditKey((k) => (keys.includes(k) ? k : keys[0])); // 這一套在新模式沒有就跳回第一套
-  };
-  const RECV_POS = MODE_RECV_POS[aMode] || [2, 3, 4];
-  const DEF_LABEL = [["L", "副攻攻擊"], ["C", "中間攻擊"], ["R", "大砲攻擊"]];
-  const EDIT_SETS = [
-    ...RECV_POS.map((q) => ({
-      key: `recv.${recvMode}.P${q}`,
-      label: `舉球在${q}號位`,
-      get: (A) => (A.recv[recvMode] || A.recv.R5)["P" + q],
-      ball: null,
-      grp: "接發",
-    })),
-    // 防守的 key 帶模式（def.<模式>.<套別>.<方向>），拖動時才會寫到該模式自己那一份
-    ...(MODE_VARIANTS[aMode] || ["M"]).flatMap((v, i, vs) =>
-      DEF_LABEL.map(([d, lb]) => ({
-        key: `def.${aMode}.${v}.${d}`,
-        label: lb,
-        get: (A) => defAnchors(A, aMode, v)[d],
-        ball: d,
-        // 只有一套就叫「防守」，兩套以上才標是哪一套（單舉）
-        grp: vs.length > 1 ? `防守(${DEF_VAR_NAME[v]})` : "防守",
-      }))),
-  ];
-  // 依 grp 分排（接發一排、每套防守各一排），排的數量會隨模式改變
-  const EDIT_ROWS = EDIT_SETS.reduce((rows, st) => {
-    const row = rows.find(([g]) => g === st.grp);
-    if (row) row[1].push(st); else rows.push([st.grp, [st]]);
-    return rows;
-  }, []);
-  const cur = EDIT_SETS.find((s) => s.key === editKey) || EDIT_SETS[0];
-  const curKey = cur.key; // editKey 可能過期，實際生效的是這個
-  const curSet = cur.get(anchors) || {};
-  // 前排三點的名稱隨防守套數而不同：
-  // 砲中 砲／中／舉・砲背 砲／舉／背・砲中背 砲／中／背
-  const defVar = curKey.startsWith("def.") ? curKey.split(".")[2] : null; // def.<模式>.<套別>.<方向>
-  const ANCHOR_LABEL = {
-    FL: aMode === MODE_TURN ? "左" : "砲", FC: defVar === "A" ? "舉" : "中", FR: aMode === MODE_TURN ? "右" : defVar === "M" ? "舉" : "背",
-    BL: "後排", BC: "後排", BR: "後排",
-  };
-  const isRecv = curKey.startsWith("recv");
-  const VALID_KEYS = isRecv
-    ? ["1", "2", "3", "4", "5", "6"]
-    : ["FL", "FC", "FR", "BL", "BC", "BR"];
-  // 接發的點顯示位置（舉／砲／中／背）而不是號位數字，依定點頁選到的模式算
-  const recvLab = isRecv ? recvZoneLabels(aMode, Number(curKey.slice(-1))) : null;
-  const editSpots = VALID_KEYS.filter((k) => curSet[k]).map((k) => ({
-    key: k, label: (recvLab && recvLab[k]) || ANCHOR_LABEL[k] || k, xy: curSet[k],
-  }));
-  const moveAnchor = (k, xy) =>
-    setAnchors((A) => {
-      const next = JSON.parse(JSON.stringify(A));
-      let node = next;
-      curKey.split(".").forEach((seg) => { node = node[seg]; });
-      node[k] = xy;
-      return next;
-    });
-  const onPointerMove = (e) => {
-    if (!drag || !svgRef.current) return;
-    const rect = svgRef.current.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * 100;
-    const y = ((e.clientY - rect.top) / rect.height) * VB_H;
-    moveAnchor(drag, [
-      Math.max(0.04, Math.min(0.96, x / 100)),
-      Math.max(-0.2, Math.min(1.15, (y - 30) / 100)),
-    ]);
-  };
 
   const btn = baseBtn;
   const card = baseCard;
@@ -2100,117 +2018,8 @@ export default function RotationBoard() {
 
       {/* 定點 */}
       {team && tab === "anchor" && (
-        <div style={card}>
-          <div className="flex items-baseline gap-2 flex-wrap" style={{ marginBottom: 6 }}>
-            <span style={{ fontSize: 16, fontWeight: 800 }}>{team.name || "未命名"}</span>
-            <span style={{ fontSize: 11, color: C.muted }}>的定點</span>
-            {teams.length > 1 && (
-              <select value="" onChange={(e) => { if (e.target.value) copyAnchorsFrom(e.target.value); }}
-                style={{
-                  marginLeft: "auto", fontFamily: FONT, fontSize: 11, padding: "5px 6px",
-                  borderRadius: 8, border: `1px solid ${C.edge}`, background: C.panel, color: C.ink,
-                }}>
-                <option value="">複製其他隊的定點…</option>
-                {teams.filter((t) => t.id !== team.id).map((t) => (
-                  <option key={t.id} value={t.id}>{t.name || "未命名"}</option>
-                ))}
-              </select>
-            )}
-          </div>
-          <div style={{ fontSize: 12, color: C.muted, marginBottom: 8 }}>
-            拖動任一個點，全部輪轉同步更新，並自動儲存。這些定點<b>只屬於這一隊</b>，改動不影響其他隊伍。
-          </div>
-          {/* 第一行：要編哪一組定點。純篩選，不會動到 team.mode、場上陣容與名單 */}
-          <div className="flex items-center gap-1 mb-2 flex-wrap">
-            <span style={{ fontSize: 11, color: C.muted, width: 72, flexShrink: 0, whiteSpace: "nowrap" }}>陣形</span>
-            {MODE_ORDER.map((m) => (
-              <button key={m} onClick={() => switchAnchorMode(m)}
-                style={{ ...btn, fontSize: 11, padding: "5px 8px", background: aMode === m ? C.ink : C.panel, color: aMode === m ? C.paper : C.ink }}>
-                {MODE_LABEL[m] || m}
-              </button>
-            ))}
-            <span style={{ fontSize: 10.5, color: C.muted, marginLeft: 4 }}>只是挑要編哪一套，不會改到隊伍設定</span>
-          </div>
-          {/* 第二行：接發人數（全圖也跟著換） */}
-          <div className="flex items-center gap-1 mb-2 flex-wrap">
-            <span style={{ fontSize: 11, color: C.muted, width: 72, flexShrink: 0, whiteSpace: "nowrap" }}>人數</span>
-            {[["R3", "3人接發"], ["R4", "4人接發"], ["R5", "5人接發"]].map(([m, l]) => (
-              <button key={m} onClick={() => switchRecvMode(m)}
-                style={{ ...btn, fontSize: 11, padding: "5px 8px", background: recvMode === m ? C.ink : C.panel, color: recvMode === m ? C.paper : C.ink }}>
-                {l}
-              </button>
-            ))}
-            <span style={{ fontSize: 10.5, color: C.muted, marginLeft: 4 }}>全圖也會跟著換</span>
-          </div>
-          {/* 第三行起：這個模式真正會用到的接發與防守套別 */}
-          {EDIT_ROWS.map(([g, sets]) => (
-            <div key={g} className="flex items-center gap-1 mb-2 flex-wrap">
-              <span style={{ fontSize: 11, color: C.muted, width: 72, flexShrink: 0, whiteSpace: "nowrap" }}>{g}</span>
-              {sets.map((s) => (
-                <button key={s.key} onClick={() => setEditKey(s.key)}
-                  style={{ ...btn, fontSize: 11, padding: "5px 8px", background: curKey === s.key ? C.ink : C.panel, color: curKey === s.key ? C.paper : C.ink }}>
-                  {s.label}
-                </button>
-              ))}
-            </div>
-          ))}
-          <div style={{ display: "flex", gap: 16, alignItems: "flex-start", flexWrap: "wrap", justifyContent: "center" }}>
-            <div className="flex justify-center" onPointerMove={onPointerMove}
-              onPointerUp={() => setDrag(null)} onPointerLeave={() => setDrag(null)}>
-              <Court teamMode={teamMode} spots={editSpots} labels ball={cur.ball} size={260}
-                svgRef={svgRef} onDown={(e, k) => { e.preventDefault(); setDrag(k); }} />
-            </div>
-            {/* 輪轉排序：跟著目前選到的那一套走（recvLab 就是 recvZoneLabels 的結果）。
-                純參考，不能點也不能拖；桌機在球場右邊，手機靠 flexWrap 掉到球場下面 */}
-            <div style={{
-              minWidth: 190, background: C.paper, border: `1px solid ${C.edge}`,
-              borderRadius: 10, padding: 12,
-            }}>
-              <div style={{ fontSize: 12, fontWeight: 800 }}>輪轉排序</div>
-              <div style={{ fontSize: 10.5, color: C.muted, marginTop: 2, marginBottom: 8 }}>
-                {/* 接發那幾套跟著上面選到的模式，防守那幾套只標自己的套別 */}
-                {MODE_LABEL[aMode] || aMode}・{DEF_VAR_NAME[defVar] ? `${DEF_VAR_NAME[defVar]}・` : ""}{cur.label}
-              </div>
-              {recvLab ? (
-                <>
-                  {[["前排", FRONT], ["後排", BACK]].map(([lab, zs]) => (
-                    <div key={lab} className="flex items-start" style={{ marginBottom: 6 }}>
-                      <span style={{ fontSize: 10, color: C.muted, width: 28, flexShrink: 0, paddingTop: 13 }}>{lab}</span>
-                      {zs.map((z) => (
-                        <span key={z} style={{ width: 40, textAlign: "center" }}>
-                          <span style={{ display: "block", fontFamily: MONO, fontSize: 9.5, color: C.muted }}>{z}號</span>
-                          <span style={{ display: "block", fontSize: 16, fontWeight: 800, lineHeight: 1.2 }}>{recvLab[z]}</span>
-                        </span>
-                      ))}
-                    </div>
-                  ))}
-                  <div style={{ fontSize: 10, color: C.muted, marginTop: 2 }}>左到右為場上由左至右</div>
-                </>
-              ) : (
-                <div style={{ fontSize: 10.5, color: C.muted, lineHeight: 1.7 }}>
-                  防守套別不對應特定輪次
-                </div>
-              )}
-            </div>
-          </div>
-          <div style={{ fontSize: 11, color: C.muted, marginTop: 8, lineHeight: 1.7 }}>
-            上面「陣形」只是挑要編哪一組定點，第三、四行就是該陣形真正用得到的套別。
-            接發每種人數各一套；4人接發把不接的那兩位拖到網前即可，
-            <b>3人接發目前只排開舉球與副攻，還剩 4 人在接</b>，第三個不接發的人請自行拖走。
-            防守前排三點：砲中＝砲・中・<b>舉</b>；砲背＝砲・<b>舉</b>・背；砲中背＝砲・中・背（由左至右）；
-            後排點按照基本輪轉順序，除非適用特殊規則。
-            前排的點只要碰到網線就算那一套的攔網球員。
-          </div>
-          <div className="flex gap-2 mt-2">
-            <button onClick={() => setAnchors(JSON.parse(JSON.stringify(DEFAULT_ANCHORS)))} style={btn}>
-              還原預設（只影響這一隊）
-            </button>
-          </div>
-          <pre style={{
-            fontFamily: MONO, fontSize: 9.5, background: C.paper, border: `1px solid ${C.edge}`,
-            borderRadius: 8, padding: 8, marginTop: 10, maxHeight: 150, overflow: "auto", lineHeight: 1.5,
-          }}>{JSON.stringify(anchors, null, 1)}</pre>
-        </div>
+        <AnchorPage key={team.id} team={team} teams={teams} anchors={anchors} setAnchors={setAnchors}
+          recvMode={recvMode} onRecvMode={setRecvMode} onCopy={copyAnchorsFrom} />
       )}
 
       {/* 輸出圖片 */}
