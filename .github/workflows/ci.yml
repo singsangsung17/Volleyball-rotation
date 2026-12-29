@@ -17,3 +17,18 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  containers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          cp .env.example .env
+          sed -i "s/^MYSQL_PASSWORD=.*/MYSQL_PASSWORD=$(openssl rand -hex 16)/; s/^MYSQL_ROOT_PASSWORD=.*/MYSQL_ROOT_PASSWORD=$(openssl rand -hex 16)/" .env
+      - run: docker compose up -d --build --wait --wait-timeout 240
+      - run: node docker/smoke.mjs
+      - if: failure()
+        run: docker compose logs

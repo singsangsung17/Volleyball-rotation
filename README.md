@@ -15,6 +15,35 @@ npm run dev
 
 終端機會顯示 `Local: http://localhost:5173/`，用瀏覽器打開這個網址就能使用。修改程式後畫面會自動更新。
 
+## 用 container 跑整套系統（前端、後端、MySQL）
+
+需要先安裝 [Docker Desktop](https://www.docker.com/products/docker-desktop/)。
+
+1. 把 `.env.example` 複製成 `.env`，把兩個密碼改成自己的。`.env` 不會進 GitHub。
+2. 執行：
+
+```bash
+docker compose up -d --build --wait
+```
+
+3. 用瀏覽器打開 http://localhost:8080/ 。
+
+| container | 內容 | 預設 port | 改哪裡 |
+|---|---|---|---|
+| `web` | 前端網頁（nginx），把 `/api/` 轉給後端 | 8080 | `.env` 的 `WEB_PORT` |
+| `api` | 後端（Node.js、Express），程式在 `server/` | 3000 | `.env` 的 `API_PORT` |
+| `mysql` | MySQL 8.4，資料表在 `server/db/schema.sql` | 3306 | `.env` 的 `MYSQL_PORT` |
+
+三個 port 都只開放給這台電腦。停止用 `docker compose down`，資料會留著；`docker compose down -v` 會把資料庫一起刪掉。
+
+想看資料庫裡的資料，執行下面這行再輸入 `.env` 裡的 `MYSQL_PASSWORD`：
+
+```bash
+docker compose exec mysql mysql --default-character-set=utf8mb4 -u volleyball -p volleyball
+```
+
+`node docker/smoke.mjs` 會檢查三個 container 能不能一起運作。它只在資料庫是空的時候執行，會留下測試資料，做完用 `docker compose down -v` 清掉。
+
 ## 常用指令
 
 | 指令 | 用途 |
@@ -33,14 +62,22 @@ npm run dev
 | `src/domain/team/` | 問題領域層 | 隊伍與陣容 | 模式與位置表、切換模式、團隊預設值（`team.js`）；定點（`anchors.js`） |
 | `src/domain/rotation/` | 問題領域層 | 輪轉站位 | 輪轉、站位計算、合法性檢查（`rotation.js`） |
 | `src/domain/match/` | 問題領域層 | 比賽記錄 | 比賽記錄與統計（`match.js`）、手勢辨識（`gesture.js`） |
-| `src/data/` | 資料管理層 | 資料存取 | 存檔讀寫與舊版存檔升級（`storage.js`） |
+| `src/data/` | 資料管理層 | 資料存取 | 存檔讀寫與舊版存檔升級（`storage.js`）、跟後端同步（`remote.js`） |
+| `server/` | 後端 | 後端 | API（`app.js`）、存檔與資料表互轉（`mapping.js`）、讀寫 MySQL（`repository.js`）、資料表（`db/schema.sql`） |
 | `src/foundation/` | 基礎層 | 基礎 | 共用常數：角色、模式、號位、顏色、字型（`constants.js`） |
 
 依賴方向只能由上往下：畫面 → 資料存取 → 問題領域 → 基礎。問題領域層裡，「輪轉站位」與「比賽記錄」可以依賴「隊伍與陣容」，「隊伍與陣容」只依賴基礎層。這些規則由 `src/__tests__/architecture.test.js` 檢查。
 
 ## 資料存在哪裡
 
-所有資料（團隊、名單、定點、比賽記錄）都存在瀏覽器的 localStorage，**每台裝置、每個瀏覽器各自一份**，不會上傳到任何伺服器，也不會在裝置之間同步。清除瀏覽器的網站資料、或使用無痕模式，資料就會消失。
+**線上網址和 `npm run dev`**：所有資料（團隊、名單、定點、比賽記錄）都存在瀏覽器的 localStorage，**每台裝置、每個瀏覽器各自一份**，不會上傳到任何伺服器，也不會在裝置之間同步。清除瀏覽器的網站資料、或使用無痕模式，資料就會消失。
+
+**用 container 跑的時候**：瀏覽器照樣存一份，另外同步一份進 MySQL。
+
+- 瀏覽器裡沒有存檔時，會從資料庫拿回來。
+- 瀏覽器已經有存檔時，以瀏覽器的為準；下一次存檔就會更新資料庫。
+- 後端或資料庫連不上時，網頁照常使用，下一次存檔會再同步。
+- 沒有登入，也不處理多人同時編輯：兩個瀏覽器都有存檔時，資料庫留的是最後存的那一份。
 
 ### 匯出與匯入備份
 
