@@ -4,6 +4,8 @@ import { playerRecord, rankPlayers } from "../../domain/match/quick.js";
 import { btn, title, hint, pick, field } from "../theme.js";
 import { PlayerForm } from "../components/PlayerForm.jsx";
 import { PersonSkills } from "./PersonSkills.jsx";
+import { TrendPanel } from "./TrendPanel.jsx";
+import { StarBalls } from "../components/StarBalls.jsx";
 
 const head = { ...title, fontSize: 15, marginTop: 20, marginBottom: 8 };
 const box = { background: C.paper, borderRadius: 10, padding: "8px 10px" };
@@ -84,6 +86,9 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy,
           placeholder="例如：最近發球變穩了" style={{ ...field, width: "100%", boxSizing: "border-box" }} />
       </label>}
       {!hidden && <PersonSkills e={e} roster={roster} sets={sets} levelOf={levelOf} alone={!!seeOnly} onPatch={locked ? null : onPatch} onItem={onItem} />}
+
+      {!hidden && rec.total.sets > 0 && <div style={{ marginTop: 20 }}><TrendPanel sets={sets} games={games} playerId={e.id} heading={e.id === seeOnly ? "跟之前的自己比" : `${e.name}的趨勢`} /></div>}
+      {!hidden && <StarBalls sets={sets} games={games} playerId={e.id} heading={e.id === seeOnly ? "我的好球" : `${e.name}的好球`} />}
 
       {!hidden && <div style={head}>比賽算出來的結果</div>}
       {hidden ? null : rec.total.sets === 0 ? <div style={hint}>還沒有比賽記錄。記完一局，這裡就會算出來。</div> : (

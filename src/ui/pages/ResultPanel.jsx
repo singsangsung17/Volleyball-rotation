@@ -11,7 +11,7 @@ const TILES = [
   ["usKill", C.green], ["oppMiss", C.green], ["usGift", C.red], ["themKill", C.red],
 ];
 
-export function ResultPanel({ sets, onWho, onStar, tagOf = () => "", videoOf = () => "", onAlign, mayAlign = () => true }) {
+export function ResultPanel({ sets, seeOnly = null, onWho, onStar, tagOf = () => "", videoOf = () => "", onAlign, mayAlign = () => true }) {
   const counted = countedSets(sets);
   const [only, setOnly] = useState(null);
   const [open, setOpen] = useState(null);
@@ -33,7 +33,7 @@ export function ResultPanel({ sets, onWho, onStar, tagOf = () => "", videoOf = (
   const stars = rows.flatMap((ra, i) => (ra.star ? [i] : []));
   const unsure = s.groups.usUnsure.length + s.groups.themUnsure.length;
   const most = Math.max(1, ...TILES.map(([k]) => s.groups[k].length));
-  const people = Object.entries(s.players).sort(([a, x], [b, y]) =>
+  const people = Object.entries(s.players).filter(([id]) => !seeOnly || id === seeOnly).sort(([a, x], [b, y]) =>
     (a === "__none") - (b === "__none") || (a === TEAM) - (b === TEAM) || (y.usKill.length - y.usGift.length) - (x.usKill.length - x.usGift.length));
   const toggle = (key, list) => setOpen(open && open.key === key ? null : { key, list });
   const films = (onAlign ? (use.length ? use : counted) : [])

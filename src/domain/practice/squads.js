@@ -1,3 +1,4 @@
+import { lastNext } from "./review.js";
 import { dayText, leaveOf } from "./practice.js";
 
 export const dayOf = (practice, date) => ({ teams: [], record: {}, ...(practice.days[date] || {}) });
@@ -9,12 +10,12 @@ export const lastDay = (practice, date) => Object.keys(practice.days).filter((d)
 export const setCount = (practice, date, n, lineup) => {
   const day = dayOf(practice, date);
   const all = [...day.teams, ...(day.spare || [])];
-  while (all.length < n) all.push({ ids: [], lineup, note: "" });
+  while (all.length < n) all.push({ ids: [], lineup, note: lastNext(practice) });
   return putDay(practice, date, { ...day, teams: all.slice(0, n), spare: all.slice(n) });
 };
 export const reuseLast = (practice, date) => {
   const from = lastDay(practice, date);
-  return from ? putDay(practice, date, { ...dayOf(practice, date), teams: practice.days[from].teams.map((t) => ({ ...t, note: "" })) }) : practice;
+  return from ? putDay(practice, date, { ...dayOf(practice, date), teams: practice.days[from].teams.map((t) => ({ ...t, note: lastNext(practice) })) }) : practice;
 };
 export const toggleSquad = (practice, date, i, id) => {
   const day = dayOf(practice, date);

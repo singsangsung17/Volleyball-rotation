@@ -1399,7 +1399,8 @@ export default function RotationBoard() {
               onWho={(ri, who) => nameIn(sets.indexOf(nameSet), ri, who)} />
           )}
           {(mView === "games" || (mView === "names" && !nameSet) || (mView === "live" && !(match && matchHere)) || (mView === "report" && !drawnCount)) && (
-            <GamesPage key={team.id} team={team} games={games} sets={sets} match={match} openId={openGame} setOpenId={setOpenGame}
+            <GamesPage key={team.id} role={inShared ? shared.me.role : "captain"} myId={myId}
+              onPractice={(fn) => patchBase((t) => ({ ...t, practice: fn(practiceOf(t)) }))} team={team} games={games} sets={sets} match={match} openId={openGame} setOpenId={setOpenGame}
               onCreate={(f) => { const g = newGame(activeId, f); setGames((G) => [...G, g]); setOpenGame(g.id); }}
               sign={(kind, id) => {
                 const m = inShared && shared.meta[`${kind}:${id}`];
