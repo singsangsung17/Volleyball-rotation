@@ -223,9 +223,13 @@ export const writeSave = async ({ teams, activeId, match, sets }) => {
 
 export const createSaveGate = (write = writeSave) => {
   let paused = false;
+  let locked = false;
   return {
     pause: () => { paused = true; },
     isPaused: () => paused,
-    save: (payload) => (paused ? Promise.resolve(null) : write(payload)),
+    lock: () => { locked = true; },
+    unlock: () => { locked = false; },
+    isLocked: () => locked,
+    save: (payload) => (paused || locked ? Promise.resolve(null) : write(payload)),
   };
 };
