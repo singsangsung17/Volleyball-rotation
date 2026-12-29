@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { C } from "../../foundation/constants.js";
-import { QUICK, groupOf, whoOf, summaryOf, conclusionOf } from "../../domain/match/quick.js";
+import { QUICK, TEAM, groupOf, whoOf, summaryOf, conclusionOf } from "../../domain/match/quick.js";
 import { clock } from "../../domain/match/match.js";
 import { btn, card, title, hint, pick } from "../theme.js";
 
@@ -22,11 +22,11 @@ export function ResultPanel({ sets, onWho }) {
   if (!rows.length) return null;
   const s = summaryOf(rows);
   const names = Object.assign({}, ...sets.map((x) => x.names || {}));
-  const nameOf = (id) => (id === "__none" || !id ? "不確定" : id === "__libero" ? "自由球員" : names[id] || "已離隊");
+  const nameOf = (id) => (id === "__none" || !id ? "不確定" : id === TEAM ? "全隊" : id === "__libero" ? "自由球員" : names[id] || "已離隊");
   const unsure = s.groups.usUnsure.length + s.groups.themUnsure.length;
   const most = Math.max(1, ...TILES.map(([k]) => s.groups[k].length));
   const people = Object.entries(s.players).sort(([a, x], [b, y]) =>
-    (a === "__none") - (b === "__none") || (y.usKill.length - y.usGift.length) - (x.usKill.length - x.usGift.length));
+    (a === "__none") - (b === "__none") || (a === TEAM) - (b === TEAM) || (y.usKill.length - y.usGift.length) - (x.usKill.length - x.usGift.length));
   const toggle = (key, list) => setOpen(open && open.key === key ? null : { key, list });
   const cell = (id, k, list) => (
     <td style={{ textAlign: "right", padding: 0 }}>
@@ -88,6 +88,7 @@ export function ResultPanel({ sets, onWho }) {
                   <select value={ra.who || ""} aria-label={`第 ${ra._set.setNo} 局第 ${ra._ri + 1} 球是誰`}
                     onChange={(ev) => onWho(ra._set._i, ra._ri, ev.target.value || null)} style={{ ...btn, padding: "4px 8px" }}>
                     <option value="">不確定</option>
+                    {g === "usGift" && <option value={TEAM}>全隊</option>}
                     {Object.entries(ra._set.names || {}).map(([id, n]) => <option key={id} value={id}>{n}</option>)}
                   </select>
                 ) : QUICK[g].ask && <span>{nameOf(whoOf(ra))}</span>}

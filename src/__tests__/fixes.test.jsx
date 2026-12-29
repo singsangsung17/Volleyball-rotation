@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, act, cleanup } from "@testing-library/react";
+import { render, screen, within, fireEvent, act, cleanup } from "@testing-library/react";
 import RotationBoard from "../App.jsx";
 import { STORAGE_KEY } from "../data/storage.js";
 
 const button = (name) => screen.getByRole("button", { name });
 const press = (name) => fireEvent.click(button(name));
 const fill = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const score = () => screen.getByLabelText("比分").textContent;
 const flush = (ms = 0) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 const saved = () => JSON.parse(window.localStorage.getItem(STORAGE_KEY));
 const NAMES = ["甲", "乙", "丙", "丁", "戊", "己", "庚"];
@@ -117,5 +118,88 @@ describe("完整測試找到的問題", () => {
     expect(screen.getByText(/已經 2：0，我們贏了/)).toBeTruthy();
     press("還是要再記一局");
     expect(screen.getByRole("button", { name: "先發球" })).toBeTruthy();
+  });
+
+  it("全隊失誤、按下有回饋、記錯前面的球可以改，重新整理後還在記分畫面而且能退", async () => {
+    await startSet();
+    press("我們打下的");
+    expect(screen.getByRole("status").textContent).toBe("✓ 記到了：我們打下的，1：0");
+    expect(screen.queryByRole("button", { name: "全隊" })).toBe(null);
+    press("乙");
+    press("不確定，下一球");
+    press("我們送的");
+    press("全隊");
+    expect(screen.getByRole("status").textContent).toBe("✓ 記到了：全隊");
+    press("不確定，下一球");
+    press("對方送的");
+    press("沒有接發或不確定，下一球");
+    expect(score()).toBe("2：1");
+    press("改第 1 球");
+    fireEvent.click(screen.getAllByRole("button", { name: "被打下的" }).slice(-1)[0]);
+    expect(score()).toBe("1：2");
+    await flush(900);
+    expect(saved().match.rallies.map((r) => [r.end, r.who, r.serving, r.rot])).toEqual([
+      ["themKill", saved().match.court[1], true, 0], ["usGift", "__team", false, 0], ["oppMiss", undefined, false, 0]]);
+    cleanup();
+    await openApp();
+    expect(score()).toBe("1：2");
+    press(/上一步/);
+    press(/上一步/);
+    expect(score()).toBe("0：2");
+    press("改第 2 球");
+    press("後面漏記一球");
+    fireEvent.click(within(screen.getByRole("group", { name: "補一球" })).getByRole("button", { name: "對方送的" }));
+    expect(score()).toBe("1：2");
+    press("刪掉這一球");
+    press("確定刪掉");
+    expect(score()).toBe("0：2");
+  });
+
+  it("不小心結束的那一局，可以打開來繼續改", async () => {
+    await startSet();
+    press("我們打下的");
+    press("甲");
+    press("直接得分");
+    finish();
+    press("打開第 1 局來改");
+    expect(score()).toBe("1：0");
+    press("對方送的");
+    press("不確定，下一球");
+    finish();
+    await flush(900);
+    expect(saved().sets).toHaveLength(1);
+    expect(saved().sets[0]).toMatchObject({ us: 2, them: 0, setNo: 1 });
+  });
+
+  it("匯入播放清單：檢查後變成一場一場，開局就有那一局的影片", async () => {
+    const titles = { aaaaaaaaaa1: "12/5 新隊 vs 資工 第1局", aaaaaaaaaa2: "12/5 新隊 vs 資工 第2局", aaaaaaaaaa3: "新隊 vs 電機 第1局" };
+    window.YT = { Player: class { getPlaylist() { return Object.keys(titles); } getPlayerState() { return 5; } destroy() {} } };
+    vi.stubGlobal("fetch", vi.fn(async (url) => {
+      const u = decodeURIComponent(url);
+      const id = Object.keys(titles).find((k) => u.includes(k));
+      return { ok: true, json: async () => ({ title: id ? titles[id] : "系際盃" }) };
+    }));
+    await makeTeam();
+    await fillCourt();
+    press("③ 比賽");
+    press("匯入播放清單");
+    fill("播放清單連結", "https://youtu.be/aaaaaaaaaa1");
+    press("讀清單");
+    expect(screen.getByRole("alert").textContent).toContain("這不是播放清單的連結");
+    fill("播放清單連結", "https://www.youtube.com/playlist?list=PLabcdefghijkl");
+    press("讀清單");
+    await flush(500);
+    expect(screen.getByText("認不出日期，請填日期")).toBeTruthy();
+    expect(button("匯入").disabled).toBe(true);
+    fill("沒有日期的，都填這一天", "2026-12-06");
+    press("匯入 2 場、3 支影片");
+    await flush(900);
+    expect(saved().games.map((g) => [g.name, g.date, g.opponent])).toEqual([["系際盃", "2026-12-05", "資工"], ["系際盃", "2026-12-06", "電機"]]);
+    press(/系際盃.*資工/);
+    press("先發球");
+    await flush(900);
+    expect(saved().match.video).toBe("https://youtu.be/aaaaaaaaaa1");
+    delete window.YT;
+    vi.unstubAllGlobals();
   });
 });

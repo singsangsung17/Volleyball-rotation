@@ -369,8 +369,6 @@ describe("按兩下記分", () => {
     await flush(900);
     cleanup();
     await openApp();
-    press("③ 比賽");
-    press("繼續記");
     expect(score()).toBe("2：0");
   });
 

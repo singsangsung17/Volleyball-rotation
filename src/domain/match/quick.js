@@ -1,4 +1,6 @@
-import { applyAction } from "./match.js";
+import { applyAction, inRally, replay, END_LABEL } from "./match.js";
+
+export const TEAM = "__team";
 
 export const QUICK = {
   usKill: { won: true, label: "我們打下的", ask: "誰打下的？" },
@@ -54,6 +56,64 @@ export const waitingFor = (ra) => {
   if (ra.who === undefined && QUICK[ra.end] && QUICK[ra.end].ask) return "who";
   return ra.first === undefined ? "first" : null;
 };
+
+const rebuild = (m, rallies, serverAt, weServe) => {
+  const out = replay(m, rallies, serverAt, weServe);
+  if (m.input !== "quick") return out;
+  return {
+    ...out, rallies: out.rallies.map((ra, i) => {
+      if (ra.first === undefined || ra.first === "none") return ra;
+      if (rallies[i].serving === ra.serving && firstChoices(ra).some(([k]) => k === ra.first)) return ra;
+      const next = { ...ra, first: "none" };
+      delete next.firstBy;
+      return next;
+    }),
+  };
+};
+
+export const changeRally = (m, i, patch, serverAt) => rebuild(m, m.rallies.map((ra, j) => {
+  if (j !== i) return ra;
+  if (!patch.end) {
+    const next = { ...ra, ...patch };
+    if (!next.firstBy) delete next.firstBy;
+    return next;
+  }
+  const next = { ...ra, end: patch.end, won: QUICK[patch.end].won, marks: [], touched: 0, touchers: [], blockBy: null, atkSkip: 0 };
+  if (!QUICK[patch.end].ask) delete next.who;
+  else next.who = ra.who && !(ra.who === TEAM && patch.end !== "usGift") ? ra.who : null;
+  return next;
+}), serverAt);
+
+export const dropRally = (m, i, serverAt) => rebuild(m, m.rallies.filter((_, j) => j !== i), serverAt);
+
+export const addRally = (m, i, end, serverAt) => {
+  const near = m.rallies[i - 1] || m.rallies[i] || {};
+  const extra = near.clip ? { clip: near.clip, sec: near.sec } : {};
+  const ra = {
+    rot: 0, serving: null, serverId: null, serveCount: 0, marks: [], won: QUICK[end].won, end, at: near.at || null,
+    touched: 0, touchers: [], blockBy: null, atkSkip: 0, ...(m.input === "quick" ? { first: "none" } : {}), ...(QUICK[end].ask ? { who: null } : {}), ...extra,
+  };
+  return rebuild(m, [...m.rallies.slice(0, i), ra, ...m.rallies.slice(i)], serverAt);
+};
+
+export const flipServe = (m, serverAt) => rebuild(m, m.rallies, serverAt, !(m.rallies.length ? m.rallies[0].serving : m.serving));
+
+export const stepBack = (m, serverAt) => {
+  if (!m || (!m.rallies.length && !inRally(m))) return null;
+  if (inRally(m)) return { label: "這一球", run: () => replay(m, m.rallies, serverAt) };
+  const at = m.rallies.length - 1;
+  const last = m.rallies[at];
+  const without = (key) => ({ ...m, rallies: m.rallies.map((ra, i) => (i === at ? Object.fromEntries(Object.entries(ra).filter(([k]) => !key.includes(k))) : ra)) });
+  if (m.input === "quick" && last.first !== undefined) return { label: "第一球", run: () => without(["first", "firstBy"]) };
+  if (m.input === "quick" && last.who !== undefined) return { label: "點名字", run: () => without(["who"]) };
+  return { label: m.input === "quick" && QUICK[last.end] ? QUICK[last.end].label : END_LABEL[last.end] || "上一球", run: () => replay(m, m.rallies.slice(0, -1), serverAt) };
+};
+
+export const reopenSet = (x, serverAt) => replay({
+  name: x.name, gameId: x.gameId, setNo: x.setNo, input: x.input, target: x.target, teamId: x.teamId,
+  ...(x.video ? { video: x.video } : {}), startedAt: x.startedAt, court: x.court, setters: x.setters,
+  serving: true, rallies: x.rallies,
+}, x.rallies, serverAt);
 
 export const summaryOf = (rallies) => {
   const groups = { usKill: [], oppMiss: [], usUnsure: [], usGift: [], themKill: [], themUnsure: [] };

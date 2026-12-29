@@ -210,3 +210,31 @@ export function applyAction(m, act) {
   if (n.winner) n.page = "done";
   return n;
 }
+
+export const inRally = (m) => m.input !== "quick" && ["def", "atk"].includes(m.page);
+
+export const replay = (m, rallies, serverAt, weServe) => {
+  const start = weServe === undefined ? (m.rallies.length ? m.rallies[0].serving : m.serving) : weServe;
+  let us = 0, them = 0, rot = 0, serving = start, count = 0;
+  const done = rallies.map((ra) => {
+    const same = ra.rot === rot && ra.serving === serving;
+    const before = m.input === "quick" || !serving || ra.end === "serveMiss" ? count : count + 1;
+    const row = { ...ra, rot, serving, serverId: !serving ? null : (same && ra.serverId) || serverAt(rot), serveCount: before };
+    if (ra.won) {
+      us += 1;
+      if (serving) count += 1;
+      else { rot = (rot + 1) % 6; serving = true; count = 0; }
+    } else {
+      them += 1;
+      serving = false;
+      count = 0;
+    }
+    return row;
+  });
+  const winner = setWinner(us, them, m.target || SET_TARGET);
+  return {
+    ...m, us, them, rot, serving, serveCount: count, serverId: null, winner, rallies: done,
+    page: winner ? "done" : m.input === "quick" ? "quick" : serving ? "serve" : "recv",
+    marks: [], touched: 0, touchers: [], blockBy: null, atkSkip: 0, ovBack: null,
+  };
+};

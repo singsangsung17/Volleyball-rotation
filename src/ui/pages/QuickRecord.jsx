@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { C } from "../../foundation/constants.js";
-import { QUICK, QUICK_WIN, QUICK_LOSE, firstChoices, waitingFor } from "../../domain/match/quick.js";
+import { QUICK, TEAM, QUICK_WIN, QUICK_LOSE, firstChoices, waitingFor } from "../../domain/match/quick.js";
 import { onCourt } from "../../domain/rotation/rotation.js";
 import { btn, primary, hint } from "../theme.js";
 
-export function QuickRecord({ match, lineup, liberoId, roster, server, undoLabel, onResult, onWho, onFirst, onUndo, onFinish }) {
+export function QuickRecord({ match, lineup, liberoId, roster, server, said, undoLabel, onResult, onWho, onFirst, onUndo, onFinish }) {
   const [others, setOthers] = useState(-1);
   const last = match.rallies[match.rallies.length - 1];
   const waiting = waitingFor(last);
@@ -25,9 +25,9 @@ export function QuickRecord({ match, lineup, liberoId, roster, server, undoLabel
     const col = QUICK[k].won ? C.green : C.red;
     return (
       <button key={k} disabled={over} onClick={() => onResult(k)}
-        style={{ ...btn, minHeight: strong ? 84 : 52, fontSize: strong ? 20 : 14, fontWeight: 800, opacity: over ? 0.35 : 1,
+        style={{ ...btn, minHeight: strong ? 84 : 52, fontSize: strong ? 20 : 14, fontWeight: 800, opacity: over ? 0.35 : asking && last.end !== k ? 0.55 : 1,
           color: strong ? "#fff" : col, background: strong ? col : C.panel, border: `2px solid ${col}` }}>
-        {QUICK[k].label}
+        {asking && last.end === k ? "✓ " : ""}{QUICK[k].label}
       </button>
     );
   };
@@ -56,6 +56,12 @@ export function QuickRecord({ match, lineup, liberoId, roster, server, undoLabel
           {!over && `・下一球${match.serving ? `我們發，${server ? server.name || "？" : "？"}` : "對方發"}・第 ${match.rot + 1} 輪`}
         </div>
       </div>
+
+      {said && (
+        <div key={said.n} role="status" className="said" style={{ textAlign: "center", padding: "10px 12px", marginBottom: 12, borderRadius: 12, fontSize: 17, fontWeight: 800, color: "#fff", background: said.tone }}>
+          {said.text}
+        </div>
+      )}
 
       {over && (
         <div style={{ textAlign: "center", padding: 12, marginBottom: 12, borderRadius: 12, background: C.paper }}>
@@ -101,6 +107,7 @@ export function QuickRecord({ match, lineup, liberoId, roster, server, undoLabel
           )}
           {asking && (
             <div className="flex gap-2" style={{ marginTop: 8 }}>
+              {last.end === "usGift" && <button onClick={() => onWho(TEAM)} style={{ ...btn, flex: 1, minHeight: 48, fontWeight: 800, border: `2px solid ${C.ink}` }}>全隊</button>}
               <button onClick={() => onWho(null)} style={{ ...btn, flex: 1, minHeight: 48, fontWeight: 700 }}>不確定</button>
               {bench.length > 0 && <button onClick={() => setOthers(match.rallies.length)} style={{ ...btn, flex: 1, minHeight: 48, fontWeight: 700 }}>不在上面</button>}
             </div>
@@ -117,7 +124,7 @@ export function QuickRecord({ match, lineup, liberoId, roster, server, undoLabel
       <button onClick={onUndo} disabled={!undoLabel} style={{ ...btn, width: "100%", marginTop: 12, minHeight: 46, opacity: undoLabel ? 1 : 0.4 }}>
         ← 上一步{undoLabel ? `：退回「${undoLabel}」` : ""}
       </button>
-      <div style={{ ...hint, marginTop: 6, textAlign: "center" }}>按錯了就按上一步。不知道是誰，就按「不確定」。</div>
+      <div style={{ ...hint, marginTop: 6, textAlign: "center" }}>按錯了就按上一步。更前面記錯的，在下面「記過的球」點那一球改。不知道是誰，就按「不確定」。</div>
     </div>
   );
 }

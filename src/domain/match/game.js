@@ -16,6 +16,8 @@ export const newGame = (teamId, { name, date, opponent = "", kind = "", bestOf =
   ...(video.trim() ? { video: video.trim() } : {}),
 });
 
+export const videoFor = (game, setNo) => (game.videos || {})[setNo] || game.video || "";
+
 export const gameProblem = ({ name, date, video }) => {
   if (!name || !name.trim()) return "請填比賽名稱";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "")) return "請選比賽日期";

@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { C, MODE_LABEL } from "../../foundation/constants.js";
-import { GAME_KINDS, BEST_OF, BEST_LABEL, dateOf, gameProblem, setProblem, setsOf, nextSetNo, targetOf, gameScore } from "../../domain/match/game.js";
+import { GAME_KINDS, BEST_OF, BEST_LABEL, dateOf, gameProblem, setProblem, setsOf, nextSetNo, targetOf, gameScore, videoFor } from "../../domain/match/game.js";
 import { btn, primary, card, field, title, hint, pick } from "../theme.js";
 import { Field } from "../components/Field.jsx";
+import { ImportList } from "./ImportList.jsx";
 import { ResultPanel } from "./ResultPanel.jsx";
 
 const gridStyle = { display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" };
@@ -85,6 +86,7 @@ function StartSet({ game, sets, team, onStart, onLineup }) {
       <div style={{ ...hint, marginTop: 10 }}>
         {input === "quick" ? "一球結束後，按怎麼得分或失分，再點一個名字。" : "一下一下畫圈、叉、勾，看得到落點。"}
         {!bad && `這一局打到 ${targetOf(game.bestOf, no)} 分，要贏 2 分。`}
+        {!bad && videoFor(game, no) && `第 ${no} 局的影片已經有了，開始後會直接出現。`}
       </div>
       {bad && <div role="alert" style={alertStyle}>{bad}</div>}
       {ready ? (
@@ -111,8 +113,10 @@ function StartSet({ game, sets, team, onStart, onLineup }) {
   );
 }
 
-export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreate, onPatch, onRemove, onStart, onResume, onLineup, onRemoveSet, onWho }) {
+export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreate, onPatch, onRemove, onStart, onResume, onLineup, onRemoveSet, onWho, onImport, onReopen, canReopen }) {
   const [creating, setCreating] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [told, setTold] = useState(null);
   const [editing, setEditing] = useState(false);
   const [armed, setArmed] = useState(null);
   const mine = games.filter((g) => g.teamId === team.id).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
@@ -152,6 +156,7 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
               <span style={{ fontWeight: 800 }}>第 {x.setNo} 局</span>
               <span style={{ fontSize: 17, fontWeight: 800, color: x.us > x.them ? C.green : x.us < x.them ? C.red : C.ink }}>{x.us}：{x.them}</span>
               <span style={{ ...hint, flex: 1 }}>{x.rallies.length} 球{x.input === "draw" ? "・用畫的" : ""}</span>
+              {!match && canReopen(x) && <button onClick={() => onReopen(x._i)} aria-label={`打開第 ${x.setNo} 局來改`} style={btn}>打開來改</button>}
               <button onClick={confirm(`s${x._i}`, () => onRemoveSet(x._i))} aria-label={`刪除第 ${x.setNo} 局`} style={danger(`s${x._i}`)}>
                 {armed === `s${x._i}` ? "確定刪除" : "刪除"}
               </button>
@@ -186,7 +191,12 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
             <div style={title}>比賽</div>
             {mine.length > 0 && <div style={hint}>{mine.length} 場，贏 {wins.filter((w) => w.us > w.them).length} 場、輸 {wins.filter((w) => w.us < w.them).length} 場</div>}
           </div>
-          {!creating && <button onClick={() => setCreating(true)} style={primary}>＋ 新增比賽</button>}
+          {!creating && !importing && (
+            <div className="flex gap-1 flex-wrap" style={{ justifyContent: "flex-end" }}>
+              <button onClick={() => { setImporting(true); setTold(null); }} style={btn}>匯入播放清單</button>
+              <button onClick={() => { setCreating(true); setTold(null); }} style={primary}>＋ 新增比賽</button>
+            </div>
+          )}
         </div>
         {creating && (
           <div style={{ marginTop: 14 }}>
@@ -195,7 +205,12 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
               onSubmit={(f) => { setCreating(false); onCreate(f); }} />
           </div>
         )}
-        {mine.length === 0 && !creating && <div style={{ ...hint, marginTop: 10 }}>還沒有比賽。先新增一場，填名稱和日期，再開始記第 1 局。</div>}
+        {importing && (
+          <ImportList team={team} games={games} onCancel={() => setImporting(false)}
+            onImport={(plan) => { onImport(plan.games); setImporting(false); setTold(`匯入好了：新增 ${plan.made} 場${plan.filled ? `，另外 ${plan.filled} 場補上影片` : ""}。點一場進去，就能邊看影片邊記。`); }} />
+        )}
+        {told && <div role="status" style={{ marginTop: 10, padding: 10, borderRadius: 10, background: "#E3F1E6", fontSize: 13.5, fontWeight: 700 }}>{told}</div>}
+        {mine.length === 0 && !creating && !importing && <div style={{ ...hint, marginTop: 10 }}>還沒有比賽。先新增一場，填名稱和日期，再開始記第 1 局。</div>}
         {mine.map((g) => {
           const s = gameScore(sets, g.id);
           return (
