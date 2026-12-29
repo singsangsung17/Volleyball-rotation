@@ -89,7 +89,7 @@ describe("球員資料", () => {
     await makeTeam();
     press(/^換人/);
     press("庚");
-    press("編輯 庚");
+    press("改 庚 的名字和資料");
     fireEvent.change(screen.getAllByLabelText(/^名字/)[1], { target: { value: "壬" } });
     press("存起來");
     press("刪除 壬");
@@ -103,7 +103,7 @@ describe("看人、看項目、看位置", () => {
   const person = (name) => { press(/^換人/); press(name); };
   const edit = (name, wish1) => {
     person(name);
-    press(`編輯 ${name}`);
+    press(`改 ${name} 的名字和資料`);
     fireEvent.change(screen.getAllByLabelText("第一志願")[1], { target: { value: wish1 } });
     press("存起來");
   };
@@ -148,14 +148,19 @@ describe("看人、看項目、看位置", () => {
     press("結束並存檔");
     press("還沒打完，確定結束");
     press("① 球員");
-    press("改 甲 的名字");
-    fill("新的名字", "乙");
+    expect(screen.queryByText(/在場上 \d 號位/)).toBe(null);
+    press("改 甲 的名字和資料");
+    const last = (label, value) => fireEvent.change(screen.getAllByLabelText(label).pop(), { target: { value } });
+    last(/^名字/, "乙");
+    press("存起來");
     expect(screen.getByRole("alert").textContent).toBe("已經有「乙」了");
-    fill("新的名字", "甲甲");
-    press("改好了");
-    expect(button("改 甲甲 的名字")).toBeTruthy();
+    last(/^名字/, "甲甲");
+    last("背號", "8");
+    press("存起來");
+    expect(button("改 甲甲 的名字和資料")).toBeTruthy();
     await flush(900);
     expect(Object.values(saved().sets[0].names)).toContain("甲甲");
+    expect(saved().teams.flatMap((t) => t.roster).find((e) => e.name === "甲甲").number).toBe(8);
     expect(Object.values(saved().sets[0].names)).not.toContain("甲");
   });
 

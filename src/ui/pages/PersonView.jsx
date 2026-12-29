@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { C, BODY } from "../../foundation/constants.js";
 import { playerRecord, rankPlayers } from "../../domain/match/quick.js";
-import { btn, primary, title, hint, pick, field } from "../theme.js";
+import { btn, title, hint, pick, field } from "../theme.js";
 import { PlayerForm } from "../components/PlayerForm.jsx";
 import { PersonSkills } from "./PersonSkills.jsx";
 
@@ -12,21 +12,12 @@ const COLS = [["sets", "局數"], ["kill", "打下"], ["gift", "送掉"], ["net"
 export function PersonView({ roster, sets, levelOf, games, who, setWho, zoneOf, onPatch, onRemove, onItem }) {
   const [editing, setEditing] = useState(false);
   const [listing, setListing] = useState(false);
-  const [naming, setNaming] = useState(null);
   const [armed, setArmed] = useState(false);
   const at = Math.max(0, roster.findIndex((e) => e.id === who));
   const e = roster[at];
-  const go = (id) => { setWho(id); setEditing(false); setArmed(false); setListing(false); setNaming(null); };
+  const go = (id) => { setWho(id); setEditing(false); setArmed(false); setListing(false); };
   const step = (d) => go(roster[(at + d + roster.length) % roster.length].id);
-  const zone = zoneOf(e.id);
-  const newName = (naming || "").trim();
-  const nameBad = !newName ? "請填名字" : roster.some((x) => x.id !== e.id && x.name === newName) ? `已經有「${newName}」了` : null;
-  const rename = (ev) => {
-    ev.preventDefault();
-    if (nameBad) return;
-    onPatch(e.id, { name: newName });
-    setNaming(null);
-  };
+  const onCourt = zoneOf(e.id) > 0;
   const facts = [
     ["背號", e.number], ["第一志願", e.wish1], ["第二志願", e.wish2], ["慣用手", e.hand],
     ...BODY.map(([k, label]) => [label, e[k]]),
@@ -47,22 +38,9 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, zoneOf, 
             <span style={{ fontSize: 26, fontWeight: 800 }}>{e.name || "還沒有名字"}</span>
             <sub style={{ fontSize: 13, color: C.muted, marginLeft: 6 }}>{at + 1}/{roster.length}</sub>
           </button>
-          <button onClick={() => setNaming(naming === null ? e.name || "" : null)} aria-label={`改 ${e.name} 的名字`} aria-expanded={naming !== null}
-            style={{ ...btn, padding: "2px 9px", marginLeft: 8, fontSize: 12 }}>改名</button>
-          {zone > 0 && <div style={hint}>在場上 {zone} 號位</div>}
         </div>
         <button onClick={() => step(1)} aria-label="下一位" style={btn}>→</button>
       </div>
-      {naming !== null && (
-        <form onSubmit={rename} noValidate style={{ marginTop: 10 }}>
-          <div className="flex gap-2">
-            <input autoFocus value={naming} onChange={(ev) => setNaming(ev.target.value)} aria-label="新的名字" style={{ ...field, flex: 1 }} />
-            <button type="submit" disabled={!!nameBad} style={{ ...primary, opacity: nameBad ? 0.4 : 1 }}>改好了</button>
-            <button type="button" onClick={() => setNaming(null)} style={btn}>取消</button>
-          </div>
-          {nameBad && <div role="alert" style={{ color: C.red, fontSize: 13, fontWeight: 700, marginTop: 6 }}>{nameBad}</div>}
-        </form>
-      )}
       {listing && (
         <div className="flex gap-1 flex-wrap" role="group" aria-label="選一個人" style={{ marginTop: 10, justifyContent: "center" }}>
           {roster.map((x) => (
@@ -75,8 +53,8 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, zoneOf, 
         <div style={{ ...title, fontSize: 15 }}>資料</div>
         {!editing && (
           <div className="flex gap-1">
-            <button onClick={() => { setEditing(true); setArmed(false); }} aria-label={`編輯 ${e.name}`} style={btn}>編輯</button>
-            {!zone && (
+            <button onClick={() => { setEditing(true); setArmed(false); }} aria-label={`改 ${e.name} 的名字和資料`} style={btn}>改名字和資料</button>
+            {!onCourt && (
               <button onClick={() => { if (armed) { onRemove(e.id); go(null); } else setArmed(true); }} aria-label={`刪除 ${e.name}`}
                 style={{ ...btn, color: armed ? "#fff" : C.red, background: armed ? C.red : C.panel }}>
                 {armed ? "確定刪除" : "刪除"}
