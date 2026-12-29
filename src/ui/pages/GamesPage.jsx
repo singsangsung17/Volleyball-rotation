@@ -37,6 +37,7 @@ function GameForm({ start, submitLabel, onSubmit, onCancel }) {
             ))}
           </select>
         </Field>
+        <Field label="影片連結"><input value={d.video || ""} onChange={set("video")} inputMode="url" placeholder="貼上 YouTube 連結" style={field} /></Field>
       </div>
       {err && <div role="alert" style={alertStyle}>{err}</div>}
       <div className="flex gap-2" style={{ marginTop: 12 }}>
@@ -120,7 +121,7 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
           <button onClick={() => { setOpenId(null); setEditing(false); setArmed(null); }} style={{ ...btn, marginBottom: 12 }}>← 所有比賽</button>
           {editing ? (
             <GameForm start={game} submitLabel="存起來" onCancel={() => setEditing(false)}
-              onSubmit={(f) => { onPatch(game.id, { ...f, name: f.name.trim(), opponent: f.opponent.trim() }); setEditing(false); }} />
+              onSubmit={(f) => { onPatch(game.id, { ...f, name: f.name.trim(), opponent: f.opponent.trim(), video: (f.video || "").trim() }); setEditing(false); }} />
           ) : (
             <div className="flex items-center gap-2 flex-wrap">
               <div style={{ flex: 1, minWidth: 180 }}>
@@ -180,7 +181,7 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
         {creating && (
           <div style={{ marginTop: 14 }}>
             <GameForm submitLabel="建立比賽" onCancel={() => setCreating(false)}
-              start={{ name: "", date: dateOf(), opponent: "", kind: GAME_KINDS[0], bestOf: 3 }}
+              start={{ name: "", date: dateOf(), opponent: "", kind: GAME_KINDS[0], bestOf: 3, video: "" }}
               onSubmit={(f) => { setCreating(false); onCreate(f); }} />
           </div>
         )}

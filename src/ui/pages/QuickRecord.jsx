@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { C } from "../../foundation/constants.js";
-import { QUICK, QUICK_WIN, QUICK_LOSE, firstChoices } from "../../domain/match/quick.js";
+import { QUICK, QUICK_WIN, QUICK_LOSE, firstChoices, waitingFor } from "../../domain/match/quick.js";
 import { onCourt } from "../../domain/rotation/rotation.js";
 import { btn, primary, hint } from "../theme.js";
 
 export function QuickRecord({ match, lineup, liberoId, roster, server, undoLabel, onResult, onWho, onFirst, onUndo, onFinish }) {
   const [others, setOthers] = useState(-1);
   const last = match.rallies[match.rallies.length - 1];
-  const asking = !!last && last.who === undefined && !!(QUICK[last.end] && QUICK[last.end].ask);
-  const first = !!last && !asking && last.first === undefined;
+  const waiting = waitingFor(last);
+  const asking = waiting === "who";
+  const first = waiting === "first";
   const showOthers = asking && others === match.rallies.length;
   const over = match.page === "done";
   const spots = asking || first ? onCourt(lineup, last.rot, last.serving) : onCourt(lineup, match.rot, match.serving);

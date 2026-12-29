@@ -46,6 +46,12 @@ export const markFirst = (m, first, firstBy = null) => ({
   ...m, rallies: m.rallies.map((ra, i) => (i === m.rallies.length - 1 ? { ...ra, first, ...(firstBy ? { firstBy } : {}) } : ra)),
 });
 
+export const waitingFor = (ra) => {
+  if (!ra) return null;
+  if (ra.who === undefined && QUICK[ra.end] && QUICK[ra.end].ask) return "who";
+  return ra.first === undefined ? "first" : null;
+};
+
 export const summaryOf = (rallies) => {
   const groups = { usKill: [], oppMiss: [], usUnsure: [], usGift: [], themKill: [], themUnsure: [] };
   const rots = Array.from({ length: 6 }, () => ({ won: 0, lost: 0 }));

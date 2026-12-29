@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { C, BODY } from "../../foundation/constants.js";
 import { playerRecord, rankPlayers } from "../../domain/match/quick.js";
-import { btn, title, hint, pick } from "../theme.js";
+import { btn, title, hint, pick, field } from "../theme.js";
 import { PlayerForm } from "../components/PlayerForm.jsx";
 import { PersonSkills } from "./PersonSkills.jsx";
 
@@ -77,6 +77,11 @@ export function PersonView({ roster, sets, games, who, setWho, zoneOf, onPatch, 
           ))}
         </div>
       )}
+      <label style={{ display: "block", marginTop: 12 }}>
+        <span style={{ display: "block", fontSize: 12.5, fontWeight: 700, marginBottom: 4 }}>一句話</span>
+        <input value={e.note || ""} maxLength={100} onChange={(ev) => onPatch(e.id, { note: ev.target.value })}
+          placeholder="例如：最近發球變穩了" style={{ ...field, width: "100%", boxSizing: "border-box" }} />
+      </label>
       <PersonSkills e={e} roster={roster} sets={sets} onPatch={onPatch} onItem={onItem} />
 
       <div style={head}>比賽算出來的結果</div>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { C } from "../../foundation/constants.js";
 import { QUICK, groupOf, whoOf, summaryOf, conclusionOf } from "../../domain/match/quick.js";
+import { clock } from "../../domain/match/match.js";
 import { btn, card, title, hint, pick } from "../theme.js";
 
 const TILES = [
@@ -81,6 +82,7 @@ export function ResultPanel({ sets, onWho }) {
                 <span>第 {ra._set.setNo} 局第 {ra._ri + 1} 球</span>
                 <b>{ra._us}：{ra._them}</b>
                 <span>第 {ra.rot + 1} 輪</span>
+                {Number.isFinite(ra.sec) && <span>影片 {clock(ra.sec * 1000)}</span>}
                 <span style={{ color: ra.won ? C.green : C.red, fontWeight: 700 }}>{QUICK[g].label}</span>
                 {canFix ? (
                   <select value={ra.who || ""} aria-label={`第 ${ra._set.setNo} 局第 ${ra._ri + 1} 球是誰`}

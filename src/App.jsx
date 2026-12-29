@@ -7,7 +7,10 @@ import { recognize } from "./domain/match/gesture.js";
 import { EMPTY_COURT, newPlayer, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, PRESETS, slotRoleAt } from "./domain/team/team.js";
 import { STORAGE_KEY, store, upgradeSave, buildBackup, parseBackup, backupFileName, createSaveGate } from "./data/storage.js";
 import { newGame } from "./domain/match/game.js";
-import { QUICK, recordQuick, nameLast, markFirst, rankPlayers } from "./domain/match/quick.js";
+import { QUICK, recordQuick, nameLast, markFirst, waitingFor, rankPlayers } from "./domain/match/quick.js";
+import { stampClip, resumeAt } from "./domain/match/video.js";
+import { clipNow } from "./ui/youtube.js";
+import { VideoPanel } from "./ui/components/VideoPanel.jsx";
 import { STEP_RADIUS } from "./domain/match/skill.js";
 import { btn as baseBtn, card as baseCard } from "./ui/theme.js";
 import { PlayersPage } from "./ui/pages/PlayersPage.jsx";
@@ -328,7 +331,7 @@ export default function RotationBoard() {
     setHist([]);
     setEndArmed(null);
     setMatch({
-      name: game.name, gameId: game.id, setNo, input, target, teamId: activeId,
+      name: game.name, gameId: game.id, setNo, input, target, teamId: activeId, ...(game.video ? { video: game.video } : {}),
       startedAt: Date.now(),
       court: [...court], setters: settersNow(), us: 0, them: 0, rot: 0, serving: weServe, serveCount: 0,
       serverId: null, page: input === "quick" ? "quick" : weServe ? "serve" : "recv", marks: [], rallies: [], winner: null,
@@ -338,7 +341,7 @@ export default function RotationBoard() {
   const remember = (label) => setHist((H) => [...H.slice(-40), { m: match, label }]);
   const quickResult = (kind) => {
     remember(QUICK[kind].label);
-    setMatch(recordQuick(match, kind, server ? server.id : null, Date.now()));
+    setMatch(stampClip(recordQuick(match, kind, server ? server.id : null, Date.now()), match.rallies.length, clipNow()));
     setEndArmed(null);
   };
   const quickWho = (who) => {
@@ -352,7 +355,8 @@ export default function RotationBoard() {
   const act = (a) => {
     setHist((H) => [...H.slice(-40), { m: match, label: labelOf(a) }]);
     const stamped = { ...a, at: Date.now() };
-    setMatch((m) => applyAction(m, stamped));
+    const now = clipNow();
+    setMatch((m) => stampClip(applyAction(m, stamped), m.rallies.length, now));
     setInk(null);
   };
   const actRef = useRef(act);
@@ -365,6 +369,7 @@ export default function RotationBoard() {
       setSets((S) => [...S, {
         at: Date.now(), teamId: match.teamId || activeId, teamName: team ? team.name : "",
         gameId: match.gameId, setNo: match.setNo, input: match.input, target: match.target,
+        ...(match.video ? { video: match.video } : {}),
         court: match.court, setters: match.setters, mode: teamMode, liberoId,
         name: match.name || "", us: match.us, them: match.them, rallies: match.rallies,
         startedAt: match.startedAt || null, endedAt: Date.now(),
@@ -1162,7 +1167,7 @@ export default function RotationBoard() {
               onPatch={(id, f) => {
                 setGames((G) => G.map((g) => (g.id === id ? { ...g, ...f } : g)));
                 setSets((S) => S.map((x) => (x.gameId === id ? { ...x, name: f.name } : x)));
-                setMatch((m) => (m && m.gameId === id ? { ...m, name: f.name } : m));
+                setMatch((m) => (m && m.gameId === id ? { ...m, name: f.name, ...(f.video ? { video: f.video } : {}) } : m));
               }}
               onRemove={(id) => { setGames((G) => G.filter((g) => g.id !== id)); setSets((S) => S.filter((x) => x.gameId !== id)); setPicked([]); }}
               onStart={startMatch} onResume={() => setMView("live")} onLineup={() => setTab("setup")}
@@ -1211,6 +1216,11 @@ export default function RotationBoard() {
                   {endArmed && <button onClick={() => setEndArmed(null)} style={{ ...btn, padding: "4px 9px" }}>不要，繼續記</button>}
                 </div>
               </div>
+
+              <VideoPanel url={match.video}
+                from={resumeAt([...sets.filter((x) => x.gameId === match.gameId).flatMap((x) => x.rallies), ...match.rallies], match.video)}
+                hold={match.input === "quick" ? !!waitingFor(match.rallies[match.rallies.length - 1]) : !!(ink || pending || bFlash)}
+                onChange={(video) => setMatch((m) => ({ ...m, video }))} />
 
               {!mReady && (
                 <div style={{ fontSize: 12, color: C.warn }}>名單有異動，這場記錄無法繼續。請按「結束」重開一場。</div>

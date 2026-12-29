@@ -1,4 +1,5 @@
 import { uid } from "../team/team.js";
+import { videoProblem } from "./video.js";
 
 export const GAME_KINDS = ["練習賽", "友誼賽", "正式比賽"];
 export const BEST_OF = [3, 5, 1];
@@ -10,14 +11,15 @@ export const dateOf = (ms = Date.now()) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
-export const newGame = (teamId, { name, date, opponent = "", kind = "", bestOf = 3 }) => ({
+export const newGame = (teamId, { name, date, opponent = "", kind = "", bestOf = 3, video = "" }) => ({
   id: uid("gm"), teamId, name: name.trim(), date, opponent: opponent.trim(), kind, bestOf,
+  ...(video.trim() ? { video: video.trim() } : {}),
 });
 
-export const gameProblem = ({ name, date }) => {
+export const gameProblem = ({ name, date, video }) => {
   if (!name || !name.trim()) return "請填比賽名稱";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "")) return "請選比賽日期";
-  return null;
+  return videoProblem(video);
 };
 
 export const setsOf = (sets, gameId) =>

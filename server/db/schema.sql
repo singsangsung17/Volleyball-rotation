@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS player (
   sprint_sec DOUBLE NULL,
   hand VARCHAR(8) NULL,
   defend_steps TINYINT NULL,
+  note VARCHAR(255) NULL,
   back_position VARCHAR(16) NULL,
   extra JSON NULL,
   PRIMARY KEY (team_id, id),
@@ -76,6 +77,7 @@ CREATE TABLE IF NOT EXISTS game (
   opponent VARCHAR(255) NOT NULL,
   kind VARCHAR(32) NOT NULL,
   best_of SMALLINT NOT NULL,
+  video_url TEXT NULL,
   extra JSON NULL,
   KEY idx_game_team (team_id)
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
@@ -88,6 +90,7 @@ CREATE TABLE IF NOT EXISTS game_set (
   set_no SMALLINT NULL,
   target_score SMALLINT NULL,
   input_mode VARCHAR(8) NULL,
+  video_url TEXT NULL,
   team_id VARCHAR(64) NULL,
   team_name VARCHAR(255) NULL,
   name VARCHAR(255) NULL,
@@ -123,6 +126,8 @@ CREATE TABLE IF NOT EXISTS rally (
   key_player_asked BOOLEAN NOT NULL,
   first_ball VARCHAR(8) NULL,
   first_player_id VARCHAR(64) NULL,
+  video_id VARCHAR(32) NULL,
+  video_sec DOUBLE NULL,
   ended_at BIGINT NULL,
   block_touches INT NULL,
   block_player_id VARCHAR(64) NULL,
