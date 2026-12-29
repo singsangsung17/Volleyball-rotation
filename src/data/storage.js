@@ -233,6 +233,30 @@ export const parseBackup = (text) => {
   return { ok: true, data };
 };
 
+export const OLD_KEY = `${STORAGE_KEY}-before-v${STORAGE_V}`;
+
+export const keepOld = (raw) => {
+  try {
+    let v = 0;
+    try { v = JSON.parse(raw).v || 0; } catch { v = 0; }
+    if (v >= STORAGE_V || window.localStorage.getItem(OLD_KEY) !== null) return;
+    window.localStorage.setItem(OLD_KEY, raw);
+  } catch { return; }
+};
+
+export const oldBackup = () => {
+  try {
+    const raw = window.localStorage.getItem(OLD_KEY);
+    if (raw === null) return null;
+    try {
+      const d = JSON.parse(raw);
+      return typeof d.v === "number" ? JSON.stringify({ app: BACKUP_APP, ...d }) : raw;
+    } catch { return raw; }
+  } catch { return null; }
+};
+
+export const dropOld = () => { try { window.localStorage.removeItem(OLD_KEY); } catch { return; } };
+
 export const writeSave = async ({ teams, activeId, match, sets, games }) => {
   try {
     return !!(await store.set(STORAGE_KEY, JSON.stringify({ v: STORAGE_V, teams, activeId, match, sets, games })));

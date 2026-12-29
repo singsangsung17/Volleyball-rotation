@@ -1,31 +1,32 @@
 import { useState } from "react";
 import { C } from "../../foundation/constants.js";
-import { QUICK, TEAM, QUICK_WIN, QUICK_LOSE, firstChoices, waitingFor } from "../../domain/match/quick.js";
+import { QUICK, TEAM, QUICK_WIN, QUICK_LOSE, firstChoices, waitingFor, needsName } from "../../domain/match/quick.js";
 import { onCourt } from "../../domain/rotation/rotation.js";
+import { serveRun } from "../../domain/match/court.js";
 import { btn, primary, hint } from "../theme.js";
 
-export function QuickRecord({ match, lineup, liberoId, roster, server, said, undoLabel, onResult, onWho, onFirst, onUndo, onFinish, onStar }) {
+export function QuickRecord({ match, lineupAt, liberoId, roster, server, said, skipped, onSkip, onSub, onFix, undoLabel, onResult, onWho, onFirst, onUndo, onStar }) {
   const [others, setOthers] = useState(-1);
   const last = match.rallies[match.rallies.length - 1];
-  const waiting = waitingFor(last);
+  const waiting = skipped ? null : waitingFor(last);
   const asking = waiting === "who";
   const first = waiting === "first";
   const showOthers = asking && others === match.rallies.length;
-  const over = match.page === "done";
-  const spots = asking || first ? onCourt(lineup, last.rot, last.serving) : onCourt(lineup, match.rot, match.serving);
+  const spots = asking || first ? onCourt(lineupAt(match.rallies.length - 1), last.rot, last.serving) : onCourt(lineupAt(match.rallies.length), match.rot, match.serving);
   const nameById = (id) => (roster.find((e) => e.id === id) || {}).name || "？";
   const people = spots.map((s) => {
     const id = s.lib ? liberoId || "__libero" : s.e.id;
     return { pos: s.pos, id, name: id === "__libero" ? "自由球員" : nameById(id), lib: s.lib };
   });
   const bench = roster.filter((e) => !people.some((p) => p.id === e.id));
-  const diff = match.us - match.them;
+  const later = match.rallies.filter(needsName).length;
+  const run = server ? serveRun(match, server.id) : 1;
   const big = (k) => {
     const strong = !k.endsWith("Unsure");
     const col = QUICK[k].won ? C.green : C.red;
     return (
-      <button key={k} disabled={over} onClick={() => onResult(k)}
-        style={{ ...btn, minHeight: strong ? 84 : 52, fontSize: strong ? 20 : 14, fontWeight: 800, opacity: over ? 0.35 : asking && last.end !== k ? 0.55 : 1,
+      <button key={k} onClick={() => onResult(k)}
+        style={{ ...btn, minHeight: strong ? 84 : 52, fontSize: strong ? 20 : 14, fontWeight: 800, opacity: asking && last.end !== k ? 0.55 : 1,
           color: strong ? "#fff" : col, background: strong ? col : C.panel, border: `2px solid ${col}` }}>
         {asking && last.end === k ? "✓ " : ""}{QUICK[k].label}
       </button>
@@ -42,6 +43,7 @@ export function QuickRecord({ match, lineup, liberoId, roster, server, said, und
       <style>{`
         .quick .board { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
         .quick .people { grid-column: 1 / -1; order: 3; }
+        @media (max-width: 719px) { .quick:not(.asking) .people { display: none; } }
         .quick.asking .win, .quick.asking .lose { display: none !important; }
         @media (min-width: 720px) {
           .quick .board { grid-template-columns: 1fr 1.5fr 1fr; }
@@ -52,21 +54,14 @@ export function QuickRecord({ match, lineup, liberoId, roster, server, said, und
       <div style={{ textAlign: "center", marginBottom: 12 }}>
         <div style={{ fontSize: 48, fontWeight: 800, lineHeight: 1.1 }} aria-label="比分">{match.us}：{match.them}</div>
         <div style={{ fontSize: 14, fontWeight: 700 }}>
-          {diff === 0 ? "平手" : diff > 0 ? `領先 ${diff} 分` : `落後 ${-diff} 分`}
-          {!over && `・下一球${match.serving ? `我們發，${server ? server.name || "？" : "？"}` : "對方發"}・第 ${match.rot + 1} 輪`}
+          第 {match.rot + 1} 輪
+          {(match.serving ? `・${server ? server.name || "？" : "？"}發球${run > 1 ? `，連續第 ${run} 球` : ""}` : "・對方發球")}
         </div>
       </div>
 
       {said && (
         <div key={said.n} role="status" className="said" style={{ textAlign: "center", padding: "10px 12px", marginBottom: 12, borderRadius: 12, fontSize: 17, fontWeight: 800, color: "#fff", background: said.tone }}>
           {said.text}
-        </div>
-      )}
-
-      {over && (
-        <div style={{ textAlign: "center", padding: 12, marginBottom: 12, borderRadius: 12, background: C.paper }}>
-          <div style={{ fontSize: 18, fontWeight: 800 }}>這一局打完了，{match.winner === "us" ? "我們贏" : "對方贏"}</div>
-          <button onClick={onFinish} style={{ ...primary, marginTop: 8, fontSize: 16 }}>存起來，看結果</button>
         </div>
       )}
 
@@ -112,6 +107,10 @@ export function QuickRecord({ match, lineup, liberoId, roster, server, said, und
               {bench.length > 0 && <button onClick={() => setOthers(match.rallies.length)} style={{ ...btn, flex: 1, minHeight: 48, fontWeight: 700 }}>不在上面</button>}
             </div>
           )}
+          {waiting && (
+            <button onClick={onSkip} style={{ ...primary, width: "100%", marginTop: 8, minHeight: 52, fontSize: 16 }}>先跳過，記下一球</button>
+          )}
+          {asking && <div style={{ ...hint, marginTop: 6, textAlign: "center" }}>等一下補：{later} 球</div>}
           {showOthers && (
             <div className="flex gap-1 flex-wrap" style={{ marginTop: 8 }}>
               {bench.map((e) => <button key={e.id} onClick={() => onWho(e.id)} style={{ ...btn, minHeight: 44 }}>{e.name || "？"}</button>)}
@@ -121,6 +120,14 @@ export function QuickRecord({ match, lineup, liberoId, roster, server, said, und
         {side("對方得分", QUICK_LOSE, "lose")}
       </div>
 
+      {!waiting && (
+        <div className="flex gap-2" style={{ marginTop: 12 }}>
+          {[["換人", onSub], ["比分不對", onFix], ["發球的人不對", onFix]].map(([l, run]) => (
+            <button key={l} onClick={run} style={{ ...btn, flex: "1 1 auto", padding: "8px 4px", minHeight: 48, fontSize: 14.5, fontWeight: 700 }}>{l}</button>
+          ))}
+        </div>
+      )}
+      {!waiting && later > 0 && <div style={{ ...hint, marginTop: 8, textAlign: "center" }}>還有 {later} 球沒點是誰，有空再到下面「記過的球」補。</div>}
       {last && (
         <button onClick={() => onStar(match.rallies.length - 1)} aria-pressed={!!last.star}
           style={{ ...btn, width: "100%", marginTop: 12, minHeight: 46, fontSize: 15, fontWeight: 700, ...(last.star ? { background: "#FBF0CF", border: "1px solid #D9A621" } : {}) }}>

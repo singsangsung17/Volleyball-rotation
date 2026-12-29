@@ -1,17 +1,29 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { C } from "../../foundation/constants.js";
 import { END_LABEL } from "../../domain/match/match.js";
-import { QUICK, QUICK_WIN, QUICK_LOSE, TEAM, groupOf, whoOf, firstChoices } from "../../domain/match/quick.js";
+import { QUICK, QUICK_WIN, QUICK_LOSE, TEAM, groupOf, whoOf, firstChoices, needsName } from "../../domain/match/quick.js";
+import { subRows } from "../../domain/match/court.js";
 import { btn, field, hint, pick, title } from "../theme.js";
 
 const SHOW = 5;
 
-export function RallyList({ match, roster, busy, onChange, onDrop, onAdd, onServe, onStar }) {
+export function RallyList({ match, roster, busy, onChange, onDrop, onAdd, onServe, onStar, onUnswap }) {
   const [open, setOpen] = useState(null);
   const [all, setAll] = useState(false);
   const [adding, setAdding] = useState(null);
   const [armed, setArmed] = useState(null);
   const quick = match.input === "quick";
+  const subs = subRows(match);
+  const [stuck, setStuck] = useState(null);
+  const swapsAt = (at) => subs.filter((s) => s.at === at).reverse().map((s) => (
+    <div key={`s${s.k}`} style={{ marginTop: 6, padding: "4px 10px", borderRadius: 10, background: C.paper }}>
+      <div className="flex items-center gap-2">
+        <span style={{ flex: 1, fontSize: 13.5, fontWeight: 700 }}>換人：{nameOf(s.in)} 換 {nameOf(s.out)}</span>
+        <button disabled={busy} onClick={() => setStuck(onUnswap(s.k) ? null : s.k)} aria-label={`拿掉換人：${nameOf(s.in)} 換 ${nameOf(s.out)}`} style={{ ...btn, padding: "6px 10px", color: C.red, opacity: busy ? 0.5 : 1 }}>按錯了，拿掉</button>
+      </div>
+      {stuck === s.k && <div role="alert" style={{ fontSize: 13, fontWeight: 700, color: C.red }}>後面還有換人跟這一次有關，先拿掉後面的。</div>}
+    </div>
+  ));
   const rows = match.rallies.map((ra, i) => {
     const us = match.rallies.slice(0, i + 1).filter((x) => x.won).length;
     return { ra, i, us, them: i + 1 - us };
@@ -35,12 +47,14 @@ export function RallyList({ match, roster, busy, onChange, onDrop, onAdd, onServ
       <div style={hint}>記錯了，點那一球就能改。比分、輪次和發球的人會跟著重算。</div>
       {busy && <div style={{ fontSize: 13, fontWeight: 700, color: C.warn }}>先把現在這一球記完，才能改前面的。</div>}
       {!rows.length && <div style={{ ...hint, marginTop: 6 }}>還沒有記球。</div>}
+      {swapsAt(rows.length)}
       {list.map(({ ra, i, us: a, them: b }) => {
         const k = groupOf(ra);
         const who = whoOf(ra);
         const on = open === i && !busy;
         return (
-          <div key={i} style={{ marginTop: 6, border: `1px solid ${on ? C.ink : C.edge}`, borderRadius: 10 }}>
+          <Fragment key={i}>
+          <div style={{ marginTop: 6, border: `1px solid ${on ? C.ink : C.edge}`, borderRadius: 10 }}>
             <div className="flex items-center">
               <button onClick={() => onStar(i)} aria-pressed={!!ra.star} aria-label={`標記第 ${i + 1} 球`}
                 style={{ ...btn, border: "none", padding: 0, width: 44, height: 44, fontSize: 24, lineHeight: 1, color: ra.star ? "#D9A621" : C.muted }}>{ra.star ? "★" : "☆"}</button>
@@ -48,7 +62,7 @@ export function RallyList({ match, roster, busy, onChange, onDrop, onAdd, onServ
                 style={{ ...btn, flex: 1, minWidth: 0, border: "none", textAlign: "left", minHeight: 44, opacity: busy ? 0.5 : 1 }}>
                 <span style={{ color: C.muted, minWidth: 48 }}>第 {i + 1} 球</span>
                 <b style={{ minWidth: 48 }}>{a}：{b}</b>
-                <span style={{ flex: 1, fontWeight: 700, color: ra.won ? C.green : C.red }}>{quick ? QUICK[k].label : END_LABEL[ra.end]}{who ? `・${nameOf(who)}` : ""}</span>
+                <span style={{ flex: 1, fontWeight: 700, color: ra.won ? C.green : C.red }}>{quick ? QUICK[k].label : END_LABEL[ra.end]}{who ? `・${nameOf(who)}` : needsName(ra) ? "・是誰？" : ""}</span>
                 <span style={{ color: C.muted }}>{on ? "收起" : "改"}</span>
               </button>
             </div>
@@ -100,6 +114,8 @@ export function RallyList({ match, roster, busy, onChange, onDrop, onAdd, onServ
               </div>
             )}
           </div>
+          {swapsAt(i)}
+          </Fragment>
         );
       })}
       <div className="flex gap-1 flex-wrap" style={{ marginTop: 8 }}>

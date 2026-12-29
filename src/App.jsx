@@ -6,12 +6,13 @@ import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, KEEP_ZON
 import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, clock, attackByPlayer, attackOf, labelOf, applyAction, inRally } from "./domain/match/match.js";
 import { recognize } from "./domain/match/gesture.js";
 import { EMPTY_COURT, newPlayer, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, rotateTeam, roundsAhead, splitNames, ROSTER_LIMIT, PRESETS, slotRoleAt } from "./domain/team/team.js";
-import { STORAGE_KEY, store, upgradeSave, buildBackup, parseBackup, backupFileName, createSaveGate } from "./data/storage.js";
+import { STORAGE_KEY, store, upgradeSave, buildBackup, parseBackup, backupFileName, createSaveGate, keepOld, oldBackup, dropOld } from "./data/storage.js";
 import { share, freshLive } from "./data/share.js";
 import { SYNC_ENABLED } from "./data/remote.js";
 import { setId, putTeams, putSets, putGames } from "./data/shareItems.js";
 import { newGame, videoFor, countedSets } from "./domain/match/game.js";
-import { QUICK, TEAM, firstChoices, changeRally, starRally, keepStars, dropRally, addRally, flipServe, stepBack, reopenSet, recordQuick, nameLast, markFirst, waitingFor, rankPlayers } from "./domain/match/quick.js";
+import { QUICK, TEAM, firstChoices, changeRally, starRally, keepStars, dropRally, addRally, flipServe, stepBack, reopenSet, recordQuick, nameLast, markFirst, waitingFor, needsName, rankPlayers, turnText } from "./domain/match/quick.js";
+import { addSub, dropSub, entriesAt, idsOf, serverOn } from "./domain/match/court.js";
 import { stampClip, resumeAt, alignSets } from "./domain/match/video.js";
 import { AnchorPage } from "./ui/pages/AnchorPage.jsx";
 import { clipNow } from "./ui/youtube.js";
@@ -22,6 +23,11 @@ import { PlayersPage } from "./ui/pages/PlayersPage.jsx";
 import { GamesPage } from "./ui/pages/GamesPage.jsx";
 import { QuickRecord } from "./ui/pages/QuickRecord.jsx";
 import { RallyList } from "./ui/pages/RallyList.jsx";
+import { FixForm, FixedNote } from "./ui/pages/FixForm.jsx";
+import { EndCheck, NameLater } from "./ui/pages/EndCheck.jsx";
+import { applyFix, fixText } from "./domain/match/fix.js";
+import { SubForm } from "./ui/pages/SubForm.jsx";
+import { useAwake } from "./ui/awake.js";
 import { SharePanel } from "./ui/pages/SharePanel.jsx";
 import { ShareNotice, JoinCard } from "./ui/components/ShareNotice.jsx";
 import { readInvite } from "./ui/invite.js";
@@ -81,6 +87,11 @@ export default function RotationBoard() {
   const [bFlash, setBFlash] = useState(null);
   const [hist, setHist] = useState([]);
   const [said, setSaid] = useState(null);
+  const [skipAt, setSkipAt] = useState(null);
+  const [subbing, setSubbing] = useState(false);
+  const [fixing, setFixing] = useState(false);
+  const [fixed, setFixed] = useState(null);
+  const [asking, setAsking] = useState(null);
   const [ink, setInk] = useState(null);         // { dir, pts } 目前這一筆
   const [pending, setPending] = useState(null); // 已辨識、正在顯示確認的記號
   const [note, setNote] = useState("");
@@ -200,6 +211,7 @@ export default function RotationBoard() {
       try {
         const res = await store.get(STORAGE_KEY);
         if (res && res.value) {
+          keepOld(res.value);
           const d = upgradeSave(res.value);
           if (!d) { readyRef.current = false; saveGate.lock(); setNewerSave(true); return; } // 存檔比程式新，保持原狀不覆寫
           if (Array.isArray(d.teams)) setTeams(d.teams);
@@ -259,16 +271,18 @@ export default function RotationBoard() {
     const t = setTimeout(() => setPendingImport(null), 3000);
     return () => clearTimeout(t);
   }, [pendingImport]);
-  const exportBackup = () => {
-    const blob = new Blob([buildBackup({ teams, activeId, match, sets, games })], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
+  const download = (text, name) => {
+    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = backupFileName();
+    a.download = name;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const exportBackup = () => {
+    download(buildBackup({ teams, activeId, match, sets, games }), backupFileName());
     setBackupMsg({ ok: true, text: "已匯出備份" });
   };
   const importBackup = async (file) => {
@@ -321,6 +335,7 @@ export default function RotationBoard() {
     setArmedTeam(null);
     share.leave();
     try { await store.remove(STORAGE_KEY); } catch { /* 沒有存檔 */ }
+    dropOld();
     setTeams(DEFAULT_TEAMS); setActiveId(null);
     setMatch(null); setSets([]); setGames([]); setHist([]);
   };
@@ -356,13 +371,14 @@ export default function RotationBoard() {
   const clashes = backConflicts(lineup, backMode, teamMode); // 六輪 × 三人，直接算就好
 
   /* ---- 比賽追蹤 ---- */
-  const mLineup = useMemo(
-    () => (match ? match.court.map((id) => byId[id]) : []),
-    [match, byId]
-  );
+  const mLineup = match ? entriesAt(match, Infinity, byId) : [];
   const mReady = mLineup.length === 6 && mLineup.every(Boolean);
   const mAhead = match ? roundsAhead(court, match.court) : 0;
-  const mForm = (scene) => (mReady ? form(mLineup.map((_, i) => mLineup[(i - mAhead + 6) % 6]), (match.rot + mAhead) % 6, scene, match.serving, match.ovBack) : { ok: false, reason: "名單有異動" });
+  const mLiberoId = match && match.libs ? match.liberoId || null : liberoId;
+  const asPlayed = (f) => (!f.ok || mLiberoId === liberoId ? f : {
+    ...f, spots: f.spots.map((s) => (s.lib ? { ...s, libId: mLiberoId, libName: (byId[mLiberoId] || {}).name || null } : s)),
+  });
+  const mForm = (scene) => (mReady ? asPlayed(form(mLineup.map((_, i) => mLineup[(i - mAhead + 6) % 6]), (match.rot + mAhead) % 6, scene, match.serving, match.ovBack)) : { ok: false, reason: "名單有異動" });
   const server = mReady ? occupancy(mLineup, match.rot)[1] : null;
 
   const reachOf = (s) => {
@@ -375,24 +391,62 @@ export default function RotationBoard() {
     return (e && !e.placeholder && e.id) || null;
   });
 
+  const [handing, setHanding] = useState(false);
+  const canHand = inShared && shared.status === "ok" && !!match && (!match.teamId || match.teamId === activeId) && !shared.hand && !shared.meta[`set:${setId(match)}`];
+  const handOver = async () => {
+    setHanding(true);
+    setRefused(null);
+    const ok = await share.hand(match);
+    setHanding(false);
+    if (!ok) { setRefused("沒有交出去，這一局還在你這裡，照常記就好。兩支手機都要有網路。"); return; }
+    setOpenGame(match.gameId);
+    setMatch(null);
+    setHist([]);
+    setEndArmed(null);
+    setMView("games");
+  };
+  const takeOver = (m) => {
+    setHist([]);
+    setSaid(null);
+    setSkipAt(null);
+    setSubbing(false);
+    setFixing(false);
+    setFixed(null);
+    setEndArmed(null);
+    setMatch(m);
+    setMView("live");
+  };
+  const grab = async (id) => {
+    setHanding(true);
+    setRefused(null);
+    const m = await share.grab(id);
+    setHanding(false);
+    if (m && m.court.every((x) => byId[x])) takeOver({ ...m, teamId: activeId }); else setRefused(m ? "名單還沒更新好，等幾秒再按一次。" : "接不到這一局，可能別人已經接走了，或是現在沒有網路。");
+  };
+  const takeBack = async () => {
+    setHanding(true);
+    await share.go();
+    setHanding(false);
+    if (share.get().hand) takeOver(share.takeBack()); else setRefused("已經有人接著記了。");
+  };
+
   const startMatch = ({ game, setNo, input, weServe, target }) => {
     setHist([]);
     setSaid(null);
+    setSkipAt(null);
+    setSubbing(false);
+    setFixing(false);
+    setFixed(null);
     setEndArmed(null);
     setMatch({
       name: game.name, gameId: game.id, setNo, input, target, teamId: activeId, ...(videoFor(game, setNo) ? { video: videoFor(game, setNo) } : {}),
       startedAt: Date.now(),
-      court: [...court], setters: settersNow(), us: 0, them: 0, rot: 0, serving: weServe, serveCount: 0,
+      court: [...court], libs: court.flatMap((id, i) => (byId[id] && byId[id].libero ? [i] : [])), liberoId, setters: settersNow(), us: 0, them: 0, rot: 0, serving: weServe, serveCount: 0,
       serverId: null, page: input === "quick" ? "quick" : weServe ? "serve" : "recv", marks: [], rallies: [], winner: null,
     });
     setMView("live");
   };
   const remember = (label) => setHist((H) => [...H.slice(-40), { m: match, label }]);
-  const serverOf = (people) => (rot) => {
-    const e = people.every(Boolean) ? occupancy(people, rot)[1] : null;
-    return e ? e.id : null;
-  };
-  const serverAt = serverOf(mLineup);
   const tell = (m, text) => {
     const last = m.rallies[m.rallies.length - 1];
     setSaid((S) => ({ n: (S ? S.n : 0) + 1, text, tone: last && !last.won ? C.red : C.green }));
@@ -404,12 +458,14 @@ export default function RotationBoard() {
     setEndArmed(null);
     tell(next, `✓ 改好了，現在 ${next.us}：${next.them}`);
   };
+  const serverName = (m) => (byId[serverOn(m.rot, m.rallies.length, m)] || {}).name || "？";
   const personName = (id) => (id === TEAM ? "全隊" : id === "__libero" ? "自由球員" : (byId[id] || {}).name || "不確定");
   const quickResult = (kind) => {
     remember(QUICK[kind].label);
-    const next = stampClip(recordQuick(match, kind, server ? server.id : null, Date.now()), match.rallies.length, clipNow());
+    const next = stampClip(recordQuick(match, kind, server ? server.id : null), match.rallies.length, clipNow());
     setMatch(next);
-    tell(next, `✓ 記到了：${QUICK[kind].label}，${next.us}：${next.them}`);
+    setSkipAt(null);
+    tell(next, turnText(next, serverName(next)));
     setEndArmed(null);
   };
   const quickWho = (who) => {
@@ -421,7 +477,38 @@ export default function RotationBoard() {
     remember("第一球");
     setMatch(markFirst(match, first, by));
     const word = (firstChoices(match.rallies[match.rallies.length - 1]).find(([k]) => k === first) || [])[1];
-    tell(match, `✓ 記到了：${word ? `${by ? `${personName(by)} ` : ""}${word}` : "不確定"}，可以記下一球`);
+    tell(match, `${word ? `✓ ${by ? `${personName(by)} ` : ""}${word}。` : ""}${turnText(match, serverName(match))}`);
+  };
+  const quickSkip = () => {
+    remember("先跳過");
+    setSkipAt(match.rallies.length);
+    tell(match, turnText(match, serverName(match)));
+  };
+  const skipped = !!match && skipAt === match.rallies.length;
+  const swapIn = (slot, id) => {
+    const out = mLineup[slot];
+    remember("換人");
+    const next = addSub(match, slot, id);
+    setMatch(next);
+    setSubbing(false);
+    setEndArmed(null);
+    tell({ rallies: [] }, `✓ ${personName(id)} 換 ${out.name || "？"}${next.serving ? `，${serverName(next)}發球` : ""}`);
+  };
+  const fixTo = (ops) => {
+    remember("照場上改");
+    const next = applyFix(match, ops);
+    setMatch(next);
+    setSaid(null);
+    setSkipAt(next.rallies.length);
+    setSubbing(false);
+    setEndArmed(null);
+    setFixed(fixText(match, ops));
+  };
+  const unswap = (k) => {
+    const next = dropSub(match, k);
+    if (!next) return false;
+    amend("拿掉換人", next);
+    return true;
   };
   const act = (a) => {
     setHist((H) => [...H.slice(-40), { m: match, label: labelOf(a) }]);
@@ -434,6 +521,9 @@ export default function RotationBoard() {
   };
   const actRef = useRef(act);
   useEffect(() => { actRef.current = act; });
+  useAwake(tab === "match" && mView === "live" && matchHere && !match.winner);
+  const showFix = !!fixed || (fixing && !!match && !inRally(match));
+  const showSub = subbing && !!match && !inRally(match) && match.page !== "done";
   const undoAll = () => { setInk(null); setPending(null); setNote(""); setBFlash(null); };
   // 結束時把這一局收進清單，統計才看得到歷史
   const finishMatch = () => {
@@ -443,28 +533,41 @@ export default function RotationBoard() {
         at: Date.now(), teamId: match.teamId || activeId, teamName: team ? team.name : "",
         gameId: match.gameId, setNo: match.setNo, input: match.input, target: match.target,
         ...(match.video ? { video: match.video } : {}),
-        court: match.court, setters: match.setters, mode: teamMode, liberoId,
+        court: match.court, setters: match.setters, mode: teamMode, liberoId: mLiberoId,
+        ...(match.subs && match.subs.length ? { subs: match.subs } : {}), ...(match.libs ? { libs: match.libs } : {}),
         name: match.name || "", us: match.us, them: match.them, rallies: match.rallies,
         startedAt: match.startedAt || null, endedAt: Date.now(),
         names: Object.fromEntries(roster.map((e) => [e.id, e.name || "？"])),
       }]);
     }
     if (match) setOpenGame(match.gameId);
+    const later = !!match && match.rallies.some(needsName);
+    if (later) setAsking({ id: setId(match), saved: true });
     setMatch(null);
     setHist([]);
+    setSubbing(false);
+    setFixing(false);
+    setFixed(null);
     setEndArmed(null);
-    setMView("games");
+    setMView(later ? "names" : "games");
   };
+  const nameSet = asking ? sets.find((x) => x.teamId === activeId && setId(x) === asking.id) : null;
+  const nameIn = (idx, ri, who) => guardSet(idx, () => setSets((S) => S.map((x, i) => (i === idx
+    ? { ...x, rallies: x.rallies.map((ra, j) => (j === ri ? { ...ra, who } : ra)) } : x))));
   const askEnd = (key, run) => () => {
     if (match.winner || !match.rallies.length || endArmed === key) run();
     else setEndArmed(key);
   };
-  const derived = hist.length || !mReady ? null : stepBack(match, serverAt);
+  const derived = hist.length || !mReady ? null : stepBack(match, serverOn);
   const undoLabel = hist.length ? hist[hist.length - 1].label : derived ? derived.label : null;
   const undo = () => {
     if (!undoLabel) return;
     const back = hist.length ? keepStars(hist[hist.length - 1].m, match) : derived.run();
     setMatch(back);
+    setSubbing(false);
+    setFixing(false);
+    setFixed(null);
+    setSkipAt(fixed ? back.rallies.length : null);
     setHist((H) => H.slice(0, -1));
     setSaid((S) => ({ n: (S ? S.n : 0) + 1, text: `← 退回了「${undoLabel}」，現在 ${back.us}：${back.them}`, tone: C.ink }));
   };
@@ -473,8 +576,12 @@ export default function RotationBoard() {
     const x = sets[idx];
     setHist([]);
     setSaid(null);
+    setSkipAt(null);
+    setSubbing(false);
+    setFixing(false);
+    setFixed(null);
     setEndArmed(null);
-    setMatch(reopenSet(x, serverOf(x.court.map((id) => byId[id]))));
+    setMatch(reopenSet(x, serverOn));
     setSets((S) => S.filter((_, i) => i !== idx));
     setPicked([]);
     setMView("live");
@@ -523,7 +630,7 @@ export default function RotationBoard() {
     setRoster((R) => [...R, ...splitNames(text, R).add.map((name) => newPlayer({ name }))]);
   };
   const keepWhy = (id) => {
-    if (match && matchHere && (match.court.includes(id) || id === liberoId)) return "這個人正在比賽，這一局存檔後才能刪除。";
+    if (match && matchHere && (idsOf(match).includes(id) || id === mLiberoId)) return "這個人正在比賽，這一局存檔後才能刪除。";
     return zoneOf(id) ? "這個人在場上，要先到「② 陣容」換下來才能刪除。" : null;
   };
   const removeMember = (id) => {
@@ -919,6 +1026,12 @@ export default function RotationBoard() {
               <input ref={importRef} type="file" accept=".json,application/json" style={{ display: "none" }}
                 onChange={(ev) => { const f = ev.target.files && ev.target.files[0]; ev.target.value = ""; importBackup(f); }} />
             </div>
+            {loaded && oldBackup() && (
+              <div style={{ marginTop: 8 }}>
+                <button onClick={() => { download(oldBackup(), backupFileName().replace("備份", "更新前的備份")); setBackupMsg({ ok: true, text: "已下載更新前的紀錄" }); }} style={btn}>下載更新前的紀錄</button>
+                <div style={{ fontSize: 11, color: C.muted, marginTop: 3 }}>換成新版時，原本的紀錄另外留了一份。要還原就下載後按「匯入備份」。</div>
+              </div>
+            )}
             <button onClick={clearSaved} disabled={otherTab || newerSave} style={{ ...btn, border: "none", background: "none", paddingLeft: 0, color: C.muted, fontSize: 11, opacity: otherTab || newerSave ? 0.4 : 1 }}>
               {armedTeam === "__all" ? "確定全部清除，救不回來" : "清除儲存並還原預設"}
             </button>
@@ -1221,14 +1334,18 @@ export default function RotationBoard() {
             ))}
           </div>
 
-          {(mView === "games" || (mView === "live" && !(match && matchHere)) || (mView === "report" && !drawnCount)) && (
+          {mView === "names" && nameSet && (
+            <NameLater key={asking.id} set={nameSet} roster={roster} saved={asking.saved} onClose={() => { setAsking(null); setMView("games"); }}
+              onWho={(ri, who) => nameIn(sets.indexOf(nameSet), ri, who)} />
+          )}
+          {(mView === "games" || (mView === "names" && !nameSet) || (mView === "live" && !(match && matchHere)) || (mView === "report" && !drawnCount)) && (
             <GamesPage key={team.id} team={team} games={games} sets={sets} match={match} openId={openGame} setOpenId={setOpenGame}
               onCreate={(f) => { const g = newGame(activeId, f); setGames((G) => [...G, g]); setOpenGame(g.id); }}
               sign={(kind, id) => {
                 const m = inShared && shared.meta[`${kind}:${id}`];
                 return m ? { by: nameBy(m.by), editor: m.editor === m.by ? null : nameBy(m.editor), at: m.at } : null;
               }}
-              may={may} lives={inShared ? freshLive(shared) : []}
+              may={may} lives={inShared ? freshLive(shared) : []} hand={inShared ? shared.hand : null} busy={handing} onGrab={grab} onTakeBack={takeBack}
               onPatch={(id, f) => guard("game", id, () => {
                 setGames((G) => G.map((g) => (g.id === id ? { ...g, ...f } : g)));
                 setSets((S) => S.map((x) => (x.gameId === id && may("set", setId(x)) ? { ...x, name: f.name } : x)));
@@ -1240,14 +1357,14 @@ export default function RotationBoard() {
                 guard("game", id, () => { setGames((G) => G.filter((g) => g.id !== id)); setSets((S) => S.filter((x) => x.gameId !== id)); setPicked([]); });
               }}
               onImport={(next) => setGames((G) => next.map((g) => (may("game", g.id) ? g : G.find((x) => x.id === g.id) || g)))}
-              onReopen={(idx) => guardSet(idx, () => reopen(idx))} canReopen={(x) => !!x.court && x.court.every((id) => byId[id])}
+              onReopen={(idx) => guardSet(idx, () => reopen(idx))} canReopen={(x) => !!x.court && idsOf(x).every((id) => byId[id])}
               onStart={startMatch} onResume={() => setMView("live")} onLineup={() => setTab("setup")}
               onRemoveSet={(idx) => guardSet(idx, () => { setSets((S) => S.filter((_, i) => i !== idx)); setPicked([]); })}
               onAlign={(idx, ri, clip, sec, length) => guardSet(idx, () => setSets((S) => alignSets(S, { idx, ri, clip, sec, length },
                 (x) => videoFor(games.find((g) => g.id === x.gameId) || {}, x.setNo) || x.video || "", (x) => may("set", setId(x)))))}
               onStar={(idx, ri) => guardSet(idx, () => setSets((S) => S.map((x, i) => (i === idx ? { ...x, rallies: starRally(x.rallies, ri) } : x))))}
-              onWho={(idx, ri, who) => guardSet(idx, () => setSets((S) => S.map((x, i) => (i === idx
-                ? { ...x, rallies: x.rallies.map((ra, j) => (j === ri ? { ...ra, who } : ra)) } : x))))} />
+              onNames={(idx) => { setAsking({ id: setId(sets[idx]), saved: false }); setMView("names"); }}
+              onWho={nameIn} />
           )}
 
           {mView === "live" && match && matchHere && (
@@ -1279,7 +1396,11 @@ export default function RotationBoard() {
                   )}
                 </div>
                 )}
-                <div className="flex gap-1">
+                <div className="flex gap-1 flex-wrap">
+                  {match.input !== "quick" && mReady && !inRally(match) && match.page !== "done" && !showSub && !showFix && (<>
+                    <button onClick={() => { undoAll(); setSubbing(true); }} style={{ ...btn, padding: "4px 9px" }}>換人</button>
+                    <button onClick={() => { undoAll(); setFixing(true); }} style={{ ...btn, padding: "4px 9px" }}>比分不對</button></>
+                  )}
                   {match.input !== "quick" && <button onClick={() => { setInk(null); setPending(null); setBFlash(null); undo(); }}
                     disabled={!undoLabel}
                     style={{ ...btn, padding: "4px 9px", opacity: undoLabel ? 1 : 0.4 }}>
@@ -1289,17 +1410,20 @@ export default function RotationBoard() {
                     style={{ ...btn, padding: "4px 9px", ...(endArmed === "drop" ? { background: C.red, color: C.paper } : {}) }}>
                     {endArmed === "drop" ? `確定不要這 ${match.rallies.length} 球` : "重新開始"}
                   </button>
-                  <button onClick={askEnd("finish", finishMatch)}
+                  {match.page !== "done" && <button onClick={askEnd("finish", finishMatch)}
                     style={{ ...btn, padding: "4px 9px", color: C.warn, ...(endArmed === "finish" ? { background: C.ink, color: C.paper } : {}) }}>
                     {endArmed === "finish" ? "還沒打完，確定結束" : "結束並存檔"}
-                  </button>
+                  </button>}
+                  {canHand && match.page !== "done" && (
+                    <button disabled={handing || inRally(match)} onClick={handOver} style={{ ...btn, padding: "4px 9px", opacity: handing || inRally(match) ? 0.4 : 1 }}>{handing ? "交出去中…" : "交給別人記"}</button>
+                  )}
                   {endArmed && <button onClick={() => setEndArmed(null)} style={{ ...btn, padding: "4px 9px" }}>不要，繼續記</button>}
                 </div>
               </div>
 
               <VideoPanel url={match.video}
                 from={resumeAt([...sets.filter((x) => x.gameId === match.gameId).flatMap((x) => x.rallies), ...match.rallies], match.video)}
-                hold={match.input === "quick" ? !!waitingFor(match.rallies[match.rallies.length - 1]) : !!(ink || pending || bFlash)}
+                hold={match.input === "quick" ? !skipped && !!waitingFor(match.rallies[match.rallies.length - 1]) : !!(ink || pending || bFlash)}
                 onChange={(video) => setMatch((m) => ({ ...m, video }))} />
 
               {match.input !== "quick" && said && (
@@ -1310,24 +1434,27 @@ export default function RotationBoard() {
                 <div style={{ fontSize: 12, color: C.warn }}>名單有異動，這場記錄無法繼續。請按「結束」重開一場。</div>
               )}
 
-              {mReady && match.input === "quick" && (
-                <QuickRecord match={match} lineup={mLineup} liberoId={liberoId} roster={roster} server={server}
-                  said={said} undoLabel={undoLabel}
-                  onResult={quickResult} onWho={quickWho} onFirst={quickFirst} onUndo={undo} onFinish={finishMatch} onStar={star} />
+              {mReady && showSub && !showFix && (
+                <SubForm match={match} roster={roster} liberoId={mLiberoId} onSwap={swapIn} onClose={() => setSubbing(false)} />
               )}
 
-              {mReady && match.input !== "quick" && match.page === "done" && (
-                <div>
-                  <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 4 }}>
-                    {match.winner === "us" ? "我方獲勝" : "對方獲勝"}
-                  </div>
-                  <div style={{ fontSize: 12, color: C.muted, lineHeight: 1.9 }}>
-                    共 {match.rallies.length} 球。按「結束並存檔」，再開下一局。
-                  </div>
-                </div>
+              {mReady && !showSub && !showFix && match.input === "quick" && match.page !== "done" && (
+                <QuickRecord match={match} lineupAt={(i) => entriesAt(match, i, byId)} liberoId={mLiberoId} roster={roster} server={server}
+                  skipped={skipped} onSkip={quickSkip} onSub={() => setSubbing(true)} said={said} undoLabel={undoLabel} onFix={() => setFixing(true)}
+                  onResult={quickResult} onWho={quickWho} onFirst={quickFirst} onUndo={undo} onStar={star} />
               )}
 
-              {mReady && match.input !== "quick" && match.page !== "done" && (
+              {mReady && fixing && !fixed && !inRally(match) && (
+                <FixForm match={match} roster={roster} onFix={fixTo} onClose={() => setFixing(false)} />
+              )}
+              {mReady && fixed && (
+                <FixedNote match={match} server={server ? server.name || "？" : "？"} lines={fixed} onUndo={undo} onGo={() => { setFixed(null); setFixing(false); }} />
+              )}
+              {mReady && !showFix && match.page === "done" && (
+                <EndCheck match={match} undoLabel={undoLabel} onSave={finishMatch} onFix={() => setFixing(true)} onUndo={undo} />
+              )}
+
+              {mReady && !showSub && !showFix && match.input !== "quick" && match.page !== "done" && (
                 <div className="flex items-baseline gap-2" style={{ marginBottom: 8 }}>
                   <span style={{ fontSize: 24, fontWeight: 800, letterSpacing: "0.05em" }}>
                     {{ serve: "發球", def: "防守", atk: "攻擊", recv: "接發" }[match.page]}
@@ -1343,7 +1470,7 @@ export default function RotationBoard() {
                 </div>
               )}
 
-              {mReady && match.page === "serve" && (() => {
+              {mReady && !showSub && !showFix && match.page === "serve" && (() => {
                 const fm = mForm("serve");
                 return (
                   <div>
@@ -1364,7 +1491,7 @@ export default function RotationBoard() {
                 );
               })()}
 
-              {mReady && (match.page === "def" || match.page === "recv" || match.page === "atk") && (() => {
+              {mReady && !showSub && !showFix && (match.page === "def" || match.page === "recv" || match.page === "atk") && (() => {
                 const isDef = match.page === "def";
                 const isAtk = match.page === "atk";
                 const kinds = isAtk
@@ -1644,13 +1771,13 @@ export default function RotationBoard() {
                 );
               })()}
 
-              {mReady && (
+              {mReady && !showFix && (
                 <RallyList key={match.startedAt} match={match} roster={roster} busy={inRally(match) || !!pending || !!bFlash}
-                  onStar={star}
-                  onChange={(i, f) => amend(`改第 ${i + 1} 球`, changeRally(match, i, f, serverAt))}
-                  onDrop={(i) => amend(`刪掉第 ${i + 1} 球`, dropRally(match, i, serverAt))}
-                  onAdd={(i, kind) => amend(`補第 ${i + 1} 球`, addRally(match, i, kind, serverAt))}
-                  onServe={() => amend("改先發球", flipServe(match, serverAt))} />
+                  onStar={star} onUnswap={unswap}
+                  onChange={(i, f) => amend(`改第 ${i + 1} 球`, changeRally(match, i, f, serverOn))}
+                  onDrop={(i) => amend(`刪掉第 ${i + 1} 球`, dropRally(match, i, serverOn))}
+                  onAdd={(i, kind) => amend(`補第 ${i + 1} 球`, addRally(match, i, kind, serverOn))}
+                  onServe={() => amend("改先發球", flipServe(match, serverOn))} />
               )}
             </div>
           )}

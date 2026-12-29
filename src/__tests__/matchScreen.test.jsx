@@ -38,7 +38,8 @@ const startDraw = (serve, name = "練習賽") => {
   fireEvent.change(screen.getByLabelText(/比賽名稱/), { target: { value: name } });
   press("建立比賽");
   press("用畫的");
-  press(serve);
+  press(serve === "先發球" ? "我們先發球" : "我們先接發");
+  press("跟場上一樣，開始");
 };
 const settle = () => pause(420);
 const undoButton = () => screen.getByRole("button", { name: /^← / });
@@ -102,6 +103,28 @@ describe("開始一場比賽", () => {
     press("③ 比賽");
     startDraw(start);
     expect(spotsOf(courts()[0])).toEqual(want);
+  });
+});
+
+describe("用畫的換人", () => {
+  it("換上來的人站原本那個位置，發球算換上來的人", async () => {
+    const d = makeSave();
+    d.teams[0].roster.push({ id: "p7", name: "庚", role: "", libero: false });
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(d));
+    await openMatch();
+    startDraw("先發球");
+    const before = spotsOf(courts()[0]);
+    press("換人");
+    press("甲下去");
+    press("庚上來");
+    press("庚 換 甲");
+    const after = spotsOf(courts()[0]);
+    expect(after["庚"]).toEqual(before["甲"]);
+    expect(after["甲"]).toBe(undefined);
+    press("成功");
+    expect(screen.queryByRole("button", { name: "換人" })).toBe(null);
+    pause(900);
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).match.serverId).toBe("p7");
   });
 });
 

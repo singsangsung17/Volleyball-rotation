@@ -1,4 +1,4 @@
-import { hashOf, keyOf, splitKey, toItems, LINEUP, isHeld } from "./shareItems.js";
+import { hashOf, keyOf, splitKey, toItems, LINEUP, isHeld, setId, handBody } from "./shareItems.js";
 
 export const SHARE_KEY = "volley-squad-share";
 const URL_BASE = "/api/share";
@@ -6,7 +6,7 @@ const BATCH = 40;
 const EVERY = 10000;
 const SOON = 1200;
 const LIVE_MS = 10 * 60 * 1000;
-const EMPTY = { token: null, team: null, me: null, seq: 0, pulled: false, base: {}, meta: {}, live: {}, people: [], official: null };
+const EMPTY = { token: null, team: null, me: null, seq: 0, pulled: false, base: {}, meta: {}, live: {}, people: [], official: null, hand: null };
 
 export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, soon = SOON, timeout = 15000, storage = () => window.localStorage } = {}) => {
   const listeners = new Set();
@@ -31,8 +31,8 @@ export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, so
     else storage().removeItem(SHARE_KEY);
   };
   const tell = () => {
-    const { token, team, me, meta, live, people } = memo;
-    view = { on: !!token, status, team, me, meta, live, people, own, skew };
+    const { token, team, me, meta, live, people, hand } = memo;
+    view = { on: !!token, status, team, me, meta, live, people, own, skew, hand };
     listeners.forEach((f) => f());
   };
 
@@ -59,6 +59,18 @@ export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, so
   const later = (ms) => {
     clearTimeout(timer);
     if (memo.token && host && status !== "revoked") timer = setTimeout(() => { api.go(); }, ms);
+  };
+
+  const itemsOf = (state) => {
+    const out = toItems(state, memo.team.id, memo.me);
+    if (out && memo.hand) out[keyOf("live", memo.me.id)] = handBody(memo.hand);
+    return out;
+  };
+  const dropTaken = () => {
+    if (!memo.hand) return;
+    const id = setId(memo.hand);
+    const taken = !!memo.meta[keyOf("set", id)] || Object.entries(memo.live).some(([k, x]) => k !== memo.me.id && x.set === id && !x.hand);
+    if (taken) memo = { ...memo, hand: null };
   };
 
   const mayPush = (kind) => memo.me.role === "captain" || ["game", "set", "live"].includes(kind);
@@ -104,6 +116,7 @@ export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, so
     res.items.forEach((it) => each(it, false));
     res.rejected.forEach((it) => each(it, true));
     memo = { ...memo, me: res.me, team: res.team, people: res.people, seq: res.seq, pulled: memo.pulled || !res.more, base, meta, live, official };
+    dropTaken();
     skew = res.now - Date.now();
     unsaved = put.length > 0 || unsaved;
     if (put.length || !state.teams.some((t) => t.id === res.team.id)) {
@@ -122,7 +135,7 @@ export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, so
     const state = host && host.read();
     if (!state) return "wait";
     if (memo.pulled && !state.teams.some((t) => t.id === memo.team.id)) memo = { ...memo, seq: 0, pulled: false, base: {} };
-    const local = memo.pulled && !unsaved && saved ? toItems(saved, memo.team.id, memo.me) : null;
+    const local = memo.pulled && !unsaved && saved ? itemsOf(saved) : null;
     const all = local ? changesOf(local) : [];
     const part = all.slice(0, BATCH);
     const token = memo.token;
@@ -195,7 +208,7 @@ export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, so
       if (!memo.token) return;
       if (unsaved) persist();
       if (!memo.pulled || status === "revoked") return;
-      const local = toItems(state, memo.team.id, memo.me);
+      const local = itemsOf(state);
       const mine = isOwn(local);
       if (mine !== own) { own = mine; tell(); }
       if (local && changesOf(local).length) later(soon);
@@ -236,6 +249,29 @@ export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, so
       if (res.ok) api.go();
       return res;
     },
+    async hand(match) {
+      if (!memo.token || status !== "ok") return false;
+      memo = { ...memo, hand: match };
+      persist();
+      await api.go();
+      if (!memo.hand) return true;
+      const sent = memo.token && status === "ok" && memo.base[keyOf("live", memo.me.id)] === hashOf(handBody(match));
+      if (!sent) { memo = { ...memo, hand: null }; persist(); }
+      tell();
+      return !!sent;
+    },
+    takeBack() {
+      const match = memo.hand;
+      memo = { ...memo, hand: null };
+      persist();
+      tell();
+      return match;
+    },
+    async grab(id) {
+      await api.go();
+      const x = memo.live[id];
+      return status === "ok" && x && x.hand ? x.hand : null;
+    },
     reset() {
       if (!memo.token) return;
       memo = { ...memo, seq: 0, pulled: false, base: {} };
@@ -269,7 +305,8 @@ export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, so
 };
 
 export const freshLive = (view) => Object.entries(view.live)
-  .filter(([id, x]) => view.me && id !== view.me.id && Date.now() + view.skew - x.at < LIVE_MS)
+  .filter(([id, x]) => view.me && id !== view.me.id && (x.hand || Date.now() + view.skew - x.at < LIVE_MS))
+  .filter(([, x], _, all) => !x.hand || !(view.meta[keyOf("set", x.set)] || all.some(([, y]) => y.set === x.set && !y.hand)))
   .map(([id, x]) => ({ id, ...x, who: (view.people.find((p) => p.id === id) || {}).name || "隊友" }));
 
 export const share = createShare();

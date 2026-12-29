@@ -14,6 +14,7 @@ const rally = (i) => ({
 const set = (n) => ({
   at: n, gameId: "gm1", setNo: n, input: "quick", video: "https://youtu.be/abcdefghijk", target: 25, teamId: "t-demo", teamName: "示範隊", name: `第 ${n} 局`, us: 25, them: 0,
   rallies: Array.from({ length: 25 }, (_, i) => rally(i)), startedAt: n, endedAt: n + 1, names: { g1: "甲" },
+  court: ["g1", "g2", "d1", "d2", "g3", "g4"], libs: [2, 5], liberoId: "g5", subs: [{ at: 3, slot: 0, in: "g6" }],
 });
 const game = { id: "gm1", teamId: "t-demo", name: "系際盃", date: "2026-12-29", opponent: "", kind: "", bestOf: 3, video: "https://youtu.be/abcdefghijk" };
 const save = { v: 19, teams: [{ ...DEFAULT_TEAMS[0], pickLimit: 15, roster: DEFAULT_TEAMS[0].roster.map((e, i) => (i ? e : { ...e, number: 7, height: 170.5, reach: 265, jump: 190, flex: -3.5, sprint: 15.2, steps: 2, note: "最近發球變穩了", ability: { rcv: 3, iq: 1 } })) }], activeId: "t-demo", match: null, sets: [set(1), set(2)], games: [game] };

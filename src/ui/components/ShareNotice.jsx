@@ -66,6 +66,11 @@ export function JoinCard({ token, shared, disabled, onDone }) {
           <div style={{ ...hint, marginTop: 6 }}>
             你是{ROLE_NAME[who.me.role]}。你記的比賽會寫上你的名字，全隊都看得到。這條連結就是你的身分，不要傳給別人。
           </div>
+          {who.me.joined && !same && (
+            <div role="alert" style={{ color: C.red, fontSize: 13, fontWeight: 700, marginTop: 8 }}>
+              這條連結已經有人用過了。如果那不是你，先不要加入，請管理員換一條新的給你。
+            </div>
+          )}
           {shared.on && !same && (
             <div role="alert" style={{ color: C.red, fontSize: 13, fontWeight: 700, marginTop: 8 }}>
               這台裝置現在是{shared.me.name}（{ROLE_NAME[shared.me.role]}）。按下去會換成{who.me.name}，還沒傳出去的資料會用{who.me.name}的名字送出。

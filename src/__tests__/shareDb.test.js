@@ -77,7 +77,9 @@ describe.skipIf(!URL_DB)("大家一起更新（真的資料庫）", () => {
     links.b = (await cap.share.invite({ name: "乙", role: "member", playerId: "p2" })).data;
     links.c = (await cap.share.invite({ name: "教練", role: "coach" })).data;
     expect((await cap.share.invite({ name: "甲", role: "member", playerId: "p1" })).status).toBe(409);
+    expect((await a.share.who(links.a.token)).data.me.joined).toBe(false);
     expect((await a.share.join(links.a.token)).ok).toBe(true);
+    expect((await a.share.who(links.a.token)).data.me.joined).toBe(true);
     await b.share.join(links.b.token);
     const coach = device(net);
     await coach.share.join(links.c.token);
@@ -149,6 +151,44 @@ describe.skipIf(!URL_DB)("大家一起更新（真的資料庫）", () => {
     expect(freshLive(b.share.get())).toEqual([]);
   });
 
+  it("記到一半交給別人記：對方接得下去，存好署名是接的人；還沒人接可以拿回來", async () => {
+    const m = { gameId: "g1", setNo: 3, name: "系際盃", teamId: TEAM.id, startedAt: 700, us: 1, them: 0, court: ["p1"], subs: [{ at: 1, slot: 0, in: "p2" }], libs: [0], rallies: [{ won: true, at: 1 }] };
+    await a.set({ match: m });
+    expect(await a.share.hand(m)).toBe(true);
+    await a.set({ match: null });
+    await b.share.go();
+    expect(freshLive(b.share.get())).toMatchObject([{ who: "甲", us: 1, setNo: 3 }]);
+    const back = a.share.takeBack();
+    expect(back).toEqual(m);
+    await a.set({ match: back });
+    const id = a.share.get().me.id;
+    expect(await b.share.grab(id)).toBe(null);
+    expect(await a.share.hand(m)).toBe(true);
+    await a.set({ match: null });
+    const got = await b.share.grab(id);
+    expect(got).toEqual(m);
+    await b.set({ match: got });
+    await a.share.go();
+    expect(a.share.get().hand).toBe(null);
+    await a.share.go();
+    await b.share.go();
+    expect(freshLive(a.share.get())).toMatchObject([{ who: "乙", us: 1 }]);
+    expect(freshLive(b.share.get())).toEqual([]);
+    await b.set({ match: null, sets: [...b.state.sets, { ...got, us: 2 }] });
+    await a.share.go();
+    expect(a.state.sets.filter((x) => x.startedAt === 700)).toMatchObject([{ us: 2, subs: m.subs, libs: [0] }]);
+    const { meta, people } = a.share.get();
+    expect(people.find((p) => p.id === meta["set:g1|700"].by).name).toBe("乙");
+    a.online = false;
+    expect(await a.share.hand({ ...m, startedAt: 800 })).toBe(false);
+    expect(a.share.get().hand).toBe(null);
+    a.online = true;
+    await a.share.go();
+    await cap.share.go();
+    await cap.set({ sets: cap.state.sets.filter((x) => x.startedAt !== 700) });
+    await Promise.all([a.share.go(), b.share.go()]);
+  });
+
   it("匯入舊備份或重新加入，不會刪掉大家的資料", async () => {
     cap.share.reset();
     await cap.set({ sets: [] });
@@ -163,6 +203,7 @@ describe.skipIf(!URL_DB)("大家一起更新（真的資料庫）", () => {
     const old = links.b.token;
     const next = await cap.share.relink(links.b.id);
     expect((await b.share.who(old)).status).toBe(401);
+    expect((await b.share.who(next.data.token)).data.me.joined).toBe(false);
     expect((await b.share.join(next.data.token)).ok).toBe(true);
     await cap.share.revoke(links.b.id);
     await cap.set({ sets: [...cap.state.sets, oneSet(500, 27)] });

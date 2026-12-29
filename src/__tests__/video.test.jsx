@@ -47,7 +47,8 @@ const start = async (video, how = "按兩下") => {
   press("建立比賽");
   if (screen.queryByRole("alert")) return;
   press(how);
-  press("先發球");
+  press("我們先發球");
+  press("跟場上一樣，開始");
   await flush(10);
 };
 

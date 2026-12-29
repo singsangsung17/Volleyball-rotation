@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { C, MODE_LABEL } from "../../foundation/constants.js";
 import { GAME_KINDS, BEST_OF, BEST_LABEL, dateOf, gameProblem, setProblem, setsOf, nextSetNo, targetOf, gameScore, videoFor, countedSets } from "../../domain/match/game.js";
+import { needsName } from "../../domain/match/quick.js";
 import { setId } from "../../data/shareItems.js";
 import { btn, primary, card, field, title, hint, pick } from "../theme.js";
+import { onCourt } from "../../domain/rotation/rotation.js";
 import { Field } from "../components/Field.jsx";
 import { ImportList } from "./ImportList.jsx";
 import { ResultPanel } from "./ResultPanel.jsx";
@@ -55,10 +57,17 @@ function StartSet({ game, sets, team, onStart, onLineup }) {
   const [typed, setTyped] = useState(null);
   const [more, setMore] = useState(false);
   const [input, setInput] = useState("quick");
+  const [weServe, setWeServe] = useState(null);
+  const [aim, setAim] = useState(null);
   const no = typed === null ? auto : Number(typed);
   const bad = setProblem(game, sets, no);
-  const names = team.court.map((id) => (team.roster.find((e) => e.id === id) || {}).name);
-  const ready = team.court.every(Boolean);
+  const lineup = team.court.map((id) => team.roster.find((e) => e.id === id));
+  const ready = lineup.every(Boolean);
+  const target = aim === null ? targetOf(game.bestOf, no) : aim;
+  const nameOf = (e) => (e && e.name) || "？";
+  const libero = team.roster.find((e) => e.id === team.liberoId);
+  const swapped = lineup.filter((e) => e && e.libero);
+  const covered = ready && weServe !== null ? onCourt(lineup, 0, weServe).find((s) => s.lib) : null;
   if (typed === null && auto > game.bestOf) return <div style={{ ...card, ...hint }}>這場的 {game.bestOf} 局都記完了。</div>;
   const score = gameScore(sets, game.id);
   if (!more && Math.max(score.us, score.them) * 2 > game.bestOf) {
@@ -71,7 +80,7 @@ function StartSet({ game, sets, team, onStart, onLineup }) {
   }
   return (
     <div style={card}>
-      <div style={title}>記下一局</div>
+      <div style={title}>記第 {bad ? "？" : no} 局</div>
       <div style={{ ...gridStyle, marginTop: 12 }}>
         <Field label="第幾局" need>
           <input type="number" min="1" max={game.bestOf} value={typed === null ? auto : typed} onChange={(ev) => setTyped(ev.target.value)} style={field} />
@@ -86,23 +95,41 @@ function StartSet({ game, sets, team, onStart, onLineup }) {
       </div>
       <div style={{ ...hint, marginTop: 10 }}>
         {input === "quick" ? "一球結束後，按怎麼得分或失分，再點一個名字。" : "一下一下畫圈、叉、勾，看得到落點。"}
-        {!bad && `這一局打到 ${targetOf(game.bestOf, no)} 分，要贏 2 分。`}
+        {!bad && `打到 ${target} 分，要贏 2 分。`}
         {!bad && videoFor(game, no) && `第 ${no} 局的影片已經有了，開始後會直接出現。`}
       </div>
       {bad && <div role="alert" style={alertStyle}>{bad}</div>}
       {ready ? (
         <>
-          <div style={{ fontSize: 13, marginTop: 10 }}>
-            <b>場上：</b>{names.map((n, i) => `${i + 1}號 ${n || "？"}`).join("、")}
-            {team.mode && `（${MODE_LABEL[team.mode] || team.mode}）`}
-            <button onClick={onLineup} style={{ ...btn, padding: "4px 9px", marginLeft: 8 }}>改陣容</button>
-          </div>
-          <div className="flex gap-2" style={{ marginTop: 12 }}>
-            {[[true, "先發球"], [false, "先接發球"]].map(([s, l]) => (
-              <button key={l} disabled={!!bad} onClick={() => onStart({ game, setNo: no, input, weServe: s, target: targetOf(game.bestOf, no) })}
-                style={{ ...primary, flex: 1, padding: "13px 0", fontSize: 16, opacity: bad ? 0.4 : 1 }}>{l}</button>
+          <div role="group" aria-label="誰先發球" className="flex gap-2" style={{ marginTop: 12 }}>
+            {[[true, "我們先發球"], [false, "我們先接發"]].map(([s, l]) => (
+              <button key={l} onClick={() => setWeServe(s)} aria-pressed={weServe === s} style={{ ...pick(weServe === s), flex: 1, minHeight: 48, fontSize: 16, fontWeight: 700 }}>{l}</button>
             ))}
           </div>
+          <div role="group" aria-label="打到幾分" className="flex gap-2" style={{ marginTop: 8 }}>
+            {[25, 15].map((n) => (
+              <button key={n} onClick={() => setAim(n)} aria-pressed={target === n} style={{ ...pick(target === n), flex: 1, minHeight: 44, fontSize: 15, fontWeight: 700 }}>打到 {n} 分</button>
+            ))}
+          </div>
+          <div className="flex items-baseline justify-between" style={{ marginTop: 16 }}>
+            <b style={{ fontSize: 16 }}>場上六個人對嗎？</b>
+            <span style={hint}>上面是網子{team.mode ? `・${MODE_LABEL[team.mode] || team.mode}` : ""}</span>
+          </div>
+          <div aria-label="場上六個人" style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(3, 1fr)", padding: 8, marginTop: 6, borderRadius: 12, background: C.court }}>
+            {[4, 3, 2, 5, 6, 1].map((pos) => (
+              <div key={pos} style={{ display: "grid", placeItems: "center", minHeight: 56, borderRadius: 10, background: C.panel, fontSize: 18, fontWeight: 800 }}>{nameOf(lineup[pos - 1])}</div>
+            ))}
+          </div>
+          <div style={{ ...hint, marginTop: 8 }}>
+            {weServe === true && `右下角的${nameOf(lineup[0])}第一個發球。`}
+            {weServe === false && `對方先發球。我們拿到第一分以後轉一格，換右上角的${nameOf(lineup[1])}發球。`}
+            {swapped.length > 0 && `自由球員${libero ? nameOf(libero) : ""}替${swapped.map(nameOf).join("、")}${covered ? `，一開始會先替${nameOf(covered.e)}上場` : ""}。`}
+          </div>
+          <button disabled={!!bad || weServe === null} onClick={() => onStart({ game, setNo: no, input, weServe, target })}
+            style={{ ...primary, width: "100%", marginTop: 12, minHeight: 52, fontSize: 17, opacity: bad || weServe === null ? 0.4 : 1 }}>
+            {weServe === null ? "先選誰先發球" : "跟場上一樣，開始"}
+          </button>
+          <button onClick={onLineup} style={{ ...btn, width: "100%", marginTop: 8, minHeight: 46, fontSize: 15 }}>不一樣，改陣容</button>
         </>
       ) : (
         <div style={{ marginTop: 10 }}>
@@ -120,15 +147,23 @@ const when = (ms) => {
 };
 const signText = (s) => (s ? `${s.by} 記的・${s.editor ? `${s.editor} ` : ""}${when(s.at)} 更新` : "");
 
-function Lives({ list }) {
-  return list.map((x) => (
+function Lives({ list, free, busy, onGrab }) {
+  return list.map((x) => (x.hand ? (
+    <div key={x.id} role="status" className="flex items-center gap-2 flex-wrap" style={{ ...card, padding: 12, borderColor: C.ink }}>
+      <div style={{ flex: 1, minWidth: 180, fontWeight: 700 }}>
+        {x.who} 把「{x.name}」第 {x.setNo} 局交出來了，現在 {x.us}：{x.them}
+        {!free && <div style={hint}>先把你正在記的那一局結束，才能接。</div>}
+      </div>
+      <button disabled={busy || !free} onClick={() => onGrab(x.id)} style={{ ...primary, opacity: busy || !free ? 0.4 : 1 }}>我接著記</button>
+    </div>
+  ) : (
     <div key={x.id} role="status" style={{ ...card, padding: 12, fontWeight: 700 }}>
       {x.who} 正在記「{x.name}」第 {x.setNo} 局，{x.us}：{x.them}
     </div>
-  ));
+  )));
 }
 
-export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreate, onPatch, onRemove, onStart, onResume, onLineup, onRemoveSet, onWho, onStar, onImport, onReopen, canReopen, onAlign, sign = () => null, may = () => true, lives = [] }) {
+export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreate, onPatch, onRemove, onStart, onResume, onLineup, onRemoveSet, onWho, onStar, onImport, onReopen, onNames, canReopen, onAlign, sign = () => null, may = () => true, lives = [], hand = null, busy = false, onGrab, onTakeBack }) {
   const [creating, setCreating] = useState(false);
   const [importing, setImporting] = useState(false);
   const [told, setTold] = useState(null);
@@ -139,6 +174,16 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
   const vs = (g) => [g.date, g.opponent && `對 ${g.opponent}`, g.kind || "沒分類", BEST_LABEL[g.bestOf]].filter(Boolean).join("・");
   const confirm = (key, run) => () => { if (armed === key) { run(); setArmed(null); } else setArmed(key); };
   const danger = (key) => ({ ...btn, color: armed === key ? "#fff" : C.red, background: armed === key ? C.red : C.panel });
+  const free = !match && !hand;
+  const handed = hand && (
+    <div role="status" className="flex items-center gap-2 flex-wrap" style={{ ...card, borderColor: C.ink }}>
+      <div style={{ flex: 1, minWidth: 180, fontWeight: 700 }}>
+        「{hand.name}」第 {hand.setNo} 局交出去了，等別人接。
+        <div style={hint}>請接的人打開「③ 比賽」，按「我接著記」。</div>
+      </div>
+      <button disabled={busy || !!match} onClick={onTakeBack} style={{ ...btn, opacity: busy || match ? 0.4 : 1 }}>拿回來自己記</button>
+    </div>
+  );
   const isLive = match && (!match.teamId || match.teamId === team.id);
 
   if (game) {
@@ -177,6 +222,9 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
                 {sign("set", setId(x)) && <span style={{ display: "block" }}>{signText(sign("set", setId(x)))}</span>}
                 {twin(x) && <span style={{ display: "block", fontWeight: 700 }}>{counted.includes(x) ? "這一局有兩份以上，用球數最多的這一份算" : "這一份不算進比分和數據"}</span>}
               </span>
+              {canReopen(x) && may("set", setId(x)) && x.rallies.some(needsName) && (
+                <button onClick={() => onNames(x._i)} aria-label={`補第 ${x.setNo} 局是誰`} style={btn}>補是誰（{x.rallies.filter(needsName).length} 球）</button>
+              )}
               {!match && canReopen(x) && may("set", setId(x)) && <button onClick={() => onReopen(x._i)} aria-label={`打開第 ${x.setNo} 局來改`} style={btn}>打開來改</button>}
               {may("set", setId(x)) && (
                 <button onClick={confirm(`s${x._i}`, () => onRemoveSet(x._i))} aria-label={`刪除第 ${x.setNo} 局`} style={danger(`s${x._i}`)}>
@@ -186,7 +234,8 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
             </div>
           ))}
         </div>
-        <Lives list={lives.filter((x) => x.gameId === game.id)} />
+        {handed}
+        <Lives list={lives.filter((x) => x.gameId === game.id)} free={free} busy={busy} onGrab={onGrab} />
         {match ? (
           <div className="flex items-center gap-2 flex-wrap" style={card}>
             <div style={{ flex: 1, fontWeight: 700 }}>
@@ -204,7 +253,8 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
   const wins = mine.map((g) => gameScore(sets, g.id));
   return (
     <div style={{ display: "grid", gap: 12 }}>
-      <Lives list={lives} />
+      {handed}
+      <Lives list={lives} free={free} busy={busy} onGrab={onGrab} />
       {isLive && (
         <div className="flex items-center gap-2 flex-wrap" style={{ ...card, borderColor: C.ink }}>
           <div style={{ flex: 1, fontWeight: 700 }}>正在記「{match.name}」第 {match.setNo} 局，{match.us}：{match.them}</div>
