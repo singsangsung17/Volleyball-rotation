@@ -227,6 +227,11 @@ describe("看人、看項目、看位置", () => {
     expect(document.querySelector("circle.reach").getAttribute("r")).toBe("22");
     await flush(900);
     expect(saved().teams.find((x) => x.name === "新隊").roster[1].steps).toBe(2);
+    press("① 球員");
+    press("下一位");
+    press("三步");
+    press("④ 全圖");
+    expect([...document.querySelectorAll("circle.reach")].map((x) => x.getAttribute("r"))).toContain("27");
   });
 });
 

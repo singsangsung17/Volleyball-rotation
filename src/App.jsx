@@ -11,7 +11,7 @@ import { QUICK, recordQuick, nameLast, markFirst, waitingFor, rankPlayers } from
 import { stampClip, resumeAt } from "./domain/match/video.js";
 import { clipNow } from "./ui/youtube.js";
 import { VideoPanel } from "./ui/components/VideoPanel.jsx";
-import { STEP_RADIUS } from "./domain/match/skill.js";
+import { REACH_RADIUS } from "./domain/match/skill.js";
 import { btn as baseBtn, card as baseCard } from "./ui/theme.js";
 import { PlayersPage } from "./ui/pages/PlayersPage.jsx";
 import { GamesPage } from "./ui/pages/GamesPage.jsx";
@@ -319,7 +319,7 @@ export default function RotationBoard() {
 
   const reachOf = (s) => {
     const e = s.lib ? byId[liberoId] : s.e;
-    return e && e.steps ? e.steps * STEP_RADIUS : 0;
+    return (e && REACH_RADIUS[e.steps]) || 0;
   };
   const settersNow = () => [0, 1, 2, 3, 4, 5].map((r) => {
     const occ = occupancy(lineup, r);

@@ -1,6 +1,6 @@
 import { summaryOf, groupOf, whoOf } from "./quick.js";
 
-export const STEP_RADIUS = 11;
+export const REACH_RADIUS = { 1: 11, 2: 22, 3: 27 };
 const ratio = (part, total) => ({ part, total, pct: total ? Math.round((part / total) * 100) : null });
 const NOT_SET = ["ace", "blockPoint"];
 
