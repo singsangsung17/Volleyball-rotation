@@ -1,16 +1,17 @@
 import { useState } from "react";
 import { C } from "../../foundation/constants.js";
-import { QUICK, QUICK_WIN, QUICK_LOSE } from "../../domain/match/quick.js";
+import { QUICK, QUICK_WIN, QUICK_LOSE, firstChoices } from "../../domain/match/quick.js";
 import { onCourt } from "../../domain/rotation/rotation.js";
 import { btn, primary, hint } from "../theme.js";
 
-export function QuickRecord({ match, lineup, liberoId, roster, server, undoLabel, onResult, onWho, onUndo, onFinish }) {
+export function QuickRecord({ match, lineup, liberoId, roster, server, undoLabel, onResult, onWho, onFirst, onUndo, onFinish }) {
   const [others, setOthers] = useState(-1);
   const last = match.rallies[match.rallies.length - 1];
   const asking = !!last && last.who === undefined && !!(QUICK[last.end] && QUICK[last.end].ask);
+  const first = !!last && !asking && last.first === undefined;
   const showOthers = asking && others === match.rallies.length;
   const over = match.page === "done";
-  const spots = asking ? onCourt(lineup, last.rot, last.serving) : onCourt(lineup, match.rot, match.serving);
+  const spots = asking || first ? onCourt(lineup, last.rot, last.serving) : onCourt(lineup, match.rot, match.serving);
   const nameById = (id) => (roster.find((e) => e.id === id) || {}).name || "？";
   const people = spots.map((s) => {
     const id = s.lib ? liberoId || "__libero" : s.e.id;
@@ -36,7 +37,7 @@ export function QuickRecord({ match, lineup, liberoId, roster, server, undoLabel
     </div>
   );
   return (
-    <div className={asking ? "quick asking" : "quick"}>
+    <div className={asking || first ? "quick asking" : "quick"}>
       <style>{`
         .quick .board { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
         .quick .people { grid-column: 1 / -1; order: 3; }
@@ -65,18 +66,38 @@ export function QuickRecord({ match, lineup, liberoId, roster, server, undoLabel
       <div className="board">
         {side("我們得分", QUICK_WIN, "win")}
         <div className="people">
-          <div style={{ textAlign: "center", fontSize: asking ? 20 : 14, fontWeight: 800, marginBottom: 8 }} aria-live="polite">
-            {asking ? QUICK[last.end].ask : "場上六個人"}
+          <div style={{ textAlign: "center", fontSize: asking || first ? 20 : 14, fontWeight: 800, marginBottom: 8 }} aria-live="polite">
+            {asking ? QUICK[last.end].ask : !first ? "場上六個人" : last.serving ? `${last.serverId ? nameById(last.serverId) : "我們"}的發球，對方一傳呢？` : "誰接發？接得怎麼樣？"}
           </div>
+          {first && last.serving ? (
+            <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(3, 1fr)" }}>
+              {firstChoices(last).map(([k, l]) => (
+                <button key={k} onClick={() => onFirst(k)} style={{ ...btn, minHeight: 68, fontSize: 17, fontWeight: 800, border: `2px solid ${C.ink}` }}>{l}</button>
+              ))}
+            </div>
+          ) : (
           <div style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(3, 1fr)", padding: 8, borderRadius: 12, background: C.court }}>
-            {people.map((p) => (
+            {people.map((p) => (first ? (
+              <div key={p.pos} role="group" aria-label={`${p.name}接發`} style={{ display: "grid", gap: 4, padding: 4, borderRadius: 10, background: C.panel }}>
+                <div style={{ textAlign: "center", fontSize: 15, lineHeight: 1.3, fontWeight: 800 }}>{p.name}</div>
+                {firstChoices(last).map(([k, l]) => (
+                  <button key={k} onClick={() => onFirst(k, p.id)} style={{ ...btn, minHeight: 38, padding: 0, fontSize: 14, fontWeight: 700 }}>{l}</button>
+                ))}
+              </div>
+            ) : (
               <button key={p.pos} disabled={!asking} onClick={() => onWho(p.id)}
                 style={{ ...btn, minHeight: 68, fontSize: 18, fontWeight: 800, color: C.ink, cursor: asking ? "pointer" : "default",
                   border: asking ? `2px solid ${C.ink}` : "2px solid transparent" }}>
                 {p.name}
               </button>
-            ))}
+            )))}
           </div>
+          )}
+          {first && (
+            <button onClick={() => onFirst("none")} style={{ ...btn, width: "100%", marginTop: 8, minHeight: 48, fontWeight: 700 }}>
+              {last.serving ? "不確定，下一球" : "沒有接發或不確定，下一球"}
+            </button>
+          )}
           {asking && (
             <div className="flex gap-2" style={{ marginTop: 8 }}>
               <button onClick={() => onWho(null)} style={{ ...btn, flex: 1, minHeight: 48, fontWeight: 700 }}>不確定</button>

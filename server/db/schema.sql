@@ -121,6 +121,8 @@ CREATE TABLE IF NOT EXISTS rally (
   end_reason VARCHAR(32) NULL,
   key_player_id VARCHAR(64) NULL,
   key_player_asked BOOLEAN NOT NULL,
+  first_ball VARCHAR(8) NULL,
+  first_player_id VARCHAR(64) NULL,
   ended_at BIGINT NULL,
   block_touches INT NULL,
   block_player_id VARCHAR(64) NULL,

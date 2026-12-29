@@ -5,17 +5,30 @@ const ratio = (part, total) => ({ part, total, pct: total ? Math.round((part / t
 const NOT_SET = ["ace", "blockPoint"];
 
 const drawn = (sets) => sets.filter((x) => x.input !== "quick").flatMap((x) => x.rallies || []);
+const quickFirst = (sets, serving) => sets.filter((x) => x.input === "quick").flatMap((x) => x.rallies || [])
+  .filter((ra) => ra.serving === serving && ra.first && ra.first !== "none");
 const marksOf = (rallies, src, id) => rallies.flatMap((ra) => (ra.marks || []).filter((m) => m.src === src && m.playerId === id));
 
 export const serveOf = (id, sets) => {
   const mine = drawn(sets).filter((ra) => ra.serving && ra.serverId === id);
-  const n = (end) => mine.filter((ra) => ra.end === end).length;
-  return { ok: ratio(mine.length - n("serveMiss"), mine.length), point: ratio(n("ace"), mine.length) };
+  const quick = quickFirst(sets, true).filter((ra) => ra.serverId === id);
+  const n = (end, first) => mine.filter((ra) => ra.end === end).length + quick.filter((ra) => ra.first === first).length;
+  const total = mine.length + quick.length;
+  return {
+    ok: ratio(total - n("serveMiss", "miss"), total),
+    point: ratio(n("ace", "ace"), total),
+    good: ratio(quick.filter((ra) => ["ace", "good"].includes(ra.first)).length, quick.length),
+  };
 };
 
 export const receiveOf = (id, sets) => {
   const mine = marksOf(drawn(sets), "recv", id);
-  return { miss: ratio(mine.filter((m) => m.kind === "x").length, mine.length) };
+  const quick = quickFirst(sets, false).filter((ra) => ra.firstBy === id);
+  const n = (first) => quick.filter((ra) => ra.first === first).length;
+  return {
+    good: ratio(n("good"), quick.length),
+    miss: ratio(mine.filter((m) => m.kind === "x").length + n("miss"), mine.length + quick.length),
+  };
 };
 
 export const spikeOf = (id, sets) => {
@@ -32,7 +45,7 @@ const pairs = (sets) => {
     const o = (out[setter] = out[setter] || { won: 0, total: 0, hitters: {} });
     o.total += 1;
     if (ra.won) o.won += 1;
-    const killer = groupOf(ra) === "usKill" && !NOT_SET.includes(ra.end) ? whoOf(ra) : null;
+    const killer = groupOf(ra) === "usKill" && !NOT_SET.includes(ra.end) && ra.first !== "ace" ? whoOf(ra) : null;
     x.court.filter((id) => id !== setter).forEach((id) => {
       const h = (o.hitters[id] = o.hitters[id] || { kill: 0, total: 0 });
       h.total += 1;

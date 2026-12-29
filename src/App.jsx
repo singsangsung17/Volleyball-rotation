@@ -7,7 +7,7 @@ import { recognize } from "./domain/match/gesture.js";
 import { EMPTY_COURT, newPlayer, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, PRESETS, slotRoleAt } from "./domain/team/team.js";
 import { STORAGE_KEY, store, upgradeSave, buildBackup, parseBackup, backupFileName, createSaveGate } from "./data/storage.js";
 import { newGame } from "./domain/match/game.js";
-import { QUICK, recordQuick, nameLast, rankPlayers } from "./domain/match/quick.js";
+import { QUICK, recordQuick, nameLast, markFirst, rankPlayers } from "./domain/match/quick.js";
 import { STEP_RADIUS } from "./domain/match/skill.js";
 import { btn as baseBtn, card as baseCard } from "./ui/theme.js";
 import { PlayersPage } from "./ui/pages/PlayersPage.jsx";
@@ -344,6 +344,10 @@ export default function RotationBoard() {
   const quickWho = (who) => {
     remember("點名字");
     setMatch(nameLast(match, who));
+  };
+  const quickFirst = (first, by) => {
+    remember("第一球");
+    setMatch(markFirst(match, first, by));
   };
   const act = (a) => {
     setHist((H) => [...H.slice(-40), { m: match, label: labelOf(a) }]);
@@ -1215,7 +1219,7 @@ export default function RotationBoard() {
               {mReady && match.input === "quick" && (
                 <QuickRecord match={match} lineup={mLineup} liberoId={liberoId} roster={roster} server={server}
                   undoLabel={hist.length ? hist[hist.length - 1].label : null}
-                  onResult={quickResult} onWho={quickWho} onUndo={undo} onFinish={finishMatch} />
+                  onResult={quickResult} onWho={quickWho} onFirst={quickFirst} onUndo={undo} onFinish={finishMatch} />
               )}
 
               {mReady && match.input !== "quick" && match.page === "done" && (

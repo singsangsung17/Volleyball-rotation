@@ -36,6 +36,16 @@ export const nameLast = (m, who) => ({
   ...m, rallies: m.rallies.map((ra, i) => (i === m.rallies.length - 1 ? { ...ra, who } : ra)),
 });
 
+export const SERVE_FIRST = { ace: "直接得分", good: "破壞一傳", plain: "沒破壞", miss: "發球失誤" };
+export const RECEIVE_FIRST = { good: "到位", plain: "不到位", miss: "沒接起來" };
+export const firstChoices = (ra) => {
+  const words = ra.serving ? SERVE_FIRST : RECEIVE_FIRST;
+  return Object.keys(words).filter((k) => (k !== "ace" || ra.won) && (k !== "miss" || !ra.won)).map((k) => [k, words[k]]);
+};
+export const markFirst = (m, first, firstBy = null) => ({
+  ...m, rallies: m.rallies.map((ra, i) => (i === m.rallies.length - 1 ? { ...ra, first, ...(firstBy ? { firstBy } : {}) } : ra)),
+});
+
 export const summaryOf = (rallies) => {
   const groups = { usKill: [], oppMiss: [], usUnsure: [], usGift: [], themKill: [], themUnsure: [] };
   const rots = Array.from({ length: 6 }, () => ({ won: 0, lost: 0 }));

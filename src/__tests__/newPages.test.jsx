@@ -168,6 +168,29 @@ describe("看人、看項目、看位置", () => {
     expect(saved().sets[0].setters).toHaveLength(6);
   });
 
+  it("按兩下的第三題：問發球和接發，可以跳過也可以退回", async () => {
+    await startSet();
+    press("我們打下的");
+    press("甲");
+    expect(screen.queryByRole("button", { name: "發球失誤" })).toBe(null);
+    press("破壞一傳");
+    press("我們送的");
+    press("乙");
+    expect(screen.queryByRole("button", { name: "直接得分" })).toBe(null);
+    press("發球失誤");
+    press("我們打下的");
+    press("甲");
+    fireEvent.click(within(screen.getByRole("group", { name: "丙接發" })).getByRole("button", { name: "到位" }));
+    expect(screen.queryByText("誰接發？接得怎麼樣？")).toBe(null);
+    press(/上一步/);
+    expect(screen.getByText("誰接發？接得怎麼樣？")).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("group", { name: "丙接發" })).getByRole("button", { name: "不到位" }));
+    press("對方送的");
+    press("不確定，下一球");
+    await flush(900);
+    expect(saved().match.rallies.map((r) => [r.first, r.firstBy])).toEqual([["good", undefined], ["miss", undefined], ["plain", saved().match.court[2]], ["none", undefined]]);
+  });
+
   it("名字列平常收起來，顯示第幾位，防守範圍存得起來也畫在防守圖上", async () => {
     await makeTeam();
     await fillCourt();

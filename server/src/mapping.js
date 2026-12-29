@@ -16,7 +16,7 @@ const PLAYER_KEYS = ["id", "name", "role", "libero", "back", "wish1", "wish2", "
 const GAME_KEYS = ["id", "teamId", "name", "date", "opponent", "kind", "bestOf"];
 const SET_KEYS = ["gameId", "setNo", "target", "input", "teamId", "teamName", "name", "us", "them", "rallies", "startedAt", "endedAt", "names"];
 const LIVE_KEYS = ["gameId", "setNo", "target", "input", "teamId", "name", "us", "them", "rallies", "startedAt"];
-const RALLY_KEYS = ["rot", "serving", "serverId", "serveCount", "marks", "won", "end", "who", "at", "touched", "blockBy", "atkSkip"];
+const RALLY_KEYS = ["rot", "serving", "serverId", "serveCount", "marks", "won", "end", "who", "first", "firstBy", "at", "touched", "blockBy", "atkSkip"];
 const MARK_KEYS = ["src", "kind", "dir", "playerId", "x", "y"];
 
 const anchorRows = (teamId, anchors) => {
@@ -119,7 +119,7 @@ export const setToRows = (s, seq, live = false) => ({
   names: live ? [] : Object.entries(s.names || {}).map(([player_id, name]) => ({ player_id, name: name || "" })),
   rallies: (s.rallies || []).map((ra, i) => ({
     seq: i, rotation: ra.rot || 0, we_serve: !!ra.serving, server_player_id: nn(ra.serverId), serve_count: nn(ra.serveCount),
-    we_won: !!ra.won, end_reason: nn(ra.end), key_player_id: nn(ra.who), key_player_asked: ra.who !== undefined, ended_at: nn(ra.at), block_touches: nn(ra.touched),
+    we_won: !!ra.won, end_reason: nn(ra.end), key_player_id: nn(ra.who), key_player_asked: ra.who !== undefined, first_ball: nn(ra.first), first_player_id: nn(ra.firstBy), ended_at: nn(ra.at), block_touches: nn(ra.touched),
     block_player_id: nn(ra.blockBy), attack_skips: nn(ra.atkSkip), extra: rest(ra, RALLY_KEYS),
   })),
   marks: (s.rallies || []).flatMap((ra, i) => (ra.marks || []).map((mk, j) => ({
@@ -138,7 +138,7 @@ export const setFromRows = ({ set, names, rallies, marks }) => {
     name: set.name, us: set.our_score, them: set.their_score, startedAt: set.started_at,
     rallies: rallies.map((r) => defined({
       ...(parse(r.extra) || {}), rot: r.rotation, serving: !!r.we_serve, serverId: r.server_player_id,
-      serveCount: opt(r.serve_count), marks: byRally[r.seq] || [], won: !!r.we_won, end: r.end_reason, who: r.key_player_asked ? r.key_player_id : undefined, at: r.ended_at,
+      serveCount: opt(r.serve_count), marks: byRally[r.seq] || [], won: !!r.we_won, end: r.end_reason, who: r.key_player_asked ? r.key_player_id : undefined, first: opt(r.first_ball), firstBy: opt(r.first_player_id), at: r.ended_at,
       touched: opt(r.block_touches), blockBy: r.block_player_id, atkSkip: opt(r.attack_skips),
     })),
   };

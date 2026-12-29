@@ -7,7 +7,7 @@ const put = (body, headers = {}) =>
   fetch(url, { method: "PUT", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
 
 const rally = (i) => ({
-  rot: i % 6, serving: true, serverId: "g1", serveCount: 1, won: true, end: "usKill", who: i % 2 ? "d1" : null, at: 1000 + i,
+  rot: i % 6, serving: true, serverId: "g1", serveCount: 1, won: true, end: "usKill", who: i % 2 ? "d1" : null, ...(i % 3 ? { first: "good", firstBy: "d2" } : {}), at: 1000 + i,
   touched: 1, touchers: [null], blockBy: null, atkSkip: 0,
   marks: [{ kind: "v", x: 0.123, y: 0.456, dir: "L", src: "atk", playerId: "g2", dist: 0.05 }],
 });

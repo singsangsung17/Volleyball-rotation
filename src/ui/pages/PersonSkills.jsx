@@ -51,8 +51,8 @@ export function PersonSkills({ e, roster, sets, onPatch, onItem }) {
   const setting = settingOf(e.id, sets);
   const steady = steadyRank(roster, sets);
   const body = {
-    srv: <Rates list={[["成功率", serve.ok], ["得分率", serve.point], ["有效發球", null]]} />,
-    rcv: <Rates list={[["到位率", null], ["失誤率", receive.miss]]} />,
+    srv: <Rates list={[["成功率", serve.ok], ["得分率", serve.point], ["有效發球", serve.good]]} />,
+    rcv: <Rates list={[["到位率", receive.good], ["失誤率", receive.miss]]} />,
     dig: (
       <div className="flex items-center gap-1 flex-wrap" role="group" aria-label="防守範圍">
         <span style={{ fontSize: 13, marginRight: 4 }}>防守範圍</span>

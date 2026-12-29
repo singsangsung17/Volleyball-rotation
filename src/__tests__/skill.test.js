@@ -19,8 +19,21 @@ const quick = { input: "quick", court, setters, rallies: [
 const sets = [drawn, quick];
 
 describe("每個項目的算法", () => {
+  it("按兩下多問的那一題，算得出有效發球和到位率，跳過的不算", () => {
+    const r = (serving, first, firstBy) => ({ rot: 0, serving, won: first !== "miss", end: "usKill", who: "a", serverId: serving ? "a" : null, first, firstBy });
+    const x = { input: "quick", court, setters, rallies: [
+      r(true, "ace"), r(true, "good"), r(true, "plain"), r(true, "miss"), r(true, "none"), r(true, undefined),
+      r(false, "good", "b"), r(false, "plain", "b"), r(false, "miss", "b"), r(false, "good", "c"), r(false, "none"),
+    ] };
+    const s = serveOf("a", [x]);
+    expect([s.ok.pct, s.point.pct, s.good]).toEqual([75, 25, { part: 2, total: 4, pct: 50 }]);
+    expect(serveOf("a", [x, drawn]).good.total).toBe(4);
+    expect(receiveOf("b", [x])).toEqual({ good: { part: 1, total: 3, pct: 33 }, miss: { part: 1, total: 3, pct: 33 } });
+    expect(settingOf("s1", [x]).hitters[0].part).toBe(10);
+  });
+
   it("發球、接發球、攻擊只看用畫的那幾局", () => {
-    expect(serveOf("a", sets)).toEqual({ ok: { part: 2, total: 3, pct: 67 }, point: { part: 1, total: 3, pct: 33 } });
+    expect(serveOf("a", sets)).toMatchObject({ ok: { part: 2, total: 3, pct: 67 }, point: { part: 1, total: 3, pct: 33 } });
     expect(receiveOf("b", sets).miss).toEqual({ part: 1, total: 2, pct: 50 });
     expect(spikeOf("a", sets)).toEqual({ point: { part: 1, total: 3, pct: 33 }, miss: { part: 1, total: 3, pct: 33 } });
     expect(serveOf("a", [quick]).ok.pct).toBe(null);
