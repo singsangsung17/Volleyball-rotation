@@ -27,6 +27,18 @@ export const gameProblem = ({ name, date, video }) => {
 export const setsOf = (sets, gameId) =>
   sets.map((x, i) => ({ ...x, _i: i })).filter((x) => x.gameId === gameId).sort((a, b) => (a.setNo || 0) - (b.setNo || 0) || a._i - b._i);
 
+export const countedSets = (sets) => {
+  const best = new Map();
+  const keyOf = (x) => JSON.stringify([x.teamId, x.gameId, x.setNo]);
+  sets.forEach((x) => {
+    if (!x.gameId || !x.setNo) return;
+    const had = best.get(keyOf(x));
+    if (!had || (x.rallies || []).length > (had.rallies || []).length
+      || ((x.rallies || []).length === (had.rallies || []).length && (x.startedAt || 0) < (had.startedAt || 0))) best.set(keyOf(x), x);
+  });
+  return sets.filter((x) => !x.gameId || !x.setNo || best.get(keyOf(x)) === x);
+};
+
 export const nextSetNo = (sets, gameId) =>
   sets.reduce((m, x) => (x.gameId === gameId ? Math.max(m, x.setNo || 0) : m), 0) + 1;
 
@@ -41,7 +53,7 @@ export const setProblem = (game, sets, setNo) => {
 
 export const gameScore = (sets, gameId) => {
   let us = 0, them = 0;
-  setsOf(sets, gameId).forEach((x) => { if (x.us > x.them) us += 1; else if (x.them > x.us) them += 1; });
+  countedSets(setsOf(sets, gameId)).forEach((x) => { if (x.us > x.them) us += 1; else if (x.them > x.us) them += 1; });
   return { us, them };
 };
 

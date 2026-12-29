@@ -46,6 +46,35 @@ docker compose exec mysql mysql --default-character-set=utf8mb4 -u volleyball -p
 
 `node docker/smoke.mjs` 會檢查三個 container 能不能一起運作。它只在資料庫是空的時候執行，會留下測試資料，做完用 `docker compose down -v` 清掉。
 
+## 大家一起更新（線上網址）
+
+隊長開啟共用後，傳一條專屬連結給每個隊友。大家記的比賽會自動合在一起，每一局寫上是誰記的、什麼時候更新。沒有設定下面兩個環境變數時，這個功能不會出現。
+
+1. 開一個跟 MySQL 相容的線上資料庫，例如 [TiDB Cloud](https://tidbcloud.com/) 的 Starter，地區選東京。
+2. 在 Vercel 專案的 Settings → Environment Variables 填這兩個，再重新部署。**這兩個都是機密，不要寫進程式、GitHub 或任何對話。**
+
+| 名稱 | 內容 |
+|---|---|
+| `DATABASE_URL` | 資料庫的連線字串，`mysql://帳號:密碼@主機:4000/資料庫`。也可以改用 `TIDB_HOST`、`TIDB_PORT`、`TIDB_USER`、`TIDB_PASSWORD`、`TIDB_DATABASE` |
+| `SHARE_CODE` | 開通碼，自己想一串 16 個字以上的英文數字。只有隊長需要知道 |
+
+3. 打開網頁，在選隊伍的頁面按「我是隊長，開始共用」，輸入開通碼。資料表會自動建立。
+
+| 資料 | 誰看得到 | 誰能改 |
+|---|---|---|
+| 名單（名字、背號）、隊長排的陣容和定點 | 拿到連結的人 | 隊長 |
+| 比賽和每一局 | 拿到連結的人 | 記的人和隊長 |
+| 身高等數值、志願、一句話、防守範圍 | 本人、隊長、教練 | 隊長 |
+| 自己試排的陣容 | 只有自己這台裝置 | 自己 |
+
+- 權限由伺服器檢查，隊友的裝置收不到別人的身體數值。個人數據是用比賽記錄算的，畫面上只給本人、隊長和教練看。
+- 資料庫只存連結的雜湊值，不存連結本身。連結可以換新或作廢。
+- 同一局有兩個人記，兩份都留，比分和數據只算球數多的那一份。
+- 同一筆被改兩次時，最後改的為準；比賽和局的舊內容留在 `shared_history`。
+- 用 container 跑的時候沒有開放這個功能，那邊還是整份存檔同步。
+
+程式：`api/index.js`（Vercel 的進入點）、`server/src/share*.js`（權限、讀寫、資料表）、`src/data/share.js`（跟伺服器同步）、`src/data/shareItems.js`（把存檔拆成一筆一筆）。連真的資料庫測試：`SHARE_TEST_URL=mysql://… npx vitest run shareDb`。
+
 ## 常用指令
 
 | 指令 | 用途 |
@@ -72,7 +101,7 @@ docker compose exec mysql mysql --default-character-set=utf8mb4 -u volleyball -p
 
 ## 資料存在哪裡
 
-**線上網址和 `npm run dev`**：所有資料（隊伍、球員、定點、比賽記錄）都存在瀏覽器的 localStorage，**每台裝置、每個瀏覽器各自一份**，不會上傳到任何伺服器，也不會在裝置之間同步。清除瀏覽器的網站資料、或使用無痕模式，資料就會消失。
+**線上網址和 `npm run dev`**：所有資料（隊伍、球員、定點、比賽記錄）都存在瀏覽器的 localStorage（開啟「大家一起更新」的那一隊會另外存進線上資料庫），**每台裝置、每個瀏覽器各自一份**，其他資料不會上傳到任何伺服器，也不會在裝置之間同步。清除瀏覽器的網站資料、或使用無痕模式，資料就會消失。
 
 **用 container 跑的時候**：瀏覽器照樣存一份，另外同步一份進 MySQL。
 

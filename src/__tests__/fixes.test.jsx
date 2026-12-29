@@ -110,7 +110,7 @@ describe("完整測試找到的問題", () => {
     await patchSave((d) => {
       d.games[0].bestOf = 3;
       const one = { ...d.sets[0], us: 25, them: 10 };
-      d.sets = [{ ...one, set: 1 }, { ...one, set: 2 }];
+      d.sets = [{ ...one, setNo: 1 }, { ...one, setNo: 2 }];
     });
     press("③ 比賽");
     press(/系際盃/);

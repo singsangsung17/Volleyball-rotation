@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { C } from "../../foundation/constants.js";
 import { QUICK, TEAM, groupOf, whoOf, summaryOf, conclusionOf } from "../../domain/match/quick.js";
+import { countedSets } from "../../domain/match/game.js";
 import { clock } from "../../domain/match/match.js";
 import { btn, card, title, hint, pick } from "../theme.js";
 
@@ -8,11 +9,12 @@ const TILES = [
   ["usKill", C.green], ["oppMiss", C.green], ["usGift", C.red], ["themKill", C.red],
 ];
 
-export function ResultPanel({ sets, onWho, onStar }) {
+export function ResultPanel({ sets, onWho, onStar, tagOf = () => "" }) {
+  const counted = countedSets(sets);
   const [only, setOnly] = useState(null);
   const [open, setOpen] = useState(null);
-  const use = only === null ? sets : sets.filter((x) => x._i === only);
-  const rows = (use.length ? use : sets).flatMap((x) => {
+  const use = only === null ? counted : sets.filter((x) => x._i === only);
+  const rows = (use.length ? use : counted).flatMap((x) => {
     let us = 0, them = 0;
     return x.rallies.map((ra, j) => {
       if (ra.won) us += 1; else them += 1;
@@ -45,7 +47,7 @@ export function ResultPanel({ sets, onWho, onStar }) {
           <>
             <button onClick={() => { setOnly(null); setOpen(null); }} style={pick(only === null)}>整場</button>
             {sets.map((x) => (
-              <button key={x._i} onClick={() => { setOnly(x._i); setOpen(null); }} style={pick(only === x._i)}>第 {x.setNo} 局</button>
+              <button key={x._i} onClick={() => { setOnly(x._i); setOpen(null); }} style={pick(only === x._i)}>第 {x.setNo} 局{tagOf(x)}</button>
             ))}
           </>
         )}

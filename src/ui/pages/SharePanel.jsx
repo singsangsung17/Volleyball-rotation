@@ -1,0 +1,189 @@
+import { useEffect, useState } from "react";
+import { C } from "../../foundation/constants.js";
+import { share } from "../../data/share.js";
+import { btn, primary, field, title, hint } from "../theme.js";
+import { Field } from "../components/Field.jsx";
+import { ROLE_NAME, linkOf } from "../invite.js";
+
+const box = { marginTop: 16, paddingTop: 14, borderTop: `1px solid ${C.edge}` };
+const red = { color: C.red, fontSize: 13, fontWeight: 700, marginTop: 8 };
+
+function Begin({ teams }) {
+  const [ready, setReady] = useState(false);
+  const [mode, setMode] = useState(null);
+  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
+  const [pickId, setPickId] = useState(null);
+  const [found, setFound] = useState(null);
+  const [bad, setBad] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    share.ready().then((ok) => { if (live) setReady(ok); });
+    return () => { live = false; };
+  }, []);
+  if (!ready) return null;
+  const list = mode === "back" ? found || [] : teams;
+  const chosen = list.find((t) => t.id === pickId) || list[0];
+  const open = (m) => { setMode(m); setBad(null); setFound(null); setPickId(null); };
+  const run = async (ev) => {
+    ev.preventDefault();
+    setBusy(true);
+    setBad(null);
+    const key = code.trim();
+    if (mode === "back" && !found) {
+      const res = await share.teams(key);
+      setBusy(false);
+      if (!res.ok) setBad(res.error);
+      else if (!res.data.teams.length) setBad("還沒有隊伍開始共用。");
+      else setFound(res.data.teams);
+      return;
+    }
+    const res = mode === "back"
+      ? await share.recover({ code: key, name, teamId: chosen.id })
+      : await share.start({ code: key, name, team: { id: chosen.id, name: chosen.name } });
+    if (res.ok) return;
+    setBusy(false);
+    setBad(res.error);
+  };
+  const needMore = mode === "new" || found;
+  return (
+    <div style={box}>
+      <div style={title}>大家一起更新</div>
+      <div style={{ ...hint, marginTop: 4 }}>隊長開啟後，傳一條專屬連結給每個隊友。大家記的比賽會自動合在一起，寫上是誰記的。</div>
+      {!mode ? (
+        <div className="flex gap-2 flex-wrap" style={{ marginTop: 10 }}>
+          <button onClick={() => open("new")} disabled={!teams.length} style={{ ...primary, opacity: teams.length ? 1 : 0.4 }}>我是隊長，開始共用</button>
+          <button onClick={() => open("back")} style={btn}>找回隊長身分</button>
+        </div>
+      ) : (
+        <form onSubmit={run} noValidate style={{ marginTop: 12, display: "grid", gap: 10 }}>
+          <Field label="開通碼" need>
+            <input type="password" value={code} onChange={(ev) => { setCode(ev.target.value); setFound(null); }} autoComplete="off" placeholder="你在 Vercel 設定的那一串" style={field} />
+          </Field>
+          {needMore && (
+            <>
+              <Field label="你的名字" need><input value={name} maxLength={64} onChange={(ev) => setName(ev.target.value)} style={field} /></Field>
+              <Field label="要共用哪一隊" need>
+                <select value={chosen ? chosen.id : ""} onChange={(ev) => setPickId(ev.target.value)} style={field}>
+                  {list.map((t) => <option key={t.id} value={t.id}>{t.name || "未命名"}</option>)}
+                </select>
+              </Field>
+              {mode === "new" && (
+                <div style={{ ...hint, background: C.paper, borderRadius: 10, padding: 10 }}>
+                  這一隊的名單、陣容和比賽會存到網路上的資料庫，拿到連結的人看得到。身高這類數值、志願和一句話，只有本人、隊長和教練看得到。開始前先跟隊友說一聲。
+                </div>
+              )}
+            </>
+          )}
+          {bad && <div role="alert" style={red}>{bad}</div>}
+          <div className="flex gap-2">
+            <button type="submit" disabled={busy || !code.trim() || (needMore && !name.trim())} style={{ ...primary, opacity: busy || !code.trim() || (needMore && !name.trim()) ? 0.4 : 1 }}>
+              {busy ? "連線中…" : needMore ? (mode === "new" ? "開始共用" : "找回身分") : "下一步"}
+            </button>
+            <button type="button" onClick={() => setMode(null)} style={btn}>取消</button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
+function LinkBox({ made, onClose }) {
+  const [copied, setCopied] = useState(false);
+  const url = linkOf(made.token);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(url); setCopied(true); } catch { setCopied(false); }
+  };
+  return (
+    <div role="status" style={{ background: "#E3F1E6", borderRadius: 10, padding: 12, marginTop: 10 }}>
+      <div style={{ fontWeight: 800 }}>{made.name}的連結</div>
+      <div style={hint}>只傳給{made.name}本人，不要貼在群組。關掉後就看不到了，要再拿就換一條新的。</div>
+      <input readOnly value={url} aria-label={`${made.name}的連結`} onFocus={(ev) => ev.target.select()} style={{ ...field, marginTop: 8, fontSize: 13 }} />
+      <div className="flex gap-2" style={{ marginTop: 8 }}>
+        <button onClick={copy} style={primary}>{copied ? "✓ 複製好了" : "複製連結"}</button>
+        {typeof navigator.share === "function" && <button onClick={() => { navigator.share({ url }).catch(() => {}); }} style={btn}>傳出去</button>}
+        <button onClick={onClose} style={btn}>關掉</button>
+      </div>
+    </div>
+  );
+}
+
+function Manage({ shared, roster }) {
+  const [made, setMade] = useState(null);
+  const [bad, setBad] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [coach, setCoach] = useState("");
+  const [armed, setArmed] = useState(null);
+  const people = shared.people.filter((p) => !p.revoked);
+  const linked = new Set(people.map((p) => p.playerId).filter(Boolean));
+  const rest = roster.filter((e) => e.name && !linked.has(e.id));
+  const run = async (name, job) => {
+    setBusy(true);
+    setBad(null);
+    const res = await job();
+    setBusy(false);
+    if (!res.ok) { setBad(res.error); return false; }
+    setMade(res.data.token ? { name, token: res.data.token } : null);
+    return true;
+  };
+  const twice = (key, job) => () => { if (armed === key) { setArmed(null); job(); } else setArmed(key); };
+  const hot = (key) => ({ ...btn, padding: "5px 9px", ...(armed === key ? { background: C.red, color: "#fff" } : {}) });
+  return (
+    <>
+      {bad && <div role="alert" style={red}>{bad}</div>}
+      {made && <LinkBox key={made.token} made={made} onClose={() => setMade(null)} />}
+      <div style={{ fontWeight: 800, marginTop: 14 }}>還沒有連結的球員</div>
+      {rest.length === 0 ? <div style={hint}>名單上的人都有連結了。</div> : (
+        <>
+          <div style={hint}>點名字，產生那個人的連結。</div>
+          <div className="flex gap-1 flex-wrap" style={{ marginTop: 6 }}>
+            {rest.map((e) => (
+              <button key={e.id} disabled={busy} onClick={() => run(e.name, () => share.invite({ name: e.name, role: "member", playerId: e.id }))} style={btn}>{e.name}</button>
+            ))}
+          </div>
+        </>
+      )}
+      <div className="flex gap-2 flex-wrap" style={{ marginTop: 14 }}>
+        <input value={coach} maxLength={64} onChange={(ev) => setCoach(ev.target.value)} aria-label="教練的名字" placeholder="教練的名字" style={{ ...field, flex: 1, minWidth: 130 }} />
+        <button disabled={busy || !coach.trim()} onClick={async () => { if (await run(coach.trim(), () => share.invite({ name: coach, role: "coach" }))) setCoach(""); }}
+          style={{ ...btn, opacity: coach.trim() ? 1 : 0.4 }}>產生教練的連結</button>
+      </div>
+      <button disabled={busy} onClick={() => run(shared.me.name, () => share.invite({ name: shared.me.name, role: "captain" }))} style={{ ...btn, marginTop: 8 }}>我的另一台裝置也要用</button>
+      <div style={{ fontWeight: 800, marginTop: 16 }}>有連結的人</div>
+      {people.map((p) => (
+        <div key={p.id} className="flex items-center gap-2 flex-wrap" style={{ borderTop: `1px solid ${C.edge}`, padding: "8px 0", marginTop: 4 }}>
+          <span style={{ flex: 1, minWidth: 110 }}><b>{p.name}</b> <span style={hint}>{ROLE_NAME[p.role]}・{p.id === shared.me.id ? "這台裝置" : p.joined ? "已加入" : "還沒打開連結"}</span></span>
+          {p.id !== shared.me.id && (
+            <>
+              <button disabled={busy} aria-label={`給${p.name}換一條新連結`} onClick={twice(`n${p.id}`, () => run(p.name, () => share.relink(p.id)))} style={hot(`n${p.id}`)}>
+                {armed === `n${p.id}` ? "舊的會不能用，確定" : "換新連結"}
+              </button>
+              <button disabled={busy} aria-label={`作廢${p.name}的連結`} onClick={twice(`x${p.id}`, () => run(p.name, () => share.revoke(p.id)))} style={hot(`x${p.id}`)}>
+                {armed === `x${p.id}` ? "確定作廢" : "作廢"}
+              </button>
+            </>
+          )}
+        </div>
+      ))}
+      <div style={{ ...hint, marginTop: 6 }}>作廢後，那個人不能再看到新的資料，也不能再傳資料上來。已經存在對方裝置裡的不會消失。</div>
+    </>
+  );
+}
+
+export function SharePanel({ shared, teams }) {
+  const [armed, setArmed] = useState(false);
+  if (!shared.on) return <Begin teams={teams} />;
+  const team = teams.find((t) => t.id === shared.team.id);
+  return (
+    <div style={box}>
+      <div style={title}>大家一起更新</div>
+      <div style={{ ...hint, marginTop: 4 }}>「{shared.team.name}」正在共用。你是{shared.me.name}（{ROLE_NAME[shared.me.role]}）。</div>
+      {shared.me.role === "captain" && <Manage shared={shared} roster={team ? team.roster : []} />}
+      <button onClick={() => { if (armed) { setArmed(false); share.leave(); } else setArmed(true); }}
+        style={{ ...btn, border: "none", background: "none", paddingLeft: 0, color: armed ? C.red : C.muted, fontSize: 12, marginTop: 10 }}>
+        {armed ? (shared.me.role === "captain" ? "確定停止，要用開通碼才能回來" : "確定停止，要用連結才能回來") : "這台裝置不要再一起更新"}
+      </button>
+    </div>
+  );
+}

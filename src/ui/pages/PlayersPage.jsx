@@ -10,7 +10,7 @@ import { PositionView } from "./PositionView.jsx";
 
 const VIEWS = [["person", "看人"], ["ability", "看項目"], ["position", "看位置"]];
 
-export function PlayersPage({ roster, sets, games, keepWhy, onAdd, onAddNames, onPatch, onRemove, onNext }) {
+export function PlayersPage({ roster, sets, games, keepWhy, locked = false, seeOnly = null, onAdd, onAddNames, onPatch, onRemove, onNext }) {
   const [bulk, setBulk] = useState("");
   const [view, setView] = useState("person");
   const [who, setWho] = useState(null);
@@ -23,7 +23,7 @@ export function PlayersPage({ roster, sets, games, keepWhy, onAdd, onAddNames, o
   const openItem = (k) => { setItem(k); setView("ability"); };
   return (
     <div style={{ display: "grid", gap: 12, gridTemplateColumns: "minmax(0, 1fr)" }}>
-      <div style={card}>
+      {!locked && <div style={card}>
         <div style={title}>新增球員</div>
         {full ? <div style={{ ...hint, marginTop: 6 }}>一隊最多 {ROSTER_LIMIT} 人。</div> : (
           <div style={{ marginTop: 12 }}>
@@ -42,23 +42,24 @@ export function PlayersPage({ roster, sets, games, keepWhy, onAdd, onAddNames, o
             {added.over.length > 0 && <div>一隊最多 {ROSTER_LIMIT} 人，這些沒有加進去：{added.over.join("、")}</div>}
           </div>
         )}
-      </div>
+      </div>}
 
       <div style={card}>
         <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
           <div style={title}>球員<span style={{ ...hint, fontWeight: 400, marginLeft: 8 }}>{roster.length} 人</span></div>
           <button onClick={onNext} style={primary}>下一步：排陣容</button>
         </div>
+        {locked && <div style={{ ...hint, marginBottom: 12 }}>名單由隊長改。{seeOnly && "身體數值和個人數據，只有本人、隊長和教練看得到。"}</div>}
         <div className="flex gap-1" style={{ marginBottom: 14 }}>
-          {VIEWS.map(([k, l]) => (
+          {VIEWS.filter(([k]) => !seeOnly || k === "person").map(([k, l]) => (
             <button key={k} onClick={() => setView(k)} aria-pressed={view === k} style={{ ...pick(view === k), flex: 1, fontSize: 15 }}>{l}</button>
           ))}
         </div>
         {roster.length === 0 ? <div style={hint}>還沒有球員，先在上面新增。</div> : (
           <>
             {view === "person" && (
-              <PersonView roster={roster} sets={sets} levelOf={levelOf} games={games} who={who} setWho={setWho} keepWhy={keepWhy}
-                onPatch={onPatch} onRemove={onRemove} onItem={openItem} />
+              <PersonView roster={roster} sets={sets} levelOf={levelOf} games={games} who={who || seeOnly} locked={locked} seeOnly={seeOnly} setWho={setWho} keepWhy={keepWhy}
+                onPatch={onPatch} onRemove={onRemove} onItem={seeOnly ? null : openItem} />
             )}
             {view === "ability" && <AbilityView roster={roster} sets={sets} item={item} setItem={setItem} onPerson={openPerson} />}
             {view === "position" && <PositionView roster={roster} levelOf={levelOf} onItem={openItem} onPerson={openPerson} />}

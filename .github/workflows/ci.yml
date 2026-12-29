@@ -30,5 +30,8 @@ jobs:
           sed -i "s/^MYSQL_PASSWORD=.*/MYSQL_PASSWORD=$(openssl rand -hex 16)/; s/^MYSQL_ROOT_PASSWORD=.*/MYSQL_ROOT_PASSWORD=$(openssl rand -hex 16)/" .env
       - run: docker compose up -d --build --wait --wait-timeout 240
       - run: node docker/smoke.mjs
+      - run: npm ci
+      - run: |
+          SHARE_TEST_URL="mysql://root:$(grep ^MYSQL_ROOT_PASSWORD= .env | cut -d= -f2)@127.0.0.1:3306/share_check" npx vitest run shareDb
       - if: failure()
         run: docker compose logs

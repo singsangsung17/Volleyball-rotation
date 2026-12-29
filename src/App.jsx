@@ -1,4 +1,5 @@
-import { useState, useMemo, useRef, useEffect } from "react";
+import { useState, useMemo, useRef, useEffect, useLayoutEffect, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { ROLE_LIST, MODE_ORDER, MODE_LABEL, MODE_DESC, ROLE_ABBR, RECV_N, FRONT, BACK, ZONE_NAME, C, FONT, MONO, VB_H, BALL_X } from "./foundation/constants.js";
 import { DEF_MAP, anchorsOf } from "./domain/team/anchors.js";
 import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, KEEP_ZONE_TEXT, backConflicts, fillSlots, occupancy, roleTagsAt, formation, liberoClash, checkLegal, setterPos, SCENES } from "./domain/rotation/rotation.js";
@@ -6,7 +7,10 @@ import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, 
 import { recognize } from "./domain/match/gesture.js";
 import { EMPTY_COURT, newPlayer, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, rotateTeam, roundsAhead, splitNames, ROSTER_LIMIT, PRESETS, slotRoleAt } from "./domain/team/team.js";
 import { STORAGE_KEY, store, upgradeSave, buildBackup, parseBackup, backupFileName, createSaveGate } from "./data/storage.js";
-import { newGame, videoFor } from "./domain/match/game.js";
+import { share, freshLive } from "./data/share.js";
+import { SYNC_ENABLED } from "./data/remote.js";
+import { setId, putTeams, putSets, putGames } from "./data/shareItems.js";
+import { newGame, videoFor, countedSets } from "./domain/match/game.js";
 import { QUICK, TEAM, firstChoices, changeRally, starRally, keepStars, dropRally, addRally, flipServe, stepBack, reopenSet, recordQuick, nameLast, markFirst, waitingFor, rankPlayers } from "./domain/match/quick.js";
 import { stampClip, resumeAt } from "./domain/match/video.js";
 import { AnchorPage } from "./ui/pages/AnchorPage.jsx";
@@ -18,6 +22,9 @@ import { PlayersPage } from "./ui/pages/PlayersPage.jsx";
 import { GamesPage } from "./ui/pages/GamesPage.jsx";
 import { QuickRecord } from "./ui/pages/QuickRecord.jsx";
 import { RallyList } from "./ui/pages/RallyList.jsx";
+import { SharePanel } from "./ui/pages/SharePanel.jsx";
+import { ShareNotice, JoinCard } from "./ui/components/ShareNotice.jsx";
+import { readInvite } from "./ui/invite.js";
 import { SyncNotice } from "./ui/components/SyncNotice.jsx";
 import { Court } from "./ui/components/Court.jsx";
 import { CourtEditor } from "./ui/components/CourtEditor.jsx";
@@ -165,12 +172,26 @@ export default function RotationBoard() {
   const removeTeam = (id) => {
     if (armedTeam !== id) { setArmedTeam(id); return; }
     setArmedTeam(null);
+    if (shared.on && shared.team.id === id) share.leave();
     setTeams((T) => T.filter((t) => t.id !== id));
     setGames((G) => G.filter((g) => g.teamId !== id));
     setSets((S) => S.filter((x) => x.teamId !== id));
     if (match && match.teamId === id) { setMatch(null); setHist([]); }
     if (activeId === id) setActiveId(null);
   };
+  const shared = useSyncExternalStore(share.subscribe, share.get, share.get);
+  const [loaded, setLoaded] = useState(false);
+  const [invite, setInvite] = useState(readInvite);
+  const [refused, setRefused] = useState(null);
+  const latestRef = useRef(null);
+  useLayoutEffect(() => { latestRef.current = { teams, activeId, match, sets, games }; });
+  const inShared = shared.on && !!team && !!shared.team && team.id === shared.team.id;
+  const isCaptain = !inShared || shared.me.role === "captain";
+  const nameBy = (id) => (shared.people.find((p) => p.id === id) || {}).name || "隊友";
+  const may = (kind, id) => !inShared || share.mayEdit(kind, id);
+  const refuse = (kind, id) => setRefused(`這${kind === "set" ? "一局" : "場比賽"}是${nameBy((shared.meta[`${kind}:${id}`] || {}).by)}記的，只有記的人和隊長能改。`);
+  const guard = (kind, id, run) => { if (may(kind, id)) { setRefused(null); run(); } else refuse(kind, id); };
+  const guardSet = (idx, run) => guard("set", setId(sets[idx]), run);
   const readyRef = useRef(false); // 初始載入完成前不啟動自動儲存，避免用預設值蓋掉存檔
 
   /* ---- 儲存／載入（跨工作階段保存） ---- */
@@ -192,13 +213,34 @@ export default function RotationBoard() {
         }
       } catch { /* 尚未儲存過，用預設值 */ }
       readyRef.current = true;
+      setLoaded(true);
     })();
   }, [saveGate]);
+  useEffect(() => {
+    if (!loaded || SYNC_ENABLED) return;
+    const open = () => !saveGate.isPaused() && !saveGate.isLocked();
+    return share.connect({
+      read: () => (open() ? latestRef.current : null),
+      save: async () => {
+        const now = latestRef.current;
+        return (await saveGate.save(now)) ? now : null;
+      },
+      put: (items, where) => flushSync(() => {
+        setTeams((T) => putTeams(T, items, where));
+        setGames((G) => putGames(G, items, where));
+        setSets((S) => putSets(S, items, where));
+      }),
+    });
+  }, [loaded, saveGate]);
   // 自動儲存：任何變動後約 1 秒寫入（拖完點不必再按儲存）
   useEffect(() => {
     if (!readyRef.current) return;
     const t = setTimeout(() => {
-      saveGate.save({ teams, activeId, match, sets, games }).then((ok) => { if (ok !== null) setSaveFailed(!ok); });
+      const now = { teams, activeId, match, sets, games };
+      saveGate.save(now).then((ok) => {
+        if (ok !== null) setSaveFailed(!ok);
+        if (ok) share.note(now);
+      });
     }, 900);
     return () => clearTimeout(t);
   }, [teams, activeId, match, sets, games, saveGate]);
@@ -258,6 +300,7 @@ export default function RotationBoard() {
     readyRef.current = true;
     saveGate.unlock();
     setNewerSave(false);
+    share.reset();
     const ok = await saveGate.save(next);
     if (ok === null) { setBackupMsg({ ok: false, text: "已匯入，但這一頁已暫停存檔，請重新整理後再匯入一次" }); return; }
     setSaveFailed(!ok);
@@ -276,6 +319,7 @@ export default function RotationBoard() {
     if (saveGate.isPaused() || saveGate.isLocked()) return;
     if (armedTeam !== "__all") { setArmedTeam("__all"); return; }
     setArmedTeam(null);
+    share.leave();
     try { await store.remove(STORAGE_KEY); } catch { /* 沒有存檔 */ }
     setTeams(DEFAULT_TEAMS); setActiveId(null);
     setMatch(null); setSets([]); setGames([]); setHist([]);
@@ -285,7 +329,7 @@ export default function RotationBoard() {
   // 場上六格：沒指定球員的格子由模式補上佔位球員（見 fillSlots）
   const lineup = useMemo(() => fillSlots(court.map((id) => byId[id]), teamMode, slotRot), [court, byId, teamMode, slotRot]);
   const chart = lineup.map((e) => (e ? { ...e, name: faceOf(e) } : e));
-  const bench = rankPlayers(roster.filter((e) => !court.includes(e.id) && e.id !== liberoId), sets.filter((x) => x.teamId === activeId));
+  const bench = rankPlayers(roster.filter((e) => !court.includes(e.id) && e.id !== liberoId), countedSets(sets.filter((x) => x.teamId === activeId)));
   const matchHere = !!match && (!match.teamId || match.teamId === activeId);
   const drawnCount = useMemo(
     () => sets.filter((x) => x.teamId === activeId && x.input !== "quick").length
@@ -753,6 +797,11 @@ export default function RotationBoard() {
         </div>
       )}
       {store.sync && <SyncNotice sync={store.sync} onBackup={exportBackup} />}
+      {!SYNC_ENABLED && invite && (
+        <JoinCard token={invite} shared={shared} disabled={!loaded || otherTab || newerSave}
+          onDone={(id) => { setInvite(null); if (id) { setActiveId(id); setTab("match"); setMView("games"); } }} />
+      )}
+      {shared.on && !invite && <ShareNotice shared={shared} refused={refused} onSeen={() => setRefused(null)} onManage={() => { setActiveId(null); setSelZone(null); }} />}
       {otherTab && (
         <div className="no-print flex items-center gap-2 flex-wrap" style={{ ...card, borderColor: "#D9A621", background: "#F6E3A1", color: C.ink, marginBottom: 8, padding: 9, fontSize: 12, fontWeight: 700 }}>
           <span style={{ flex: 1, minWidth: 0 }}>這份資料在另一個分頁被修改了，請重新整理這一頁，避免互相覆蓋（這一頁已暫停存檔）</span>
@@ -834,7 +883,7 @@ export default function RotationBoard() {
                 進入
               </button>
               <button onClick={() => removeTeam(t.id)} style={{ ...btn, color: armedTeam === t.id ? C.paper : C.red, background: armedTeam === t.id ? C.red : C.panel }}>
-                {armedTeam === t.id ? "連同比賽紀錄一起刪除" : "刪除"}
+                {armedTeam === t.id ? (shared.on && shared.team.id === t.id ? "只從這台裝置拿掉" : "連同比賽紀錄一起刪除") : "刪除"}
               </button>
             </div>
           ))}
@@ -853,10 +902,12 @@ export default function RotationBoard() {
             </button>
           </div>
 
+          {!SYNC_ENABLED && loaded && <SharePanel shared={shared} teams={teams} />}
+
           <div style={{ marginTop: 16, paddingTop: 10, borderTop: `1px solid ${C.edge}` }}>
             <div style={{ fontSize: 12, fontWeight: 800 }}>資料備份</div>
             <div style={{ fontSize: 11, color: C.muted, marginTop: 3, marginBottom: 6 }}>
-              {store.sync ? "資料會存在這台裝置的瀏覽器，也會存進資料庫，別台裝置打開看得到。" : "資料只存在這台裝置的瀏覽器裡。"}匯出的檔案可以在別台裝置匯入，或在資料不見時還原。
+              {store.sync ? "資料會存在這台裝置的瀏覽器，也會存進資料庫，別台裝置打開看得到。" : shared.on ? "「" + shared.team.name + "」會跟全隊一起更新，其他隊伍只存在這台裝置。" : "資料只存在這台裝置的瀏覽器裡。"}匯出的檔案可以在別台裝置匯入，或在資料不見時還原。
             </div>
             <div className="flex gap-1 flex-wrap">
               <button onClick={exportBackup} style={{ ...btn, fontWeight: 700 }}>匯出備份</button>
@@ -903,6 +954,14 @@ export default function RotationBoard() {
           </div>
           <span style={{ fontSize: 13, color: C.muted, marginLeft: 8 }}>點圓圈選人；按住拖到另一格，兩個人就互換</span>
 
+          {inShared && (
+            <div role="note" className="flex items-center gap-2 flex-wrap" style={{ marginTop: 10, padding: 10, borderRadius: 10, background: C.paper, fontSize: 13 }}>
+              <span style={{ flex: 1, minWidth: 180 }}>
+                {isCaptain ? "你排的陣容會更新給全隊看。" : shared.own ? "這是你自己試排的，只有你看得到。" : "這是隊長排的陣容。你可以改來試試看，改了只有你看得到。"}
+              </span>
+              {!isCaptain && shared.own && <button onClick={() => share.useOfficial()} style={btn}>換回隊長排的</button>}
+            </div>
+          )}
           {!team.mode && (
             <div role="note" style={{ marginTop: 10, padding: 12, borderRadius: 10, background: "#FBF0CF" }}>
               <div style={{ fontSize: 15, fontWeight: 800 }}>先選陣形，再排人</div>
@@ -1134,7 +1193,8 @@ export default function RotationBoard() {
       )}
 
       {team && tab === "players" && (
-        <PlayersPage key={team.id} roster={roster} sets={sets.filter((x) => x.teamId === activeId)} games={games} keepWhy={keepWhy} onAdd={addMember} onAddNames={addNames}
+        <PlayersPage key={team.id} roster={roster} sets={countedSets(sets.filter((x) => x.teamId === activeId))} games={games} keepWhy={keepWhy}
+          locked={!isCaptain} seeOnly={inShared && shared.me.role === "member" ? shared.me.playerId || "none" : null} onAdd={addMember} onAddNames={addNames}
           onPatch={(id, f) => {
             setMember(id, f);
             if (f.name) setSets((S) => S.map((x) => (x.names && x.names[id] && x.names[id] !== f.name ? { ...x, names: { ...x.names, [id]: f.name } } : x)));
@@ -1157,18 +1217,28 @@ export default function RotationBoard() {
           {(mView === "games" || (mView === "live" && !(match && matchHere)) || (mView === "report" && !drawnCount)) && (
             <GamesPage key={team.id} team={team} games={games} sets={sets} match={match} openId={openGame} setOpenId={setOpenGame}
               onCreate={(f) => { const g = newGame(activeId, f); setGames((G) => [...G, g]); setOpenGame(g.id); }}
-              onPatch={(id, f) => {
-                setGames((G) => G.map((g) => (g.id === id ? { ...g, ...f } : g)));
-                setSets((S) => S.map((x) => (x.gameId === id ? { ...x, name: f.name } : x)));
-                setMatch((m) => (m && m.gameId === id ? { ...m, name: f.name, ...(f.video && f.video !== (games.find((g) => g.id === id) || {}).video ? { video: f.video } : {}) } : m));
+              sign={(kind, id) => {
+                const m = inShared && shared.meta[`${kind}:${id}`];
+                return m ? { by: nameBy(m.by), editor: m.editor === m.by ? null : nameBy(m.editor), at: m.at } : null;
               }}
-              onRemove={(id) => { setGames((G) => G.filter((g) => g.id !== id)); setSets((S) => S.filter((x) => x.gameId !== id)); setPicked([]); }}
-              onImport={setGames} onReopen={reopen} canReopen={(x) => !!x.court && x.court.every((id) => byId[id])}
+              may={may} lives={inShared ? freshLive(shared) : []}
+              onPatch={(id, f) => guard("game", id, () => {
+                setGames((G) => G.map((g) => (g.id === id ? { ...g, ...f } : g)));
+                setSets((S) => S.map((x) => (x.gameId === id && may("set", setId(x)) ? { ...x, name: f.name } : x)));
+                setMatch((m) => (m && m.gameId === id ? { ...m, name: f.name, ...(f.video && f.video !== (games.find((g) => g.id === id) || {}).video ? { video: f.video } : {}) } : m));
+              })}
+              onRemove={(id) => {
+                const other = sets.find((x) => x.gameId === id && !may("set", setId(x)));
+                if (other) { refuse("set", setId(other)); return; }
+                guard("game", id, () => { setGames((G) => G.filter((g) => g.id !== id)); setSets((S) => S.filter((x) => x.gameId !== id)); setPicked([]); });
+              }}
+              onImport={(next) => setGames((G) => next.map((g) => (may("game", g.id) ? g : G.find((x) => x.id === g.id) || g)))}
+              onReopen={(idx) => guardSet(idx, () => reopen(idx))} canReopen={(x) => !!x.court && x.court.every((id) => byId[id])}
               onStart={startMatch} onResume={() => setMView("live")} onLineup={() => setTab("setup")}
-              onRemoveSet={(idx) => { setSets((S) => S.filter((_, i) => i !== idx)); setPicked([]); }}
-              onStar={(idx, ri) => setSets((S) => S.map((x, i) => (i === idx ? { ...x, rallies: starRally(x.rallies, ri) } : x)))}
-              onWho={(idx, ri, who) => setSets((S) => S.map((x, i) => (i === idx
-                ? { ...x, rallies: x.rallies.map((ra, j) => (j === ri ? { ...ra, who } : ra)) } : x)))} />
+              onRemoveSet={(idx) => guardSet(idx, () => { setSets((S) => S.filter((_, i) => i !== idx)); setPicked([]); })}
+              onStar={(idx, ri) => guardSet(idx, () => setSets((S) => S.map((x, i) => (i === idx ? { ...x, rallies: starRally(x.rallies, ri) } : x))))}
+              onWho={(idx, ri, who) => guardSet(idx, () => setSets((S) => S.map((x, i) => (i === idx
+                ? { ...x, rallies: x.rallies.map((ra, j) => (j === ri ? { ...ra, who } : ra)) } : x))))} />
           )}
 
           {mView === "live" && match && matchHere && (
@@ -1584,7 +1654,7 @@ export default function RotationBoard() {
           ? [{ _i: -1, name: match.name, us: match.us, them: match.them, rallies: match.rallies,
                names: null, startedAt: match.startedAt || null }] : [];
         const pool = [...live, ...mine];
-        const use = picked.length ? pool.filter((x) => picked.includes(x._i)) : mine.length ? mine : live;
+        const use = picked.length ? pool.filter((x) => picked.includes(x._i)) : mine.length ? countedSets(mine) : live;
         const liveOn = use.some((x) => x._i === -1);
         const multi = use.length > 1;
         // 帶上該場的起始時間，逐球回顧才算得出「第幾分幾秒」

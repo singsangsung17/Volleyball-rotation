@@ -1,0 +1,8 @@
+export const ROLE_NAME = { captain: "隊長", coach: "教練", member: "隊員" };
+
+export const readInvite = () => {
+  const hit = /^#join=([\w-]{20,})$/.exec((typeof window !== "undefined" && window.location && window.location.hash) || "");
+  return hit ? hit[1] : null;
+};
+
+export const linkOf = (token) => `${window.location.origin}/?openExternalBrowser=1#join=${token}`;

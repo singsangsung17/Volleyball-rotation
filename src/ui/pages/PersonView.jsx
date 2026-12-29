@@ -9,7 +9,7 @@ const head = { ...title, fontSize: 15, marginTop: 20, marginBottom: 8 };
 const box = { background: C.paper, borderRadius: 10, padding: "8px 10px" };
 const COLS = [["sets", "局數"], ["kill", "打下"], ["gift", "能改"], ["net", "打下減能改"], ["lost", "難球"]];
 
-export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy, onPatch, onRemove, onItem }) {
+export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy, locked = false, seeOnly = null, onPatch, onRemove, onItem }) {
   const [editing, setEditing] = useState(false);
   const [listing, setListing] = useState(false);
   const [armed, setArmed] = useState(false);
@@ -17,7 +17,8 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy,
   const e = roster[at];
   const go = (id) => { setWho(id); setEditing(false); setArmed(false); setListing(false); };
   const step = (d) => go(roster[(at + d + roster.length) % roster.length].id);
-  const keep = keepWhy(e.id);
+  const keep = locked ? null : keepWhy(e.id);
+  const hidden = !!seeOnly && e.id !== seeOnly;
   const facts = [
     ["背號", e.number], ["第一志願", e.wish1], ["第二志願", e.wish2], ["慣用手", e.hand],
     ...BODY.map(([k, label]) => [label, e[k]]),
@@ -51,7 +52,7 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy,
 
       <div className="flex items-center justify-between" style={{ marginTop: 14, marginBottom: 8 }}>
         <div style={{ ...title, fontSize: 15 }}>資料</div>
-        {!editing && (
+        {!editing && !locked && (
           <div className="flex gap-1">
             <button onClick={() => { setEditing(true); setArmed(false); }} aria-label={`改 ${e.name} 的名字和資料`} style={btn}>改名字和資料</button>
             {!keep && (
@@ -69,7 +70,7 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy,
           onSubmit={(f) => { onPatch(e.id, f); setEditing(false); }} onCancel={() => setEditing(false)} />
       ) : (
         <div style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(auto-fill, minmax(105px, 1fr))" }}>
-          {facts.map(([l, v]) => (
+          {facts.slice(0, hidden ? 1 : facts.length).map(([l, v]) => (
             <div key={l} style={box}>
               <div style={{ fontSize: 12, color: C.muted }}>{l}</div>
               <div style={{ fontSize: 16, fontWeight: 800 }}>{v === null || v === undefined || v === "" ? "—" : v}</div>
@@ -77,15 +78,15 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy,
           ))}
         </div>
       )}
-      <label style={{ display: "block", marginTop: 12 }}>
+      {!hidden && <label style={{ display: "block", marginTop: 12 }}>
         <span style={{ display: "block", fontSize: 12.5, fontWeight: 700, marginBottom: 4 }}>一句話</span>
-        <input value={e.note || ""} maxLength={100} onChange={(ev) => onPatch(e.id, { note: ev.target.value })}
+        <input value={e.note || ""} maxLength={100} readOnly={locked} onChange={(ev) => onPatch(e.id, { note: ev.target.value })}
           placeholder="例如：最近發球變穩了" style={{ ...field, width: "100%", boxSizing: "border-box" }} />
-      </label>
-      <PersonSkills e={e} roster={roster} sets={sets} levelOf={levelOf} onPatch={onPatch} onItem={onItem} />
+      </label>}
+      {!hidden && <PersonSkills e={e} roster={roster} sets={sets} levelOf={levelOf} alone={!!seeOnly} onPatch={locked ? null : onPatch} onItem={onItem} />}
 
-      <div style={head}>比賽算出來的結果</div>
-      {rec.total.sets === 0 ? <div style={hint}>還沒有比賽記錄。記完一局，這裡就會算出來。</div> : (
+      {!hidden && <div style={head}>比賽算出來的結果</div>}
+      {hidden ? null : rec.total.sets === 0 ? <div style={hint}>還沒有比賽記錄。記完一局，這裡就會算出來。</div> : (
         <>
           <div style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(auto-fill, minmax(92px, 1fr))" }}>
             {COLS.map(([k, l]) => (
@@ -96,7 +97,7 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy,
             ))}
           </div>
           <div style={{ ...hint, marginTop: 6 }}>
-            「打下減能改」在有上場的 {played.length} 人裡排第 {rank}。「難球」是對方打下來、球落在這個人那裡，不算失誤。
+            {!seeOnly && `「打下減能改」在有上場的 ${played.length} 人裡排第 ${rank}。`}「難球」是對方打下來、球落在這個人那裡，不算失誤。
           </div>
           <div style={head}>比賽記錄</div>
           <div style={{ overflowX: "auto" }}>

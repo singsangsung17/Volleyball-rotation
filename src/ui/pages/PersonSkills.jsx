@@ -38,18 +38,18 @@ function Lines({ label, list, nameOf, tail }) {
   );
 }
 
-export function PersonSkills({ e, roster, sets, levelOf, onPatch, onItem }) {
+export function PersonSkills({ e, roster, sets, levelOf, alone = false, onPatch, onItem }) {
   const nameOf = (id) => (roster.find((x) => x.id === id) || {}).name || "已刪除的球員";
-  const level = (k) => (
+  const level = (k) => (!onItem ? <Level v={levelOf(e.id, k)} /> : (
     <button onClick={() => onItem(k)} aria-label={`看${abilityOf(k).name}排名`} style={{ ...btn, border: "none", background: "none", padding: 0 }}>
       <Level v={levelOf(e.id, k)} />
     </button>
-  );
+  ));
   const serve = serveOf(e.id, sets);
   const receive = receiveOf(e.id, sets);
   const spike = spikeOf(e.id, sets);
   const setting = settingOf(e.id, sets);
-  const steady = steadyRank(roster, sets);
+  const steady = steadyRank(roster, sets).filter((x) => !alone || x.id === e.id);
   const body = {
     srv: <Rates list={[["成功率", serve.ok], ["得分率", serve.point], ["有效發球", serve.good]]} />,
     rcv: <Rates list={[["到位率", receive.good], ["失誤率", receive.miss]]} />,
@@ -57,7 +57,7 @@ export function PersonSkills({ e, roster, sets, levelOf, onPatch, onItem }) {
       <div className="flex items-center gap-1 flex-wrap" role="group" aria-label="防守範圍">
         <span style={{ fontSize: 13, marginRight: 4 }}>防守範圍</span>
         {STEPS.map(([v, l]) => (
-          <button key={l} aria-pressed={(e.steps || null) === v} onClick={() => onPatch(e.id, { steps: v })} style={pick((e.steps || null) === v)}>{l}</button>
+          <button key={l} aria-pressed={(e.steps || null) === v} disabled={!onPatch} onClick={() => onPatch(e.id, { steps: v })} style={pick((e.steps || null) === v)}>{l}</button>
         ))}
       </div>
     ),
@@ -103,7 +103,7 @@ export function PersonSkills({ e, roster, sets, levelOf, onPatch, onItem }) {
       )))}
       <div className="flex gap-1 flex-wrap" style={{ borderTop: `1px solid ${C.edge}`, paddingTop: 12 }}>
         {ABILITIES.filter((a) => !ORDER.includes(a.k)).map((a) => (
-          <button key={a.k} onClick={() => onItem(a.k)} aria-label={`看${a.name}排名`} className="flex items-center gap-1"
+          <button key={a.k} disabled={!onItem} onClick={() => onItem(a.k)} aria-label={`看${a.name}排名`} className="flex items-center gap-1"
             style={{ ...btn, padding: "4px 5px 4px 10px" }}>
             {a.name}<Level v={levelOf(e.id, a.k)} />
           </button>
