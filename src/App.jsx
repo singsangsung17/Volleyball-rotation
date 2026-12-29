@@ -7,6 +7,7 @@ import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, 
 import { recognize } from "./domain/match/gesture.js";
 import { practiceOf, dayText } from "./domain/practice/practice.js";
 import { dayOf, patchSquad, squadsOn } from "./domain/practice/squads.js";
+import { FlowPanel } from "./ui/pages/FlowPanel.jsx";
 import { SquadBar } from "./ui/pages/SquadPanel.jsx";
 import { PracticePage } from "./ui/pages/PracticePage.jsx";
 import { EMPTY_COURT, newPlayer, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, rotateTeam, roundsAhead, splitNames, ROSTER_LIMIT, PRESETS, slotRoleAt } from "./domain/team/team.js";
@@ -369,6 +370,7 @@ export default function RotationBoard() {
   const byId = useMemo(() => Object.fromEntries(roster.map((e) => [e.id, e])), [roster]);
   // 場上六格：沒指定球員的格子由模式補上佔位球員（見 fillSlots）
   const lineup = useMemo(() => fillSlots(court.map((id) => byId[id]), teamMode, slotRot), [court, byId, teamMode, slotRot]);
+  const myId = inShared ? shared.me.playerId : null;
   const inSquad = (id) => !team || !team.squadIds || team.squadIds.includes(id);
   const chart = lineup.map((e) => (e ? { ...e, name: faceOf(e) } : e));
   const bench = rankPlayers(roster.filter((e) => !court.includes(e.id) && e.id !== liberoId && inSquad(e.id)), countedSets(sets.filter((x) => x.teamId === activeId)));
@@ -1082,6 +1084,7 @@ export default function RotationBoard() {
       {team && tab === "practice" && (
         <PracticePage key={team.id} team={team} games={games} me={inShared ? shared.me : null}
           start={squadSel ? squadSel.date : null} lineup={squadLineup(team)}
+          onOpen={(date, i, k) => { setSquadSel({ date, i, pub: true }); setSelZone(null); setTab(k); }}
           onLineup={(date, i) => { setSquadSel({ date, i }); setSelZone(null); setTab("setup"); }}
           onPractice={(fn) => patchBase((t) => ({ ...t, practice: fn(practiceOf(t)) }))}
           onGames={() => { setTab("match"); setMView("games"); }} />
@@ -1092,6 +1095,15 @@ export default function RotationBoard() {
           recording={tab === "match"} onRecord={recordSquad} onFormal={() => setSquadSel(null)}
           note={((squad.pub ? practiceOf(baseTeam).pubs[squad.date] : dayOf(practiceOf(baseTeam), squad.date)).teams[squad.i] || {}).note || ""}
           onNote={(note) => patchBase((t) => ({ ...t, practice: patchSquad(practiceOf(t), squad.date, squad.i, { note }) }))} />
+      )}
+      {team && tab === "flow" && (
+        <FlowPanel court={lineup.map((e) => (e ? e.id : null))} mySlot={myId ? court.indexOf(myId) : -1}
+          nameOf={(id) => ((lineup.find((e) => e && e.id === id) || {}).name) || "1 號位的人"}
+          draw={(scene, r, serving) => {
+            const fm = form(lineup, r, scene, serving);
+            if (!fm.ok) return <div style={{ fontSize: 14, color: C.warn }}>這一隊的陣容還沒排滿，排好就看得到站位。</div>;
+            return <Court teamMode={teamMode} fluid ball={{ d1: "R", d2: "C", d3: "L" }[scene]} spots={fm.spots.map((s) => (myId && (s.lib ? s.libId : (s.e || {}).id) === myId ? { ...s, strong: true } : s))} />;
+          }} />
       )}
       {team && tab !== "practice" && issues.length > 0 && (
         <div className="no-print" style={{ ...card, borderColor: C.warn, marginBottom: 8, padding: 9 }}>

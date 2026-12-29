@@ -2,6 +2,7 @@ import { useState } from "react";
 import { C } from "../../foundation/constants.js";
 import { dateOf } from "../../domain/match/game.js";
 import { WEEK, practiceOf, awayOn, comingDates, countLeft, dayText, daysTo, flipDate, isPractice, leaveOf, nextGameOf, setLeave, toggleWeek } from "../../domain/practice/practice.js";
+import { PubPanel } from "./PubPanel.jsx";
 import { SquadPanel } from "./SquadPanel.jsx";
 import { btn, primary, card, field, title, hint, pick } from "../theme.js";
 
@@ -80,9 +81,10 @@ function MyLeave({ practice, dates, playerId, onLeave }) {
   );
 }
 
-export function PracticePage({ team, games, me, start = null, lineup, onPractice, onGames, onLineup }) {
+export function PracticePage({ team, games, me, start = null, lineup, onPractice, onGames, onLineup, onOpen }) {
   const [today] = useState(() => dateOf());
   const [planning, setPlanning] = useState(false);
+  const [peek, setPeek] = useState(false);
   const [chosen, setChosen] = useState(start);
   const practice = practiceOf(team);
   const { plan } = practice;
@@ -102,7 +104,14 @@ export function PracticePage({ team, games, me, start = null, lineup, onPractice
       </div>
     );
   }
-  if (me && me.role === "member") return <div style={{ display: "grid", gap: 12 }}>{top}<MyLeave practice={practice} dates={dates} playerId={me.playerId} onLeave={onLeave} /></div>;
+  const picker = (
+    <select aria-label="哪一次練習" value={date} onChange={(ev) => setChosen(ev.target.value)} style={{ ...field, flex: 1, fontWeight: 800 }}>
+      {dates.map((d) => <option key={d} value={d}>{near(daysTo(today, d))}{dayText(d)}</option>)}
+    </select>
+  );
+  const pubbed = (id) => <PubPanel pub={practice.pubs[date]} roster={team.roster} playerId={id} onOpen={(i, k) => onOpen(date, i, k)} />;
+  if (peek) return <div style={{ display: "grid", gap: 12 }}><button onClick={() => setPeek(false)} style={{ ...btn, minHeight: 44 }}>← 回到管理</button>{top}{picker}{pubbed(me && me.playerId)}</div>;
+  if (me && me.role === "member") return <div style={{ display: "grid", gap: 12 }}>{top}{picker}{pubbed(me.playerId)}<MyLeave practice={practice} dates={dates} playerId={me.playerId} onLeave={onLeave} /></div>;
   const away = awayOn(practice, people, date);
   const later = dates.map((d) => [d, awayOn(practice, people, d).length]).filter(([d, n]) => d !== date && n);
   return (
@@ -110,9 +119,7 @@ export function PracticePage({ team, games, me, start = null, lineup, onPractice
       {top}
       <div style={card}>
         <div className="flex items-center gap-2">
-          <select aria-label="哪一次練習" value={date} onChange={(ev) => setChosen(ev.target.value)} style={{ ...field, flex: 1, fontWeight: 800 }}>
-            {dates.map((d) => <option key={d} value={d}>{near(daysTo(today, d))}{dayText(d)}</option>)}
-          </select>
+          {picker}
           {manage && <button onClick={() => setPlanning(true)} style={btn}>練習日</button>}
         </div>
         <div style={{ fontSize: 26, fontWeight: 800, marginTop: 10 }}>{people.length - away.length} 人會來</div>
@@ -133,6 +140,7 @@ export function PracticePage({ team, games, me, start = null, lineup, onPractice
         })}
       </div>
       <SquadPanel key={date} practice={practice} roster={team.roster} date={date} lineup={lineup} manage={manage} onPractice={onPractice} onLineup={(i) => onLineup(date, i)} />
+      {practice.pubs[date] && <button onClick={() => setPeek(true)} style={{ ...btn, minHeight: 46 }}>看大家看到的樣子</button>}
       {later.length > 0 && <div style={card}><b>其他次的請假</b><div style={{ fontSize: 14, marginTop: 6, lineHeight: 1.9 }}>{later.map(([d, n]) => <div key={d}>{dayText(d)} {n} 人</div>)}</div></div>}
     </div>
   );
