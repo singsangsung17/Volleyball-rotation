@@ -4,13 +4,14 @@ import { levelsOf } from "../../domain/match/rating.js";
 import { ROSTER_LIMIT, splitNames } from "../../domain/team/team.js";
 import { btn, primary, card, field, title, hint, pick } from "../theme.js";
 import { PlayerForm } from "../components/PlayerForm.jsx";
+import { ImportPlayers } from "./ImportPlayers.jsx";
 import { PersonView } from "./PersonView.jsx";
 import { AbilityView } from "./AbilityView.jsx";
 import { PositionView } from "./PositionView.jsx";
 
 const VIEWS = [["person", "看人"], ["ability", "看項目"], ["position", "看位置"]];
 
-export function PlayersPage({ roster, sets, games, keepWhy, locked = false, seeOnly = null, onAdd, onAddNames, onPatch, onRemove, onNext }) {
+export function PlayersPage({ roster, sets, games, keepWhy, locked = false, seeOnly = null, onAdd, onAddNames, onImport, onPatch, onRemove, onNext }) {
   const [bulk, setBulk] = useState("");
   const [view, setView] = useState("person");
   const [who, setWho] = useState(null);
@@ -19,12 +20,26 @@ export function PlayersPage({ roster, sets, games, keepWhy, locked = false, seeO
   const full = roster.length >= ROSTER_LIMIT;
   const [added, setAdded] = useState(null);
   const addNames = () => { setAdded(splitNames(bulk, roster)); onAddNames(bulk); setBulk(""); };
+  const [form, setForm] = useState(false);
+  const [done, setDone] = useState(null);
   const openPerson = (id) => { setWho(id); setView("person"); };
   const openItem = (k) => { setItem(k); setView("ability"); };
   return (
     <div style={{ display: "grid", gap: 12, gridTemplateColumns: "minmax(0, 1fr)" }}>
       {!locked && <div style={card}>
-        <div style={title}>新增球員</div>
+        {form ? (
+          <ImportPlayers roster={roster} onCancel={() => setForm(false)}
+            onImport={(plan) => { onImport(plan.apply); setDone({ added: plan.added, updated: plan.updated }); setForm(false); }} />
+        ) : (<>
+        <div className="flex items-center justify-between gap-2">
+          <div style={title}>新增球員</div>
+          <button onClick={() => { setForm(true); setDone(null); setAdded(null); }} style={btn}>從表單匯入</button>
+        </div>
+        {done && (
+          <div role="status" style={{ marginTop: 10, padding: 10, borderRadius: 10, background: "#FBF0CF", fontSize: 13 }}>
+            匯入好了：{[done.added && `新增 ${done.added} 人`, done.updated && `補了 ${done.updated} 人的資料`].filter(Boolean).join("，")}。
+          </div>
+        )}
         {full ? <div style={{ ...hint, marginTop: 6 }}>一隊最多 {ROSTER_LIMIT} 人。</div> : (
           <div style={{ marginTop: 12 }}>
             <PlayerForm roster={roster} submitLabel="新增球員" onSubmit={onAdd} />
@@ -42,6 +57,7 @@ export function PlayersPage({ roster, sets, games, keepWhy, locked = false, seeO
             {added.over.length > 0 && <div>一隊最多 {ROSTER_LIMIT} 人，這些沒有加進去：{added.over.join("、")}</div>}
           </div>
         )}
+        </>)}
       </div>}
 
       <div style={card}>

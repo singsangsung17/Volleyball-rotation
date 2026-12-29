@@ -1073,9 +1073,16 @@ export default function RotationBoard() {
                 <span style={{ fontSize: 13, color: C.muted }}>
                   {libBlock
                     ? `自由球員一次只能換一個人。${libBlock.map((e) => e.name || "？").join("和")}會同時在後排，要先取消另一位，或改選對角的人`
-                    : "按下去之後，他輪到後排時換自由球員上場；輪到他發球時還是他自己發"}
+                    : selEntry.libero ? "已經設定好，再按一次取消" : "按下去，後排就由自由球員替他守"}
                 </span>
               </div>
+              {!libBlock && (
+                <ul style={{ fontSize: 13, color: C.muted, lineHeight: 1.7, margin: "6px 0 0", paddingLeft: 18, listStyle: "disc" }}>
+                  <li><b>輪到{selEntry.name || "他"}發球：</b>自己發，自由球員不能幫忙發。發完留在場上，把這一球打完。</li>
+                  <li><b>這一球死球後：</b>我們得分，{selEntry.name || "他"}繼續發；對方得分，就可以換自由球員上來。</li>
+                  <li><b>轉到前排：</b>自由球員下去，{selEntry.name || "他"}回來打。</li>
+                </ul>
+              )}
               </>)}
             </div>
           )}
@@ -1102,7 +1109,7 @@ export default function RotationBoard() {
           </div>
 
           <div style={{ fontSize: 13, color: C.muted, marginTop: 4, lineHeight: 1.7 }}>
-            自由球員不佔場上六格。選好人之後，點場上要被換下來的人，按「替自由 L」。
+            自由球員不算在場上六個人裡。先在上面選誰當自由球員，再點球場上要讓他替的人，按「替自由 L」。
           </div>
           {libPair && (
             <div role="alert" style={{ fontSize: 13, color: C.red, fontWeight: 700, marginTop: 4, lineHeight: 1.7 }}>
@@ -1194,7 +1201,7 @@ export default function RotationBoard() {
 
       {team && tab === "players" && (
         <PlayersPage key={team.id} roster={roster} sets={countedSets(sets.filter((x) => x.teamId === activeId))} games={games} keepWhy={keepWhy}
-          locked={!isCaptain} seeOnly={inShared && shared.me.role === "member" ? shared.me.playerId || "none" : null} onAdd={addMember} onAddNames={addNames}
+          locked={!isCaptain} seeOnly={inShared && shared.me.role === "member" ? shared.me.playerId || "none" : null} onAdd={addMember} onAddNames={addNames} onImport={setRoster}
           onPatch={(id, f) => {
             setMember(id, f);
             if (f.name) setSets((S) => S.map((x) => (x.names && x.names[id] && x.names[id] !== f.name ? { ...x, names: { ...x.names, [id]: f.name } } : x)));
