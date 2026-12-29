@@ -12,7 +12,7 @@ const rest = (obj, known) => {
 };
 
 const TEAM_KEYS = ["id", "name", "mode", "slotRot", "backMode", "recvMode", "liberoId", "pri", "tweaks", "roster", "court", "anchors"];
-const PLAYER_KEYS = ["id", "name", "role", "libero", "back", "wish1", "wish2", "number", "height", "reach", "jump", "flex", "sprint", "hand"];
+const PLAYER_KEYS = ["id", "name", "role", "libero", "back", "wish1", "wish2", "number", "height", "reach", "jump", "flex", "sprint", "hand", "can", "ability"];
 const GAME_KEYS = ["id", "teamId", "name", "date", "opponent", "kind", "bestOf"];
 const SET_KEYS = ["gameId", "setNo", "target", "input", "teamId", "teamName", "name", "us", "them", "rallies", "startedAt", "endedAt", "names"];
 const LIVE_KEYS = ["gameId", "setNo", "target", "input", "teamId", "name", "us", "them", "rallies", "startedAt"];
@@ -58,8 +58,11 @@ export const teamToRows = (t, seq) => {
     players: roster.map((e, i) => ({
       team_id: t.id, id: e.id, seq: i, name: e.name || "", role: e.role || "",
       is_libero: bool(e.libero), first_wish: nn(e.wish1), second_wish: nn(e.wish2), jersey_no: nn(e.number), height_cm: nn(e.height),
-      reach_cm: nn(e.reach), jump_cm: nn(e.jump), flex_cm: nn(e.flex), sprint_sec: nn(e.sprint), hand: nn(e.hand), back_position: nn(e.back), extra: rest(e, PLAYER_KEYS),
+      reach_cm: nn(e.reach), jump_cm: nn(e.jump), flex_cm: nn(e.flex), sprint_sec: nn(e.sprint), hand: nn(e.hand), can_play: nn(e.can), back_position: nn(e.back), extra: rest(e, PLAYER_KEYS),
     })),
+    abilities: roster.flatMap((e) => Object.entries(e.ability || {}).map(([item, level]) => ({
+      team_id: t.id, player_id: e.id, item, level,
+    }))),
     slots: (t.court || []).map((id, i) => ({
       team_id: t.id, zone: i + 1, player_id: ids.has(id) ? id : null,
     })),
@@ -71,7 +74,12 @@ const defined = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v 
 const opt = (v) => (v === null || v === undefined ? undefined : v);
 const flag = (v) => (v === null || v === undefined ? undefined : !!v);
 
-export const teamFromRows = ({ team, players, slots, anchors }) => defined({
+const abilityFrom = (rows, id) => {
+  const mine = rows.filter((r) => r.player_id === id);
+  return mine.length ? Object.fromEntries(mine.map((r) => [r.item, r.level])) : undefined;
+};
+
+export const teamFromRows = ({ team, players, abilities, slots, anchors }) => defined({
   ...(parse(team.extra) || {}),
   id: team.id,
   name: team.name,
@@ -85,7 +93,7 @@ export const teamFromRows = ({ team, players, slots, anchors }) => defined({
   roster: players.map((p) => defined({
     ...(parse(p.extra) || {}), id: p.id, name: p.name, role: p.role, libero: flag(p.is_libero), back: opt(p.back_position),
     wish1: opt(p.first_wish), wish2: opt(p.second_wish), number: opt(p.jersey_no), height: opt(p.height_cm),
-    reach: opt(p.reach_cm), jump: opt(p.jump_cm), flex: opt(p.flex_cm), sprint: opt(p.sprint_sec), hand: opt(p.hand),
+    reach: opt(p.reach_cm), jump: opt(p.jump_cm), flex: opt(p.flex_cm), sprint: opt(p.sprint_sec), hand: opt(p.hand), can: opt(parse(p.can_play)), ability: abilityFrom(abilities, p.id),
   })),
   court: slots.map((s) => s.player_id),
   anchors: anchorsFrom(anchors),

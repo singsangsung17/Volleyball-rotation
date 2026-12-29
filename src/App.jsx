@@ -956,20 +956,6 @@ export default function RotationBoard() {
               </div>
 
               {selEntry && (<>
-              <div style={{ fontSize: 11, color: C.muted, marginBottom: 4 }}>位置</div>
-              <div className="flex gap-1 flex-wrap mb-2">
-                {ROLE_LIST.map((r) => (
-                  <button key={r} onClick={() => setMember(selEntry.id, { role: r })}
-                    style={{
-                      ...btn, padding: "5px 9px",
-                      background: selEntry.role === r ? (r === "舉球" ? C.red : C.ink) : C.panel,
-                      color: selEntry.role === r ? "#fff" : C.ink,
-                    }}>
-                    {r}
-                  </button>
-                ))}
-              </div>
-
               {backMode === "custom" && (
                 <>
                   <div style={{ fontSize: 11, color: C.muted, marginBottom: 4 }}>
@@ -1058,7 +1044,7 @@ export default function RotationBoard() {
 
           <div className="flex items-center gap-1 flex-wrap mt-2">
             <span style={{ fontSize: 11, color: C.muted }}>後排防守：</span>
-            {[["def", "預設"], ["none", "不指定"], ["custom", "特"]].map(([k, l]) => (
+            {[["def", "預設換位"], ["none", "照輪轉"], ["custom", "特殊"]].map(([k, l]) => (
               <button key={k} onClick={() => setBackMode(k)}
                 style={{
                   ...btn,
@@ -1139,7 +1125,7 @@ export default function RotationBoard() {
       )}
 
       {team && tab === "players" && (
-        <PlayersPage key={team.id} roster={roster} zoneOf={zoneOf} onAdd={addMember} onAddNames={addNames}
+        <PlayersPage key={team.id} roster={roster} sets={sets.filter((x) => x.teamId === activeId)} games={games} zoneOf={zoneOf} onAdd={addMember} onAddNames={addNames}
           onPatch={setMember} onRemove={removeMember} onNext={() => setTab("setup")} />
       )}
 

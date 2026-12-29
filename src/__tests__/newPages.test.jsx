@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, act, cleanup } from "@testing-library/react";
+import { render, screen, within, fireEvent, act, cleanup } from "@testing-library/react";
 import RotationBoard from "../App.jsx";
 import { STORAGE_KEY } from "../data/storage.js";
 
@@ -87,6 +87,7 @@ describe("球員資料", () => {
 
   it("編輯和刪除，刪除要按兩次", async () => {
     await makeTeam();
+    press("庚");
     press("編輯 庚");
     fireEvent.change(screen.getAllByLabelText(/^名字/)[1], { target: { value: "壬" } });
     press("存起來");
@@ -94,6 +95,80 @@ describe("球員資料", () => {
     expect(button("刪除 壬").textContent).toBe("確定刪除");
     press("刪除 壬");
     expect(screen.queryByText("壬")).toBe(null);
+  });
+});
+
+describe("看人、看項目、看位置", () => {
+  const edit = (name, wish1) => {
+    press(name);
+    press(`編輯 ${name}`);
+    fireEvent.change(screen.getAllByLabelText("第一志願")[1], { target: { value: wish1 } });
+    press("存起來");
+  };
+  const rate = (name, item, level) => fireEvent.click(within(screen.getByRole("group", { name: `${name}的${item}` })).getByRole("button", { name: level }));
+  const rowNames = () => screen.getAllByRole("button", { name: /^看 / }).map((b) => b.getAttribute("aria-label").slice(2));
+
+  it("看項目評的，看位置照強、普通、不確定、弱排，也存得起來", async () => {
+    await makeTeam();
+    ["甲", "乙", "丙", "丁"].forEach((n) => edit(n, "攔中"));
+    press("看項目");
+    press("攔網");
+    expect(screen.queryByRole("group", { name: "戊的攔網" })).toBe(null);
+    press("也列出其他 3 個人");
+    expect(screen.getByRole("group", { name: "戊的攔網" })).toBeTruthy();
+    rate("甲", "攔網", "弱");
+    rate("乙", "攔網", "普通");
+    rate("丁", "攔網", "強");
+    press("看位置");
+    press(/^攔中/);
+    expect(rowNames()).toEqual(["丁", "乙", "丙", "甲"]);
+    expect(screen.getByText("攔網還有 1 個人不確定。")).toBeTruthy();
+    press("去填");
+    rate("甲", "攔網", "不確定");
+    press("腳步");
+    rate("丙", "腳步", "強");
+    press("看位置");
+    press(/^攔中/);
+    press("先比腳步");
+    expect(rowNames()[0]).toBe("丙");
+    press("看 丙");
+    expect(button("編輯 丙")).toBeTruthy();
+    await flush(900);
+    const roster = saved().teams.find((x) => x.name === "新隊").roster;
+    expect(roster.slice(0, 4).map((e) => e.ability)).toEqual([{}, { blk: 2 }, { ftw: 3 }, { blk: 3 }]);
+  });
+
+  it("點「你覺得還能打」，看位置就會列出來", async () => {
+    await makeTeam();
+    press("乙");
+    press("自由");
+    press("看位置");
+    press(/^自由/);
+    expect(rowNames()).toEqual(["乙"]);
+    expect(screen.getByText("你覺得能打")).toBeTruthy();
+  });
+
+  it("看人算得出比賽結果，跟記的一樣", async () => {
+    await startSet();
+    press("我們打下的");
+    press("甲");
+    press("我們打下的");
+    press("甲");
+    press("我們送的");
+    press("甲");
+    press("被打下的");
+    press("乙");
+    press("結束並存檔");
+    press("還沒打完，確定結束");
+    press("① 球員");
+    const cells = () => [...screen.getByRole("table").querySelectorAll("tbody td")].slice(1).map((x) => x.textContent);
+    expect(cells()).toEqual(["1", "2", "1", "1", "0"]);
+    expect(screen.getByText(/系際盃/)).toBeTruthy();
+    expect(screen.getByText(/6 人裡排第 1/)).toBeTruthy();
+    press("乙");
+    expect(cells()).toEqual(["1", "0", "0", "0", "1"]);
+    press("庚");
+    expect(screen.getByText(/還沒有比賽記錄/)).toBeTruthy();
   });
 });
 
@@ -112,6 +187,8 @@ describe("排陣容", () => {
     expect(listed()).toEqual(NAMES);
     press("甲");
     expect(listed()).toEqual(NAMES.slice(1));
+    expect(screen.queryByRole("button", { name: "大砲" })).toBe(null);
+    ["預設換位", "照輪轉", "特殊"].forEach((l) => expect(button(l)).toBeTruthy());
   });
 
   it("預設最多顯示 10 人，設定裡改得動，也存得起來", async () => {

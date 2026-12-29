@@ -36,6 +36,7 @@ export class SaveRepository {
       const all = async (sql) => (await cx.query(sql))[0];
       const teams = await all("SELECT * FROM team ORDER BY seq");
       const players = groupBy(await all("SELECT * FROM player ORDER BY team_id, seq"), "team_id");
+      const abilities = groupBy(await all("SELECT * FROM player_ability"), "team_id");
       const slots = groupBy(await all("SELECT * FROM lineup_slot ORDER BY team_id, zone"), "team_id");
       const anchors = groupBy(await all("SELECT * FROM anchor_point"), "team_id");
       const games = await all("SELECT *, DATE_FORMAT(game_date, '%Y-%m-%d') AS game_date FROM game ORDER BY seq");
@@ -50,7 +51,7 @@ export class SaveRepository {
       return {
         v: state.save_version,
         teams: teams.map((team) => teamFromRows({
-          team, players: players.get(team.id) || [], slots: slots.get(team.id) || [], anchors: anchors.get(team.id) || [],
+          team, players: players.get(team.id) || [], abilities: abilities.get(team.id) || [], slots: slots.get(team.id) || [], anchors: anchors.get(team.id) || [],
         })),
         activeId: state.active_team_id,
         match: live ? build(live) : null,
@@ -106,6 +107,7 @@ export class SaveRepository {
     if (stale.length) await cx.query("DELETE FROM team WHERE id IN (?)", [stale]);
     await insertAll(cx, "team", changed.map((r) => r.team));
     await insertAll(cx, "player", changed.flatMap((r) => r.players));
+    await insertAll(cx, "player_ability", changed.flatMap((r) => r.abilities));
     await insertAll(cx, "lineup_slot", changed.flatMap((r) => r.slots));
     await insertAll(cx, "anchor_point", changed.flatMap((r) => r.anchors));
   }

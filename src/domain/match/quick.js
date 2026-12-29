@@ -53,6 +53,18 @@ export const summaryOf = (rallies) => {
   return { groups, rots, players, us, them: rallies.length - us, total: rallies.length };
 };
 
+export const playerRecord = (id, sets) => {
+  const tally = (list) => {
+    const p = summaryOf(list.flatMap((x) => x.rallies || [])).players[id] || { usKill: [], usGift: [], themKill: [] };
+    const [kill, gift, lost] = [p.usKill.length, p.usGift.length, p.themKill.length];
+    return { sets: list.length, kill, gift, net: kill - gift, lost };
+  };
+  const mine = sets.filter((x) => (x.court || []).includes(id) || x.liberoId === id || summaryOf(x.rallies || []).players[id]);
+  const byGame = [...new Set(mine.map((x) => x.gameId))]
+    .map((gameId) => ({ gameId, ...tally(mine.filter((x) => x.gameId === gameId)) }));
+  return { total: tally(mine), games: byGame };
+};
+
 export const rankPlayers = (roster, sets) => {
   const { players } = summaryOf(sets.flatMap((x) => x.rallies || []));
   const of = (e) => {

@@ -29,10 +29,20 @@ CREATE TABLE IF NOT EXISTS player (
   flex_cm DOUBLE NULL,
   sprint_sec DOUBLE NULL,
   hand VARCHAR(8) NULL,
+  can_play JSON NULL,
   back_position VARCHAR(16) NULL,
   extra JSON NULL,
   PRIMARY KEY (team_id, id),
   CONSTRAINT fk_player_team FOREIGN KEY (team_id) REFERENCES team (id) ON DELETE CASCADE
+) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS player_ability (
+  team_id VARCHAR(64) NOT NULL,
+  player_id VARCHAR(64) NOT NULL,
+  item VARCHAR(16) NOT NULL,
+  level TINYINT NOT NULL,
+  PRIMARY KEY (team_id, player_id, item),
+  CONSTRAINT fk_ability_player FOREIGN KEY (team_id, player_id) REFERENCES player (team_id, id) ON DELETE CASCADE
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
 
 CREATE TABLE IF NOT EXISTS lineup_slot (
