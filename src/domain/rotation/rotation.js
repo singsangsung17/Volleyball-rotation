@@ -107,7 +107,7 @@ export function backOrder(occ, r, pri, mode, serve, ovBack, teamMode) {
 export function backConflicts(lineup, mode, teamMode) {
   const out = [];
   for (let r = 0; r < 6; r++) {
-    const occ = occupancy(lineup, r);
+    const occ = oneLibero(occupancy(lineup, r), false);
     const want = {};
     BACK.forEach((p) => {
       const e = occ[p];
@@ -201,17 +201,28 @@ function frontByRole(occ, set, mode) {
 // keepServer＝1號位那位還在場上（他剛發完球，整個回合都留著），自由球員不會替他
 const liberoIn = (e, pos, keepServer) => !!(e && e.libero) && BACK.includes(pos) && !(keepServer && pos === 1);
 
+const oneLibero = (occ, keepServer) => {
+  const [, ...extra] = BACK.filter((p) => liberoIn(occ[p], p, keepServer));
+  return extra.reduce((o, p) => ({ ...o, [p]: { ...o[p], libero: false } }), occ);
+};
+export const liberoClash = (court) => {
+  const on = court.map((e, i) => [e, i]).filter(([e]) => e && e.libero);
+  for (const [a, i] of on) for (const [b, j] of on) if (j > i && j - i !== 3) return [a, b];
+  return null;
+};
+
 export const onCourt = (lineup, r, weServe) => {
-  const occ = occupancy(lineup, r);
+  const occ = oneLibero(occupancy(lineup, r), weServe);
   return [4, 3, 2, 5, 6, 1].map((pos) => ({ pos, e: occ[pos], lib: liberoIn(occ[pos], pos, weServe) }));
 };
 
 // 站位解析：{ok, spots:[{pos, e, xy, lib}]} 或 {ok:false, reason}
 export function formation(lineup, r, sceneId, A, recvMode, pri, backMode, weServe, ovBack, teamMode) {
   if (lineup.length !== 6 || lineup.some((e) => !e)) return { ok: false, reason: "有格子還沒排位置" };
-  const occ = occupancy(lineup, r);
+  let occ = occupancy(lineup, r);
 
   if (sceneId === "recv") {
+    occ = oneLibero(occ, false);
     // 前排剛好一個舉球就用他的號位；舉球在後排時（單舉、砲中背(雙)）改用全場唯一那位
     const fs = FRONT.filter((p) => effRole(occ[p], p, teamMode) === "舉球");
     const all = [1, 2, 3, 4, 5, 6].filter((p) => effRole(occ[p], p, teamMode) === "舉球");
@@ -233,6 +244,7 @@ export function formation(lineup, r, sceneId, A, recvMode, pri, backMode, weServ
     sceneId === "serve" ? true
       : sceneId === "recv" ? false
         : weServe === undefined ? true : !!weServe;
+  occ = oneLibero(occ, keepServer);
   const set = useGrid ? SERVE_GRID : defAnchors(A, teamMode, frontVariant(occ, teamMode))[DEF_MAP[sceneId]];
   const f = frontByRole(occ, set, teamMode);
   if (f.err) return { ok: false, reason: f.err };

@@ -80,4 +80,18 @@ export const switchMode = (t, mode) => {
   return syncCourtRoles({ ...t, mode, court });
 };
 
+const shiftRounds = (map, d) => Object.fromEntries(Object.entries(map || {}).map(([key, v]) => {
+  const [r, ...rest] = key.split(":");
+  return [[(Number(r) + d + 6) % 6, ...rest].join(":"), v];
+}));
+export const rotateTeam = (t, step) => ({
+  ...t,
+  court: step > 0 ? [...t.court.slice(1), t.court[0]] : [t.court[5], ...t.court.slice(0, 5)],
+  slotRot: ((t.slotRot || 0) + step + 6) % 6,
+  tweaks: shiftRounds(t.tweaks, -step),
+  pri: shiftRounds(t.pri, -step),
+});
+export const roundsAhead = (court, started) =>
+  Math.max(0, [0, 1, 2, 3, 4, 5].findIndex((k) => started.every((id, i) => id === court[(i + k) % 6])));
+
 export const clearCourt = (t) => ({ ...t, court: [...EMPTY_COURT], slotRot: 0 });

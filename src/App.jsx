@@ -1,10 +1,10 @@
 import { useState, useMemo, useRef, useEffect } from "react";
-import { ROLE_LIST, MODE_ORDER, MODE_LABEL, MODE_DESC, MODE_TURN, ROLE_ABBR, RECV_N, FRONT, BACK, ZONE_NAME, C, FONT, MONO, VB_H, BALL_X } from "./foundation/constants.js";
+import { ROLE_LIST, MODE_ORDER, MODE_LABEL, MODE_DESC, ROLE_ABBR, RECV_N, FRONT, BACK, ZONE_NAME, C, FONT, MONO, VB_H, BALL_X } from "./foundation/constants.js";
 import { DEF_MAP, anchorsOf } from "./domain/team/anchors.js";
-import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, KEEP_ZONE_TEXT, backConflicts, fillSlots, occupancy, roleTagsAt, formation, checkLegal, setterPos, SCENES } from "./domain/rotation/rotation.js";
+import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, KEEP_ZONE_TEXT, backConflicts, fillSlots, occupancy, roleTagsAt, formation, liberoClash, checkLegal, setterPos, SCENES } from "./domain/rotation/rotation.js";
 import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, clock, attackByPlayer, attackOf, labelOf, applyAction } from "./domain/match/match.js";
 import { recognize } from "./domain/match/gesture.js";
-import { EMPTY_COURT, newPlayer, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, PRESETS, slotRoleAt } from "./domain/team/team.js";
+import { EMPTY_COURT, newPlayer, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, rotateTeam, roundsAhead, PRESETS, slotRoleAt } from "./domain/team/team.js";
 import { STORAGE_KEY, store, upgradeSave, buildBackup, parseBackup, backupFileName, createSaveGate } from "./data/storage.js";
 import { newGame } from "./domain/match/game.js";
 import { QUICK, recordQuick, nameLast, markFirst, waitingFor, rankPlayers } from "./domain/match/quick.js";
@@ -311,7 +311,8 @@ export default function RotationBoard() {
     [match, byId]
   );
   const mReady = mLineup.length === 6 && mLineup.every(Boolean);
-  const mForm = (scene) => (mReady ? form(mLineup, match.rot, scene, match.serving, match.ovBack) : { ok: false, reason: "名單有異動" });
+  const mAhead = match ? roundsAhead(court, match.court) : 0;
+  const mForm = (scene) => (mReady ? form(mLineup.map((_, i) => mLineup[(i - mAhead + 6) % 6]), (match.rot + mAhead) % 6, scene, match.serving, match.ovBack) : { ok: false, reason: "名單有異動" });
   const server = mReady ? occupancy(mLineup, match.rot)[1] : null;
 
   const reachOf = (s) => {
@@ -487,16 +488,8 @@ export default function RotationBoard() {
   /* 輪轉：場上的人往前挪一格（1→6→5→4→3→2→1），
      沒有指定球員的格子沒有東西可挪，靠 slotRot 帶著位置一起轉。
      court 本身仍然只存球員 id 或 null，不會被塞進虛擬球員。 */
-  const rotateOne = () => patchTeam((t) => ({
-    ...t,
-    court: [...t.court.slice(1), t.court[0]],
-    slotRot: ((t.slotRot || 0) + 1) % 6,
-  }));
-  const rotateBack = () => patchTeam((t) => ({
-    ...t,
-    court: [t.court[5], ...t.court.slice(0, 5)],
-    slotRot: ((t.slotRot || 0) + 5) % 6,
-  }));
+  const rotateOne = () => patchTeam((t) => rotateTeam(t, 1));
+  const rotateBack = () => patchTeam((t) => rotateTeam(t, -1));
   // 規則寫在人身上；再點一次同一格＝取消
   const clearAllPins = () =>
     setRoster((R) => R.map((e) => (e.libero || e.back ? { ...e, libero: false, back: null } : e)));
@@ -550,7 +543,7 @@ export default function RotationBoard() {
           ctx.restore();
         };
 
-        const drawCourt = (ox, oy, spots, ball, flag, rowColor) => {
+        const drawCourt = (ox, oy, spots, ball, flag, rowColor, reach) => {
           ctx.fillStyle = C.court;
           rr(ox, oy, CW, 130, 4);
           ctx.fill();
@@ -568,21 +561,34 @@ export default function RotationBoard() {
           rr(ox + 1, oy + 1, CW - 2, 128, 3);
           ctx.stroke();
           ctx.restore();
+          if (reach) {
+            ctx.save();
+            rr(ox, oy, CW, VB_H, 4);
+            ctx.clip();
+            ctx.globalAlpha = 0.45;
+            ctx.fillStyle = C.back;
+            spots.filter((sp) => sp.xy[1] > NET_TOUCH && reach(sp)).forEach((sp) => {
+              ctx.beginPath();
+              ctx.arc(ox + sp.xy[0] * 100, oy + 30 + sp.xy[1] * 100, reach(sp), 0, Math.PI * 2);
+              ctx.fill();
+            });
+            ctx.restore();
+          }
           if (ball) {
             ctx.fillStyle = C.blue;
             ctx.beginPath();
             ctx.arc(ox + BALL_X[ball] * 100, oy + 14, 4.5, 0, Math.PI * 2);
             ctx.fill();
           }
+          const setterAt = setterPos(Object.fromEntries(spots.map((sp) => [sp.pos, sp.e])), teamMode);
           spots.forEach((sp) => {
             const cx = ox + sp.xy[0] * 100;
             const cy = oy + 30 + sp.xy[1] * 100;
-            const frontSetter = teamMode === MODE_TURN ? sp.pos === 3 : sp.e.role === "舉球" && FRONT.includes(sp.pos);
             ctx.beginPath();
             ctx.arc(cx, cy, 9, 0, Math.PI * 2);
             ctx.fillStyle = sp.lib ? C.ink : rowColor && BACK.includes(sp.pos) ? C.back : C.court;
             ctx.fill();
-            if (frontSetter) {
+            if (sp.pos === setterAt) {
               ctx.strokeStyle = C.red;
               ctx.lineWidth = 1.4;
               ctx.stroke();
@@ -603,7 +609,7 @@ export default function RotationBoard() {
         txt("排球輪轉表", PAD, PAD + 15, { size: 15, weight: 800, align: "left" });
         const gy = PAD + HEAD - 20;
         txt("發球權", colX(0) + CW, gy, { size: 9.5, color: C.muted });
-        txt("對方進攻", colX(2) + CW * 1.5, gy, { size: 9.5, color: C.muted });
+        txt("對方進攻（我方發球時）", colX(2) + CW * 1.5, gy, { size: 9.5, color: C.muted });
         hline(colX(0), gy + 4, colX(0) + CW * 2, C.edge, 1);
         hline(colX(2), gy + 4, colX(2) + CW * 3, C.edge, 1);
         SCENES.forEach((sc, i) => {
@@ -636,7 +642,7 @@ export default function RotationBoard() {
               txt(fm.reason, ox + CW / 2, oy + 76, { size: 10, color: C.warn });
               return;
             }
-            drawCourt(ox, oy, fm.spots, sc.ball && DEF_MAP[sc.id], false, sc.id !== "serve");
+            drawCourt(ox, oy, fm.spots, sc.ball && DEF_MAP[sc.id], false, sc.id !== "serve", sc.ball ? reachOf : null);
           });
         }
 
@@ -677,6 +683,9 @@ export default function RotationBoard() {
 
   const selEntry = selZone ? zoneEntry(selZone) : null;
   const selOpen = !!selZone;
+  const libPair = liberoClash(court.map((id) => byId[id]));
+  const libBlock = selEntry && !selEntry.libero && !libPair
+    ? liberoClash(court.map((id) => (id === selEntry.id ? { ...selEntry, libero: true } : byId[id]))) : null;
 
   return (
     <div onClick={() => setSelZone(null)}
@@ -947,16 +956,18 @@ export default function RotationBoard() {
                 </>
               )}
               <div className="flex gap-1 flex-wrap items-center">
-                <button onClick={() => setMember(selEntry.id, { libero: !selEntry.libero })}
+                <button onClick={() => setMember(selEntry.id, { libero: !selEntry.libero })} disabled={!!libBlock}
                   style={{
                     ...btn, padding: "5px 9px", fontSize: 11,
                     background: selEntry.libero ? C.ink : C.panel,
-                    color: selEntry.libero ? C.paper : C.ink,
+                    color: selEntry.libero ? C.paper : C.ink, opacity: libBlock ? 0.4 : 1,
                   }}>
                   替自由 L
                 </button>
                 <span style={{ fontSize: 13, color: C.muted }}>
-                  按下去之後，他輪到後排時換自由球員上場；輪到他發球時還是他自己發
+                  {libBlock
+                    ? `自由球員一次只能換一個人。${libBlock.map((e) => e.name || "？").join("和")}會同時在後排，要先取消另一位，或改選對角的人`
+                    : "按下去之後，他輪到後排時換自由球員上場；輪到他發球時還是他自己發"}
                 </span>
               </div>
               </>)}
@@ -987,6 +998,11 @@ export default function RotationBoard() {
           <div style={{ fontSize: 13, color: C.muted, marginTop: 4, lineHeight: 1.7 }}>
             自由球員不佔場上六格。選好人之後，點場上要被換下來的人，按「替自由 L」。
           </div>
+          {libPair && (
+            <div role="alert" style={{ fontSize: 13, color: C.red, fontWeight: 700, marginTop: 4, lineHeight: 1.7 }}>
+              {libPair.map((e) => e.name || "？").join("和")}都設了「替自由 L」，但是會同時在後排，自由球員只能換其中一位。請取消一位，或讓他們站對角。
+            </div>
+          )}
           <div className="flex items-center gap-1 flex-wrap mt-2">
             <span style={{ fontSize: 11, color: C.muted }}>後排防守：</span>
             {[["def", "預設換位"], ["none", "照輪轉"], ["custom", "特殊"]].map(([k, l]) => (
@@ -1933,7 +1949,7 @@ export default function RotationBoard() {
           <div style={{ minWidth: 632 }}>
             <div className="flex" style={{ paddingLeft: 92, marginBottom: 2 }}>
               <div style={{ width: 200, ...groupHead }}>發球權</div>
-              <div style={{ width: 300, marginLeft: SHEET_GAP, ...groupHead }}>對方進攻</div>
+              <div style={{ width: 300, marginLeft: SHEET_GAP, ...groupHead }}>對方進攻（我方發球時）</div>
             </div>
             <div className="flex" style={{ paddingLeft: 92 }}>
               {SCENES.map((s, i) => (
@@ -2006,6 +2022,7 @@ export default function RotationBoard() {
               <span style={{ width: 11, height: 11, borderRadius: "50%", background: C.back, display: "inline-block" }} />＝後排
             </span>
             淺色大圓＝防守範圍，在球員頁設定；自由球員還沒設定時先畫兩步。
+            對方進攻的三張圖是我方發球時的站位，所以 1 號位的人發完球留在場上，自由球員不會換他。
             紅框＝接發在擊球瞬間有位置錯誤。點小圖放大看細節。
             </div>
             <button onClick={exportPng} disabled={pngBusy}
@@ -2103,7 +2120,7 @@ export default function RotationBoard() {
                 )}
               </div>
               <div style={{ fontSize: 11, color: C.muted, marginTop: 4 }}>
-                紅圈＝前排舉球{"　"}深色底＝自由球員
+                紅圈＝這一輪的舉球{"　"}深色底＝自由球員
               </div>
             </div>
           </div>
