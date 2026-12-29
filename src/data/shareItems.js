@@ -58,7 +58,7 @@ const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !=
 const omit = (o, keys) => clean(Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k))));
 
 export const lineupOf = (team) => ({
-  ...omit(team, ["id", "roster", "practice"]),
+  ...omit(team, ["id", "roster", "practice", "squadNo", "squadIds"]),
   who: Object.fromEntries((team.roster || []).filter((e) => PLACED.some((k) => e[k]))
     .map((e) => [e.id, Object.fromEntries(PLACED.filter((k) => e[k]).map((k) => [k, e[k]]))])),
 });
@@ -94,7 +94,9 @@ const dropGone = (team) => {
   return same ? team : { ...team, court, liberoId };
 };
 
-const wearLineup = (team, body) => {
+export const squadLineup = (team) => omit(lineupOf(team), ["name", "anchors", "pickLimit"]);
+
+export const wearLineup = (team, body) => {
   const { who = {}, ...rest } = body;
   return {
     ...rest, ...(team.practice ? { practice: team.practice } : {}), id: team.id, court: rest.court || [...EMPTY_COURT],

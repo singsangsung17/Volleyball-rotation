@@ -29,7 +29,7 @@ export const setsOf = (sets, gameId) =>
 
 export const countedSets = (sets) => {
   const best = new Map();
-  const keyOf = (x) => JSON.stringify([x.teamId, x.gameId, x.setNo]);
+  const keyOf = (x) => JSON.stringify([x.teamId, x.gameId, x.setNo, x.squad || 0]);
   sets.forEach((x) => {
     if (!x.gameId || !x.setNo) return;
     const had = best.get(keyOf(x));
@@ -53,7 +53,9 @@ export const setProblem = (game, sets, setNo) => {
 
 export const gameScore = (sets, gameId) => {
   let us = 0, them = 0;
-  countedSets(setsOf(sets, gameId)).forEach((x) => { if (x.us > x.them) us += 1; else if (x.them > x.us) them += 1; });
+  const all = countedSets(setsOf(sets, gameId));
+  const first = all.every((x) => x.squad) ? Math.min(...all.map((x) => x.squad)) : 0;
+  all.filter((x) => (x.squad || 0) === first).forEach((x) => { if (x.us > x.them) us += 1; else if (x.them > x.us) them += 1; });
   return { us, them };
 };
 

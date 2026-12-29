@@ -2,6 +2,7 @@ import { useState } from "react";
 import { C } from "../../foundation/constants.js";
 import { dateOf } from "../../domain/match/game.js";
 import { WEEK, practiceOf, awayOn, comingDates, countLeft, dayText, daysTo, flipDate, isPractice, leaveOf, nextGameOf, setLeave, toggleWeek } from "../../domain/practice/practice.js";
+import { SquadPanel } from "./SquadPanel.jsx";
 import { btn, primary, card, field, title, hint, pick } from "../theme.js";
 
 const near = (n) => (n === 0 ? "今天 " : n === 1 ? "明天 " : "");
@@ -79,10 +80,10 @@ function MyLeave({ practice, dates, playerId, onLeave }) {
   );
 }
 
-export function PracticePage({ team, games, me, onPractice, onGames }) {
+export function PracticePage({ team, games, me, start = null, lineup, onPractice, onGames, onLineup }) {
   const [today] = useState(() => dateOf());
   const [planning, setPlanning] = useState(false);
-  const [chosen, setChosen] = useState(null);
+  const [chosen, setChosen] = useState(start);
   const practice = practiceOf(team);
   const { plan } = practice;
   const manage = !me || me.role === "captain";
@@ -131,6 +132,7 @@ export function PracticePage({ team, games, me, onPractice, onGames }) {
           );
         })}
       </div>
+      <SquadPanel key={date} practice={practice} roster={team.roster} date={date} lineup={lineup} manage={manage} onPractice={onPractice} onLineup={(i) => onLineup(date, i)} />
       {later.length > 0 && <div style={card}><b>其他次的請假</b><div style={{ fontSize: 14, marginTop: 6, lineHeight: 1.9 }}>{later.map(([d, n]) => <div key={d}>{dayText(d)} {n} 人</div>)}</div></div>}
     </div>
   );

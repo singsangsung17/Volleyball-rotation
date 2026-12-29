@@ -52,7 +52,8 @@ function GameForm({ start, submitLabel, onSubmit, onCancel }) {
   );
 }
 
-function StartSet({ game, sets, team, onStart, onLineup }) {
+function StartSet({ game, sets: every, team, onStart, onLineup }) {
+  const sets = every.filter((x) => (x.squad || 0) === (team.squadNo || 0));
   const auto = nextSetNo(sets, game.id);
   const [typed, setTyped] = useState(null);
   const [more, setMore] = useState(false);
