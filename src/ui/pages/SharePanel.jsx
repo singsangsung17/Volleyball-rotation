@@ -12,6 +12,7 @@ function Begin({ teams }) {
   const [setup, setSetup] = useState({ ready: false, problem: null });
   const [mode, setMode] = useState(null);
   const [code, setCode] = useState("");
+  const [peek, setPeek] = useState(false);
   const [name, setName] = useState("");
   const [pickId, setPickId] = useState(null);
   const [found, setFound] = useState(null);
@@ -67,8 +68,11 @@ function Begin({ teams }) {
       ) : (
         <form onSubmit={run} noValidate style={{ marginTop: 12, display: "grid", gap: 10 }}>
           <Field label="開通碼" need>
-            <input type="password" value={code} onChange={(ev) => { setCode(ev.target.value); setFound(null); }} autoComplete="off" placeholder="你在 Vercel 設定的那一串" style={field} />
+            <input type={peek ? "text" : "password"} value={code} onChange={(ev) => { setCode(ev.target.value); setFound(null); }} autoComplete="off" placeholder="你在 Vercel 設定的那一串" style={field} />
           </Field>
+          <label className="flex items-center gap-2" style={{ fontSize: 13 }}>
+            <input type="checkbox" checked={peek} onChange={(ev) => setPeek(ev.target.checked)} />顯示開通碼
+          </label>
           {needMore && (
             <>
               <Field label="你的名字" need><input value={name} maxLength={64} onChange={(ev) => setName(ev.target.value)} style={field} /></Field>
