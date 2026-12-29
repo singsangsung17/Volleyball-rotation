@@ -6,7 +6,7 @@ import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, KEEP_ZON
 import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, clock, attackByPlayer, attackOf, labelOf, applyAction, inRally } from "./domain/match/match.js";
 import { recognize } from "./domain/match/gesture.js";
 import { EMPTY_COURT, newPlayer, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, rotateTeam, roundsAhead, splitNames, ROSTER_LIMIT, PRESETS, slotRoleAt } from "./domain/team/team.js";
-import { STORAGE_KEY, store, upgradeSave, buildBackup, parseBackup, backupFileName, createSaveGate } from "./data/storage.js";
+import { STORAGE_KEY, store, upgradeSave, buildBackup, parseBackup, backupFileName, createSaveGate, keepOld, oldBackup, dropOld } from "./data/storage.js";
 import { share, freshLive } from "./data/share.js";
 import { SYNC_ENABLED } from "./data/remote.js";
 import { setId, putTeams, putSets, putGames } from "./data/shareItems.js";
@@ -211,6 +211,7 @@ export default function RotationBoard() {
       try {
         const res = await store.get(STORAGE_KEY);
         if (res && res.value) {
+          keepOld(res.value);
           const d = upgradeSave(res.value);
           if (!d) { readyRef.current = false; saveGate.lock(); setNewerSave(true); return; } // 存檔比程式新，保持原狀不覆寫
           if (Array.isArray(d.teams)) setTeams(d.teams);
@@ -270,16 +271,18 @@ export default function RotationBoard() {
     const t = setTimeout(() => setPendingImport(null), 3000);
     return () => clearTimeout(t);
   }, [pendingImport]);
-  const exportBackup = () => {
-    const blob = new Blob([buildBackup({ teams, activeId, match, sets, games })], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
+  const download = (text, name) => {
+    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = backupFileName();
+    a.download = name;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const exportBackup = () => {
+    download(buildBackup({ teams, activeId, match, sets, games }), backupFileName());
     setBackupMsg({ ok: true, text: "已匯出備份" });
   };
   const importBackup = async (file) => {
@@ -332,6 +335,7 @@ export default function RotationBoard() {
     setArmedTeam(null);
     share.leave();
     try { await store.remove(STORAGE_KEY); } catch { /* 沒有存檔 */ }
+    dropOld();
     setTeams(DEFAULT_TEAMS); setActiveId(null);
     setMatch(null); setSets([]); setGames([]); setHist([]);
   };
@@ -1022,6 +1026,12 @@ export default function RotationBoard() {
               <input ref={importRef} type="file" accept=".json,application/json" style={{ display: "none" }}
                 onChange={(ev) => { const f = ev.target.files && ev.target.files[0]; ev.target.value = ""; importBackup(f); }} />
             </div>
+            {loaded && oldBackup() && (
+              <div style={{ marginTop: 8 }}>
+                <button onClick={() => { download(oldBackup(), backupFileName().replace("備份", "更新前的備份")); setBackupMsg({ ok: true, text: "已下載更新前的紀錄" }); }} style={btn}>下載更新前的紀錄</button>
+                <div style={{ fontSize: 11, color: C.muted, marginTop: 3 }}>換成新版時，原本的紀錄另外留了一份。要還原就下載後按「匯入備份」。</div>
+              </div>
+            )}
             <button onClick={clearSaved} disabled={otherTab || newerSave} style={{ ...btn, border: "none", background: "none", paddingLeft: 0, color: C.muted, fontSize: 11, opacity: otherTab || newerSave ? 0.4 : 1 }}>
               {armedTeam === "__all" ? "確定全部清除，救不回來" : "清除儲存並還原預設"}
             </button>
