@@ -18,13 +18,9 @@ export const createStore = (remote = null) => ({
     const h = hostStore();
     if (h) return h.get(key, false); // false＝個人資料，非共用
     const v = window.localStorage.getItem(key);
-    if (v != null) {
-      if (remote) remote.seed(v);
-      return { key, value: v };
-    }
-    const saved = remote ? await remote.pull() : null;
+    const saved = remote ? await remote.open(v) : v;
     if (saved == null) return null;
-    window.localStorage.setItem(key, saved);
+    if (saved !== v) window.localStorage.setItem(key, saved);
     return { key, value: saved };
   },
   async set(key, value) {
@@ -39,6 +35,18 @@ export const createStore = (remote = null) => ({
     if (h) return h.delete(key, false);
     window.localStorage.removeItem(key);
     return { key, deleted: true };
+  },
+  sync: remote && {
+    status: remote.status,
+    subscribe: remote.subscribe,
+    check: remote.check,
+    keepMine: remote.keepMine,
+    async takeTheirs(key) {
+      const saved = await remote.takeTheirs();
+      if (saved === null) return false;
+      window.localStorage.setItem(key, saved);
+      return true;
+    },
   },
 });
 export const store = createStore(SYNC_ENABLED ? createRemote() : null);

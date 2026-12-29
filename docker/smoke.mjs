@@ -34,7 +34,12 @@ const next = {
   games: [{ ...game, name: "改名" }, { ...game, id: "gm2", opponent: "資管系" }],
   match: { gameId: "gm2", setNo: 1, input: "quick", video: "https://youtu.be/abcdefghijk", target: 25, teamId: "t-demo", name: "記錄中", startedAt: 5, us: 1, them: 0, rallies: [rally(0)], rot: 0, serving: true, marks: [], court: [] },
 };
-assert.equal((await put(next)).status, 204);
+const tag = first.headers.get("ETag");
+assert.equal((await fetch(url)).headers.get("ETag"), tag);
+const second = await put(next, { "If-Match": tag });
+assert.equal(second.status, 204);
+assert.notEqual(second.headers.get("ETag"), tag);
+assert.equal((await put(save, { "If-Match": tag })).status, 412);
 assert.deepEqual(await (await fetch(url)).json(), JSON.parse(JSON.stringify(next)));
 
 assert.equal((await put({ ...save, v: 18 })).status, 409);

@@ -113,7 +113,7 @@ describe("看人、看項目、看位置", () => {
     await startSet();
     for (const [name, how] of [["甲", "直接得分"], ["甲", "破壞一傳"]]) { press("我們打下的"); press(name); press(how); }
     press("我們送的");
-    press("乙");
+    press("甲");
     press("發球失誤");
     for (const [name, how] of [["乙", "到位"], ["丙", "不到位"], ["丁", "沒接起來"]]) {
       press("被打下的");
@@ -199,7 +199,7 @@ describe("看人、看項目、看位置", () => {
     expect(screen.queryByRole("button", { name: "發球失誤" })).toBe(null);
     press("破壞一傳");
     press("我們送的");
-    press("乙");
+    press("甲");
     expect(screen.queryByRole("button", { name: "直接得分" })).toBe(null);
     press("發球失誤");
     press("我們打下的");

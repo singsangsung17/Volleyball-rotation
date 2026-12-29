@@ -21,6 +21,7 @@ const groupBy = (rows, key) => rows.reduce((m, r) => {
 
 export class VersionConflict extends Error {}
 export class AlreadySaved extends Error {}
+export class RevisionConflict extends Error {}
 
 export class SaveRepository {
   constructor(pool) {
@@ -48,7 +49,7 @@ export class SaveRepository {
         set, names: names.get(set.id) || [], rallies: rallies.get(set.id) || [], marks: marks.get(set.id) || [],
       });
       const live = sets.find((s) => s.is_live);
-      return {
+      const data = {
         v: state.save_version,
         teams: teams.map((team) => teamFromRows({
           team, players: players.get(team.id) || [], abilities: abilities.get(team.id) || [], slots: slots.get(team.id) || [], anchors: anchors.get(team.id) || [],
@@ -58,19 +59,21 @@ export class SaveRepository {
         sets: sets.filter((s) => !s.is_live).map(build),
         games: games.map(gameFromRow),
       };
+      return { data, revision: state.revision };
     } finally {
       await cx.query("ROLLBACK").catch(() => {});
       cx.release();
     }
   }
 
-  async save(data, { onlyIfEmpty = false } = {}) {
+  async save(data, { onlyIfEmpty = false, ifRevision = null } = {}) {
     const cx = await this.pool.getConnection();
     try {
       await cx.query("SELECT GET_LOCK('volleyball_save', 10)");
       await cx.beginTransaction();
-      const [[state]] = await cx.query("SELECT save_version FROM app_state WHERE id = 1");
+      const [[state]] = await cx.query("SELECT save_version, revision FROM app_state WHERE id = 1");
       if (state && onlyIfEmpty) throw new AlreadySaved();
+      if (ifRevision !== null && String(state ? state.revision : "") !== ifRevision) throw new RevisionConflict();
       if (state && state.save_version > data.v) throw new VersionConflict();
       await this.saveTeams(cx, data.teams);
       await cx.query("DELETE FROM game");
@@ -78,10 +81,11 @@ export class SaveRepository {
       await this.saveSets(cx, data.sets || [], data.match || null);
       await cx.query(
         "INSERT INTO app_state (id, save_version, active_team_id) VALUES (1, ?, ?) AS n "
-        + "ON DUPLICATE KEY UPDATE save_version = n.save_version, active_team_id = n.active_team_id, updated_at = CURRENT_TIMESTAMP",
+        + "ON DUPLICATE KEY UPDATE save_version = n.save_version, active_team_id = n.active_team_id, revision = revision + 1, updated_at = CURRENT_TIMESTAMP",
         [data.v, data.activeId || null],
       );
       await cx.commit();
+      return state ? state.revision + 1 : 1;
     } catch (err) {
       await cx.rollback().catch(() => {});
       throw err;

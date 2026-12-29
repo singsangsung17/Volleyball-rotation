@@ -51,12 +51,22 @@ function GameForm({ start, submitLabel, onSubmit, onCancel }) {
 function StartSet({ game, sets, team, onStart, onLineup }) {
   const auto = nextSetNo(sets, game.id);
   const [typed, setTyped] = useState(null);
+  const [more, setMore] = useState(false);
   const [input, setInput] = useState("quick");
   const no = typed === null ? auto : Number(typed);
   const bad = setProblem(game, sets, no);
   const names = team.court.map((id) => (team.roster.find((e) => e.id === id) || {}).name);
   const ready = team.court.every(Boolean);
   if (typed === null && auto > game.bestOf) return <div style={{ ...card, ...hint }}>這場的 {game.bestOf} 局都記完了。</div>;
+  const score = gameScore(sets, game.id);
+  if (!more && Math.max(score.us, score.them) * 2 > game.bestOf) {
+    return (
+      <div className="flex items-center gap-2 flex-wrap" style={card}>
+        <div style={{ flex: 1, fontWeight: 700 }}>這場是{BEST_LABEL[game.bestOf] || `最多 ${game.bestOf} 局`}，已經 {score.us}：{score.them}，{score.us > score.them ? "我們贏了" : "對方贏了"}。</div>
+        <button onClick={() => setMore(true)} style={btn}>還是要再記一局</button>
+      </div>
+    );
+  }
   return (
     <div style={card}>
       <div style={title}>記下一局</div>

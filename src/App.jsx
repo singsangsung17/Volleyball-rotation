@@ -4,7 +4,7 @@ import { DEF_MAP, anchorsOf } from "./domain/team/anchors.js";
 import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, KEEP_ZONE_TEXT, backConflicts, fillSlots, occupancy, roleTagsAt, formation, liberoClash, checkLegal, setterPos, SCENES } from "./domain/rotation/rotation.js";
 import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, clock, attackByPlayer, attackOf, labelOf, applyAction } from "./domain/match/match.js";
 import { recognize } from "./domain/match/gesture.js";
-import { EMPTY_COURT, newPlayer, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, rotateTeam, roundsAhead, PRESETS, slotRoleAt } from "./domain/team/team.js";
+import { EMPTY_COURT, newPlayer, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, rotateTeam, roundsAhead, splitNames, ROSTER_LIMIT, PRESETS, slotRoleAt } from "./domain/team/team.js";
 import { STORAGE_KEY, store, upgradeSave, buildBackup, parseBackup, backupFileName, createSaveGate } from "./data/storage.js";
 import { newGame } from "./domain/match/game.js";
 import { QUICK, recordQuick, nameLast, markFirst, waitingFor, rankPlayers } from "./domain/match/quick.js";
@@ -17,6 +17,7 @@ import { btn as baseBtn, card as baseCard } from "./ui/theme.js";
 import { PlayersPage } from "./ui/pages/PlayersPage.jsx";
 import { GamesPage } from "./ui/pages/GamesPage.jsx";
 import { QuickRecord } from "./ui/pages/QuickRecord.jsx";
+import { SyncNotice } from "./ui/components/SyncNotice.jsx";
 import { Court } from "./ui/components/Court.jsx";
 import { CourtEditor } from "./ui/components/CourtEditor.jsx";
 
@@ -95,7 +96,7 @@ export default function RotationBoard() {
   // 個別微調：{ "輪次:情境:號位": [x,y] }，只蓋掉那一格
   const tweaks = (team && team.tweaks) || {};
   // 自由球員本人（全隊一位）；沒指定時圖上仍顯示 L，記號記成「自由球員」
-  const liberoId = (team && team.liberoId) || null;
+  const liberoId = (team && roster.some((e) => e.id === team.liberoId) && team.liberoId) || null;
   const liberoEntry = liberoId ? roster.find((e) => e.id === liberoId) : null;
   const faceOf = (e) => (show === "number" && tab === "sheet" && Number.isInteger(e.number) ? String(e.number) : e.name);
   const liberoName = liberoEntry ? faceOf(liberoEntry) || "？" : null;
@@ -429,17 +430,17 @@ export default function RotationBoard() {
 
   const setMember = (id, patch) =>
     setRoster((R) => R.map((e) => (e.id === id ? { ...e, ...patch } : e)));
-  const addMember = (fields) => setRoster((R) => (R.length >= 20 ? R : [...R, newPlayer(fields)]));
+  const addMember = (fields) => setRoster((R) => (R.length >= ROSTER_LIMIT ? R : [...R, newPlayer(fields)]));
   const addNames = (text) => {
-    const names = text.split(/[\s,、，\n]+/).filter(Boolean);
-    setRoster((R) => [
-      ...R,
-      ...names.filter((n, i) => names.indexOf(n) === i && !R.some((e) => e.name === n)).slice(0, 20 - R.length).map((name) => newPlayer({ name })),
-    ]);
+    setRoster((R) => [...R, ...splitNames(text, R).add.map((name) => newPlayer({ name }))]);
+  };
+  const keepWhy = (id) => {
+    if (match && matchHere && (match.court.includes(id) || id === liberoId)) return "這個人正在比賽，這一局存檔後才能刪除。";
+    return zoneOf(id) ? "這個人在場上，要先到「② 陣容」換下來才能刪除。" : null;
   };
   const removeMember = (id) => {
-    if (zoneOf(id)) return;
-    setRoster((R) => R.filter((e) => e.id !== id));
+    if (keepWhy(id)) return;
+    patchTeam((t) => ({ ...t, roster: t.roster.filter((e) => e.id !== id), liberoId: t.liberoId === id ? null : t.liberoId }));
   };
   // 拖曳交換兩個號位（含空位）
   const swapZones = (a, b) =>
@@ -469,6 +470,7 @@ export default function RotationBoard() {
       {MODE_LABEL[k] || k}
     </button>
   ));
+  const [armedSet, setArmedSet] = useState(null);
   const [clearArmed, setClearArmed] = useState(false);
   useEffect(() => {
     if (!clearArmed) return;
@@ -706,6 +708,7 @@ export default function RotationBoard() {
           自動存檔失敗，資料可能沒有保存，請先匯出備份
         </div>
       )}
+      {store.sync && <SyncNotice sync={store.sync} onBackup={exportBackup} />}
       {otherTab && (
         <div className="no-print flex items-center gap-2 flex-wrap" style={{ ...card, borderColor: "#D9A621", background: "#F6E3A1", color: C.ink, marginBottom: 8, padding: 9, fontSize: 12, fontWeight: 700 }}>
           <span style={{ flex: 1, minWidth: 0 }}>這份資料在另一個分頁被修改了，請重新整理這一頁，避免互相覆蓋（這一頁已暫停存檔）</span>
@@ -809,7 +812,7 @@ export default function RotationBoard() {
           <div style={{ marginTop: 16, paddingTop: 10, borderTop: `1px solid ${C.edge}` }}>
             <div style={{ fontSize: 12, fontWeight: 800 }}>資料備份</div>
             <div style={{ fontSize: 11, color: C.muted, marginTop: 3, marginBottom: 6 }}>
-              資料只存在這台裝置的瀏覽器裡。匯出的檔案可以在別台裝置匯入，或在資料不見時還原。
+              {store.sync ? "資料會存在這台裝置的瀏覽器，也會存進資料庫，別台裝置打開看得到。" : "資料只存在這台裝置的瀏覽器裡。"}匯出的檔案可以在別台裝置匯入，或在資料不見時還原。
             </div>
             <div className="flex gap-1 flex-wrap">
               <button onClick={exportBackup} style={{ ...btn, fontWeight: 700 }}>匯出備份</button>
@@ -1087,7 +1090,7 @@ export default function RotationBoard() {
       )}
 
       {team && tab === "players" && (
-        <PlayersPage key={team.id} roster={roster} sets={sets.filter((x) => x.teamId === activeId)} games={games} zoneOf={zoneOf} onAdd={addMember} onAddNames={addNames}
+        <PlayersPage key={team.id} roster={roster} sets={sets.filter((x) => x.teamId === activeId)} games={games} keepWhy={keepWhy} onAdd={addMember} onAddNames={addNames}
           onPatch={(id, f) => {
             setMember(id, f);
             if (f.name) setSets((S) => S.map((x) => (x.names && x.names[id] && x.names[id] !== f.name ? { ...x, names: { ...x.names, [id]: f.name } } : x)));
@@ -1516,7 +1519,8 @@ export default function RotationBoard() {
           ? [{ _i: -1, name: match.name, us: match.us, them: match.them, rallies: match.rallies,
                names: null, startedAt: match.startedAt || null }] : [];
         const pool = [...live, ...mine];
-        const use = picked.length ? pool.filter((x) => picked.includes(x._i)) : mine;
+        const use = picked.length ? pool.filter((x) => picked.includes(x._i)) : mine.length ? mine : live;
+        const liveOn = use.some((x) => x._i === -1);
         const multi = use.length > 1;
         // 帶上該場的起始時間，逐球回顧才算得出「第幾分幾秒」
         const rallies = use.flatMap((x) =>
@@ -1618,16 +1622,16 @@ export default function RotationBoard() {
             <div className="flex gap-1 mb-2 flex-wrap items-center">
               <button onClick={() => togglePick(-1)} disabled={!live.length}
                 style={{ ...btn, fontSize: 11, padding: "5px 9px", opacity: live.length ? 1 : 0.4,
-                  background: picked.includes(-1) ? C.ink : C.panel, color: picked.includes(-1) ? C.paper : C.ink }}>
+                  background: liveOn ? C.ink : C.panel, color: liveOn ? C.paper : C.ink }}>
                 記錄中
               </button>
               <button onClick={() => setPicked([])}
                 style={{ ...btn, fontSize: 11, padding: "5px 9px",
-                  background: picked.length ? C.panel : C.ink, color: picked.length ? C.ink : C.paper }}>
+                  background: picked.length || liveOn ? C.panel : C.ink, color: picked.length || liveOn ? C.ink : C.paper }}>
                 全部 {mine.length} 場
               </button>
               <span style={{ fontSize: 11, color: C.muted, marginLeft: 4 }}>
-                {picked.length
+                {picked.length || liveOn
                   ? `已選 ${use.length} 場：${use.map((x) => x.name || "未命名").join("、")}`
                   : "下方可複選要合併的場次"}
               </span>
@@ -1668,10 +1672,12 @@ export default function RotationBoard() {
                       </button>
                     )}
                     <button onClick={() => {
+                        if (armedSet !== x._i) { setArmedSet(x._i); return; }
+                        setArmedSet(null);
                         setSets((S) => S.filter((_, i) => i !== x._i));
                         setPicked([]); // 索引會位移，直接回到全部
                       }}
-                      style={{ ...btn, padding: "4px 8px", fontSize: 11, color: C.warn }}>刪</button>
+                      style={{ ...btn, padding: "4px 8px", fontSize: 11, color: armedSet === x._i ? C.paper : C.warn, background: armedSet === x._i ? C.red : C.panel }}>{armedSet === x._i ? "確定刪除" : "刪除"}</button>
                   </div>
                 ))}
               </div>

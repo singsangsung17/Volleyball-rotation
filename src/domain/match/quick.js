@@ -40,7 +40,10 @@ export const SERVE_FIRST = { ace: "直接得分", good: "破壞一傳", plain: "
 export const RECEIVE_FIRST = { good: "到位", plain: "不到位", miss: "沒接起來" };
 export const firstChoices = (ra) => {
   const words = ra.serving ? SERVE_FIRST : RECEIVE_FIRST;
-  return Object.keys(words).filter((k) => (k !== "ace" || ra.won) && (k !== "miss" || !ra.won)).map((k) => [k, words[k]]);
+  const byServer = !ra.serving || !ra.who || ra.who === ra.serverId;
+  return Object.keys(words)
+    .filter((k) => (k !== "ace" || (ra.won && byServer))
+      && (k !== "miss" || (!ra.won && byServer && !(ra.serving && ra.end === "themKill")))).map((k) => [k, words[k]]);
 };
 export const markFirst = (m, first, firstBy = null) => ({
   ...m, rallies: m.rallies.map((ra, i) => (i === m.rallies.length - 1 ? { ...ra, first, ...(firstBy ? { firstBy } : {}) } : ra)),

@@ -40,6 +40,15 @@ export const DEFAULT_TEAMS = [{
 export const newPlayer = (fields = {}) => ({
   id: uid("m"), name: "", role: "", wish1: "", wish2: "", number: null, height: null, reach: null, jump: null, flex: null, sprint: null, hand: "", ...fields,
 });
+export const ROSTER_LIMIT = 20;
+export const splitNames = (text, roster) => {
+  const all = text.split(/[\s,、，\n]+/).filter(Boolean);
+  const names = all.filter((n, i) => all.indexOf(n) === i);
+  const same = names.filter((n) => roster.some((e) => e.name === n));
+  const fresh = names.filter((n) => !same.includes(n));
+  const room = Math.max(0, ROSTER_LIMIT - roster.length);
+  return { add: fresh.slice(0, room), same, over: fresh.slice(room) };
+};
 // 後排依位置固定防守位置（可改；設為 null 即不套用）
 export const DEFAULT_ROLE_MAP = { 攔中: "L", 副攻: "L", 大砲: "C", 舉球: "R", 自由: null };
 

@@ -117,7 +117,7 @@ export function QuickRecord({ match, lineup, liberoId, roster, server, undoLabel
       <button onClick={onUndo} disabled={!undoLabel} style={{ ...btn, width: "100%", marginTop: 12, minHeight: 46, opacity: undoLabel ? 1 : 0.4 }}>
         ← 上一步{undoLabel ? `：退回「${undoLabel}」` : ""}
       </button>
-      <div style={{ ...hint, marginTop: 6, textAlign: "center" }}>按錯了就按上一步。名字沒點也可以接著記下一球。</div>
+      <div style={{ ...hint, marginTop: 6, textAlign: "center" }}>按錯了就按上一步。不知道是誰，就按「不確定」。</div>
     </div>
   );
 }

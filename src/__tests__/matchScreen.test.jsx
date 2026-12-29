@@ -163,6 +163,21 @@ describe("上一步", () => {
     press("記錄中");
     expect(screen.getByText("共 5 球・2 得 3 失")).toBeTruthy();
   });
+
+  it("只有正在記的一局，分析直接看得到；刪掉整局要按兩下", async () => {
+    await openMatch();
+    startDraw("先接發球");
+    recordFive();
+    press("畫記分析 (1)");
+    expect(screen.getByText("共 5 球・3 得 2 失")).toBeTruthy();
+    press("記分畫面");
+    press("結束並存檔");
+    press("還沒打完，確定結束");
+    press("畫記分析 (1)");
+    press("刪除");
+    press("確定刪除");
+    expect(screen.queryByRole("button", { name: "畫記分析 (1)" })).toBe(null);
+  });
 });
 
 describe("在球場上畫記號", () => {

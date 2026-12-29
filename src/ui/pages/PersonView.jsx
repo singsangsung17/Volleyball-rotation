@@ -9,7 +9,7 @@ const head = { ...title, fontSize: 15, marginTop: 20, marginBottom: 8 };
 const box = { background: C.paper, borderRadius: 10, padding: "8px 10px" };
 const COLS = [["sets", "局數"], ["kill", "打下"], ["gift", "送掉"], ["net", "打下減送掉"], ["lost", "被打下"]];
 
-export function PersonView({ roster, sets, levelOf, games, who, setWho, zoneOf, onPatch, onRemove, onItem }) {
+export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy, onPatch, onRemove, onItem }) {
   const [editing, setEditing] = useState(false);
   const [listing, setListing] = useState(false);
   const [armed, setArmed] = useState(false);
@@ -17,7 +17,7 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, zoneOf, 
   const e = roster[at];
   const go = (id) => { setWho(id); setEditing(false); setArmed(false); setListing(false); };
   const step = (d) => go(roster[(at + d + roster.length) % roster.length].id);
-  const onCourt = zoneOf(e.id) > 0;
+  const keep = keepWhy(e.id);
   const facts = [
     ["背號", e.number], ["第一志願", e.wish1], ["第二志願", e.wish2], ["慣用手", e.hand],
     ...BODY.map(([k, label]) => [label, e[k]]),
@@ -54,7 +54,7 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, zoneOf, 
         {!editing && (
           <div className="flex gap-1">
             <button onClick={() => { setEditing(true); setArmed(false); }} aria-label={`改 ${e.name} 的名字和資料`} style={btn}>改名字和資料</button>
-            {!onCourt && (
+            {!keep && (
               <button onClick={() => { if (armed) { onRemove(e.id); go(null); } else setArmed(true); }} aria-label={`刪除 ${e.name}`}
                 style={{ ...btn, color: armed ? "#fff" : C.red, background: armed ? C.red : C.panel }}>
                 {armed ? "確定刪除" : "刪除"}
@@ -63,6 +63,7 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, zoneOf, 
           </div>
         )}
       </div>
+      {keep && !editing && <div style={{ ...hint, marginBottom: 8 }}>{keep}</div>}
       {editing ? (
         <PlayerForm key={e.id} player={e} roster={roster} submitLabel="存起來"
           onSubmit={(f) => { onPatch(e.id, f); setEditing(false); }} onCancel={() => setEditing(false)} />

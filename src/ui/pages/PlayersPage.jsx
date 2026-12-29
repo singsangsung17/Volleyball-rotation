@@ -1,30 +1,31 @@
 import { useState } from "react";
 import { C } from "../../foundation/constants.js";
 import { levelsOf } from "../../domain/match/rating.js";
+import { ROSTER_LIMIT, splitNames } from "../../domain/team/team.js";
 import { btn, primary, card, field, title, hint, pick } from "../theme.js";
 import { PlayerForm } from "../components/PlayerForm.jsx";
 import { PersonView } from "./PersonView.jsx";
 import { AbilityView } from "./AbilityView.jsx";
 import { PositionView } from "./PositionView.jsx";
 
-const LIMIT = 20;
 const VIEWS = [["person", "看人"], ["ability", "看項目"], ["position", "看位置"]];
 
-export function PlayersPage({ roster, sets, games, zoneOf, onAdd, onAddNames, onPatch, onRemove, onNext }) {
+export function PlayersPage({ roster, sets, games, keepWhy, onAdd, onAddNames, onPatch, onRemove, onNext }) {
   const [bulk, setBulk] = useState("");
   const [view, setView] = useState("person");
   const [who, setWho] = useState(null);
   const [item, setItem] = useState("srv");
   const levelOf = levelsOf(roster, sets);
-  const full = roster.length >= LIMIT;
-  const addNames = () => { onAddNames(bulk); setBulk(""); };
+  const full = roster.length >= ROSTER_LIMIT;
+  const [added, setAdded] = useState(null);
+  const addNames = () => { setAdded(splitNames(bulk, roster)); onAddNames(bulk); setBulk(""); };
   const openPerson = (id) => { setWho(id); setView("person"); };
   const openItem = (k) => { setItem(k); setView("ability"); };
   return (
     <div style={{ display: "grid", gap: 12, gridTemplateColumns: "minmax(0, 1fr)" }}>
       <div style={card}>
         <div style={title}>新增球員</div>
-        {full ? <div style={{ ...hint, marginTop: 6 }}>一隊最多 {LIMIT} 人。</div> : (
+        {full ? <div style={{ ...hint, marginTop: 6 }}>一隊最多 {ROSTER_LIMIT} 人。</div> : (
           <div style={{ marginTop: 12 }}>
             <PlayerForm roster={roster} submitLabel="新增球員" onSubmit={onAdd} />
             <div className="flex gap-2" style={{ marginTop: 14, paddingTop: 14, borderTop: `1px solid ${C.edge}` }}>
@@ -32,6 +33,13 @@ export function PlayersPage({ roster, sets, games, zoneOf, onAdd, onAddNames, on
                 placeholder="一次貼多個名字，用空白或逗號分開" style={{ ...field, flex: 1 }} />
               <button onClick={addNames} disabled={!bulk.trim()} style={{ ...btn, opacity: bulk.trim() ? 1 : 0.4 }}>一次新增</button>
             </div>
+          </div>
+        )}
+        {added && (added.same.length > 0 || added.over.length > 0) && (
+          <div role="status" style={{ marginTop: 10, padding: 10, borderRadius: 10, background: "#FBF0CF", fontSize: 13 }}>
+            加了 {added.add.length} 個人。
+            {added.same.length > 0 && <div>名單上已經有：{added.same.join("、")}</div>}
+            {added.over.length > 0 && <div>一隊最多 {ROSTER_LIMIT} 人，這些沒有加進去：{added.over.join("、")}</div>}
           </div>
         )}
       </div>
@@ -49,7 +57,7 @@ export function PlayersPage({ roster, sets, games, zoneOf, onAdd, onAddNames, on
         {roster.length === 0 ? <div style={hint}>還沒有球員，先在上面新增。</div> : (
           <>
             {view === "person" && (
-              <PersonView roster={roster} sets={sets} levelOf={levelOf} games={games} who={who} setWho={setWho} zoneOf={zoneOf}
+              <PersonView roster={roster} sets={sets} levelOf={levelOf} games={games} who={who} setWho={setWho} keepWhy={keepWhy}
                 onPatch={onPatch} onRemove={onRemove} onItem={openItem} />
             )}
             {view === "ability" && <AbilityView roster={roster} sets={sets} item={item} setItem={setItem} onPerson={openPerson} />}
