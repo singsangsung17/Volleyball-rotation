@@ -92,6 +92,20 @@ describe.skipIf(!URL_DB)("大家一起更新（真的資料庫）", () => {
     expect(a.share.get().own).toBe(false);
   });
 
+  it("請假：自己填的管理員看得到，同學收不到；草稿只有管理員和教練收得到", async () => {
+    const team = (d) => d.state.teams.find((t) => t.id === TEAM.id);
+    const put = (d, practice) => d.set({ teams: d.state.teams.map((t) => (t.id === TEAM.id ? { ...t, practice } : t)) });
+    await put(cap, { plan: { week: [2], extra: [], off: [] }, days: { "2027-01-05": { note: "草稿" } } });
+    await a.share.go();
+    expect(team(a).practice).toEqual({ plan: { week: [2], extra: [], off: [] } });
+    await put(a, { ...team(a).practice, leaves: { p1: { dates: { "2027-01-05": { name: "甲" } } }, p2: { dates: { "2027-01-05": { name: "冒充" } } } } });
+    await cap.share.go();
+    await b.share.go();
+    expect(team(cap).practice.leaves).toEqual({ p1: { dates: { "2027-01-05": { name: "甲" } } } });
+    expect(team(cap).practice.days["2027-01-05"].note).toBe("草稿");
+    expect(JSON.stringify(b.state) + JSON.stringify(b.local)).not.toContain("2027-01-05");
+  });
+
   it("兩個人記同一局，兩份都留，各自署名", async () => {
     a.set2({ sets: [...a.state.sets, oneSet(100, 21)] });
     b.set2({ sets: [...b.state.sets, oneSet(200, 22)] });

@@ -138,6 +138,7 @@ export const reopenSet = (x, serverAt) => replay({
   name: x.name, gameId: x.gameId, setNo: x.setNo, input: x.input, target: x.target, teamId: x.teamId,
   ...(x.video ? { video: x.video } : {}), startedAt: x.startedAt, court: x.court, setters: x.setters,
   ...(x.subs ? { subs: x.subs } : {}), ...(x.libs ? { libs: x.libs, liberoId: x.liberoId } : {}),
+  ...(x.squad ? { squad: x.squad, practice: x.practice, worn: x.worn } : {}),
   serving: true, rallies: x.rallies,
 }, x.rallies, serverAt);
 

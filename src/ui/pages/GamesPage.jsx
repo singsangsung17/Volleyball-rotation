@@ -3,6 +3,9 @@ import { C, MODE_LABEL } from "../../foundation/constants.js";
 import { GAME_KINDS, BEST_OF, BEST_LABEL, dateOf, gameProblem, setProblem, setsOf, nextSetNo, targetOf, gameScore, videoFor, countedSets } from "../../domain/match/game.js";
 import { needsName } from "../../domain/match/quick.js";
 import { setId } from "../../data/shareItems.js";
+import { ReviewPanel } from "./ReviewPanel.jsx";
+import { TrendPanel } from "./TrendPanel.jsx";
+import { practiceOf } from "../../domain/practice/practice.js";
 import { btn, primary, card, field, title, hint, pick } from "../theme.js";
 import { onCourt } from "../../domain/rotation/rotation.js";
 import { Field } from "../components/Field.jsx";
@@ -52,7 +55,8 @@ function GameForm({ start, submitLabel, onSubmit, onCancel }) {
   );
 }
 
-function StartSet({ game, sets, team, onStart, onLineup }) {
+function StartSet({ game, sets: every, team, onStart, onLineup }) {
+  const sets = every.filter((x) => (x.squad || 0) === (team.squadNo || 0));
   const auto = nextSetNo(sets, game.id);
   const [typed, setTyped] = useState(null);
   const [more, setMore] = useState(false);
@@ -163,7 +167,8 @@ function Lives({ list, free, busy, onGrab }) {
   )));
 }
 
-export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreate, onPatch, onRemove, onStart, onResume, onLineup, onRemoveSet, onWho, onStar, onImport, onReopen, onNames, canReopen, onAlign, sign = () => null, may = () => true, lives = [], hand = null, busy = false, onGrab, onTakeBack }) {
+export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreate, onPatch, onRemove, onStart, onResume, onLineup, onRemoveSet, onWho, onStar, onImport, onReopen, onNames, canReopen, onAlign, sign = () => null, may = () => true, lives = [], hand = null, busy = false, onGrab, onTakeBack, role = "captain", myId = null, onPractice }) {
+  const [trend, setTrend] = useState(false);
   const [creating, setCreating] = useState(false);
   const [importing, setImporting] = useState(false);
   const [told, setTold] = useState(null);
@@ -244,17 +249,27 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
             {isLive && <button onClick={onResume} style={primary}>繼續記</button>}
           </div>
         ) : <StartSet key={`${game.id}-${list.length}`} game={game} sets={sets} team={team} onStart={onStart} onLineup={onLineup} />}
-        <ResultPanel sets={list} tagOf={(x) => { const s = twin(x) && sign("set", setId(x)); return s ? `（${s.by}）` : ""; }} onWho={onWho} onStar={onStar}
+        <ResultPanel seeOnly={role === "member" ? myId || "none" : null} sets={list} tagOf={(x) => { const s = twin(x) && sign("set", setId(x)); return s ? `（${s.by}）` : ""; }} onWho={onWho} onStar={onStar}
           videoOf={(x) => videoFor(game, x.setNo) || x.video || ""} onAlign={onAlign} mayAlign={(x) => may("set", setId(x))} />
+        {list.length > 0 && <ReviewPanel gameId={game.id} sets={list} practice={practiceOf(team)} role={role} onPractice={onPractice} />}
       </div>
     );
   }
 
-  const wins = mine.map((g) => gameScore(sets, g.id));
+  const wins = mine.filter((g) => !sets.some((x) => x.gameId === g.id && x.squad)).map((g) => gameScore(sets, g.id));
+  if (trend) {
+    return (
+      <div style={{ display: "grid", gap: 12 }}>
+        <button onClick={() => setTrend(false)} style={{ ...btn, minHeight: 44 }}>← 所有比賽</button>
+        <TrendPanel sets={sets.filter((x) => x.teamId === team.id)} games={mine} heading="全隊的趨勢" />
+      </div>
+    );
+  }
   return (
     <div style={{ display: "grid", gap: 12 }}>
       {handed}
       <Lives list={lives} free={free} busy={busy} onGrab={onGrab} />
+      {role !== "member" && sets.some((x) => x.teamId === team.id) && <button onClick={() => setTrend(true)} style={{ ...btn, minHeight: 44, fontWeight: 700 }}>看全隊的趨勢</button>}
       {isLive && (
         <div className="flex items-center gap-2 flex-wrap" style={{ ...card, borderColor: C.ink }}>
           <div style={{ flex: 1, fontWeight: 700 }}>正在記「{match.name}」第 {match.setNo} 局，{match.us}：{match.them}</div>
@@ -265,7 +280,7 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
         <div className="flex items-center justify-between">
           <div>
             <div style={title}>比賽</div>
-            {mine.length > 0 && <div style={hint}>{mine.length} 場，贏 {wins.filter((w) => w.us > w.them).length} 場、輸 {wins.filter((w) => w.us < w.them).length} 場</div>}
+            {wins.length > 0 && <div style={hint}>{wins.length} 場，贏 {wins.filter((w) => w.us > w.them).length} 場、輸 {wins.filter((w) => w.us < w.them).length} 場</div>}
           </div>
           {!creating && !importing && (
             <div className="flex gap-1 flex-wrap" style={{ justifyContent: "flex-end" }}>
