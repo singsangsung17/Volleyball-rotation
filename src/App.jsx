@@ -1,7 +1,7 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import { ROLE_LIST, MODE_ORDER, MODE_LABEL, MODE_DESC, MODE_TURN, ROLE_ABBR, RECV_N, FRONT, BACK, ZONE_NAME, C, FONT, MONO, VB_H, BALL_X } from "./foundation/constants.js";
 import { DEF_MAP, anchorsOf } from "./domain/team/anchors.js";
-import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, backConflicts, fillSlots, occupancy, roleTagsAt, formation, checkLegal, setterPos, SCENES } from "./domain/rotation/rotation.js";
+import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, KEEP_ZONE_TEXT, backConflicts, fillSlots, occupancy, roleTagsAt, formation, checkLegal, setterPos, SCENES } from "./domain/rotation/rotation.js";
 import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, clock, attackByPlayer, attackOf, labelOf, applyAction } from "./domain/match/match.js";
 import { recognize } from "./domain/match/gesture.js";
 import { EMPTY_COURT, newPlayer, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, PRESETS, slotRoleAt } from "./domain/team/team.js";
@@ -12,7 +12,7 @@ import { stampClip, resumeAt } from "./domain/match/video.js";
 import { AnchorPage } from "./ui/pages/AnchorPage.jsx";
 import { clipNow } from "./ui/youtube.js";
 import { VideoPanel } from "./ui/components/VideoPanel.jsx";
-import { REACH_RADIUS } from "./domain/match/skill.js";
+import { REACH_RADIUS, LIBERO_STEPS } from "./domain/match/skill.js";
 import { btn as baseBtn, card as baseCard } from "./ui/theme.js";
 import { PlayersPage } from "./ui/pages/PlayersPage.jsx";
 import { GamesPage } from "./ui/pages/GamesPage.jsx";
@@ -316,7 +316,7 @@ export default function RotationBoard() {
 
   const reachOf = (s) => {
     const e = s.lib ? byId[liberoId] : s.e;
-    return (e && REACH_RADIUS[e.steps]) || 0;
+    return REACH_RADIUS[(e && e.steps) || (s.lib ? LIBERO_STEPS : 0)] || 0;
   };
   const settersNow = () => [0, 1, 2, 3, 4, 5].map((r) => {
     const occ = occupancy(lineup, r);
@@ -845,7 +845,7 @@ export default function RotationBoard() {
           <div style={{ fontSize: 14, fontWeight: 800, borderBottom: `2px solid ${C.ink}`, display: "inline-block", paddingBottom: 2 }}>
             輪轉順序
           </div>
-          <span style={{ fontSize: 11, color: C.muted, marginLeft: 8 }}>點一下編輯，拖曳可互換位置</span>
+          <span style={{ fontSize: 13, color: C.muted, marginLeft: 8 }}>點圓圈選人；按住拖到另一格，兩個人就互換</span>
 
           {!team.mode && (
             <div role="note" style={{ marginTop: 10, padding: 12, borderRadius: 10, background: "#FBF0CF" }}>
@@ -874,7 +874,7 @@ export default function RotationBoard() {
 
               <div className="flex items-center gap-1 flex-wrap" style={{ fontSize: 11, color: C.muted, marginBottom: 4 }}>
                 <span style={{ flex: 1 }}>
-                  球員（照「打下減送掉」排，還沒有比賽數據的排後面）
+                  點名字就排進這一格。比賽表現好的在前面，還沒有比賽數據的在後面
                   {bench.length > pickLimit && `，還有 ${bench.length - pickLimit} 人沒顯示`}
                 </span>
                 <button onClick={() => setPickSet(!pickSet)} aria-expanded={pickSet} style={{ ...btn, padding: "3px 8px", fontSize: 11 }}>設定</button>
@@ -914,7 +914,7 @@ export default function RotationBoard() {
               {backMode === "custom" && (
                 <>
                   <div style={{ fontSize: 11, color: C.muted, marginBottom: 4 }}>
-                    後排防守位置<span style={{ marginLeft: 4 }}>（輪到後排時固定守哪一格）</span>
+                    後排防守位置<span style={{ marginLeft: 4 }}>（他輪到後排時要守哪裡）</span>
                   </div>
                   <div className="flex gap-1 flex-wrap mb-1">
                     {[[null, "不指定"], ["L", "守左"], ["C", "守中"], ["R", "守右"]].map(([k, l]) => {
@@ -955,8 +955,8 @@ export default function RotationBoard() {
                   }}>
                   替自由 L
                 </button>
-                <span style={{ fontSize: 10.5, color: C.muted }}>
-                  該員輪到後排時由自由球員替上（輪到發球時仍由本人發球）
+                <span style={{ fontSize: 13, color: C.muted }}>
+                  按下去之後，他輪到後排時換自由球員上場；輪到他發球時還是他自己發
                 </span>
               </div>
               </>)}
@@ -966,11 +966,10 @@ export default function RotationBoard() {
           <div className="flex items-center gap-1 flex-wrap mt-3">
             {team.mode && <span style={{ fontSize: 11, color: C.muted }}>陣形：</span>}
             {team.mode && modeButtons()}
-            <button onClick={pressClearCourt}
-              style={{ ...btn, background: clearArmed ? C.red : C.panel, color: clearArmed ? C.paper : C.ink }}>
-              {clearArmed ? "再按一次確認清除" : "清除場上"}
-            </button>
           </div>
+          {MODE_DESC[team.mode] && (
+            <div style={{ fontSize: 13, color: C.muted, marginTop: 4, lineHeight: 1.7 }}>{MODE_DESC[team.mode]}</div>
+          )}
           <div className="flex items-center gap-1 flex-wrap mt-2">
             <span style={{ fontSize: 11, color: C.muted }}>自由球員：</span>
             <select value={liberoId || ""} onChange={(e) => setLiberoId(e.target.value)}
@@ -984,10 +983,10 @@ export default function RotationBoard() {
               ))}
             </select>
           </div>
-          {MODE_DESC[team.mode] && (
-            <div style={{ fontSize: 10.5, color: C.muted, marginTop: 4, lineHeight: 1.8 }}>{MODE_DESC[team.mode]}</div>
-          )}
 
+          <div style={{ fontSize: 13, color: C.muted, marginTop: 4, lineHeight: 1.7 }}>
+            自由球員不佔場上六格。選好人之後，點場上要被換下來的人，按「替自由 L」。
+          </div>
           <div className="flex items-center gap-1 flex-wrap mt-2">
             <span style={{ fontSize: 11, color: C.muted }}>後排防守：</span>
             {[["def", "預設換位"], ["none", "照輪轉"], ["custom", "特殊"]].map(([k, l]) => (
@@ -1001,17 +1000,17 @@ export default function RotationBoard() {
               </button>
             ))}
           </div>
-          <div style={{ fontSize: 10.5, color: C.muted, marginTop: 4, lineHeight: 1.8 }}>
+          <div style={{ fontSize: 13, color: C.muted, marginTop: 4, lineHeight: 1.7 }}>
             {backMode === "def" && backRuleText(teamMode)}
-            {backMode === "none" && "全部依基本輪轉順序：5號位→左、6號位→中、1號位→右"}
-            {backMode === "custom" && "點場上球員逐一指定；沒指定的人依基本輪轉順序遞補"}
+            {backMode === "none" && KEEP_ZONE_TEXT}
+            {backMode === "custom" && "自己決定每個人守哪裡：點場上的人，選他輪到後排時守左、守中或守右。沒選的人會補上剩下的位置。"}
           </div>
 
           {clashes.length > 0 && (
             <div style={{ borderTop: `1px solid ${C.edge}`, marginTop: 12, paddingTop: 10 }}>
-              <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 2 }}>同一格有兩人想守</div>
-              <div style={{ fontSize: 11, color: C.muted, marginBottom: 6 }}>
-                點名字指定那一輪誰優先，另一人會依基本輪轉順序遞補
+              <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 2 }}>有兩個人要守同一個位置</div>
+              <div style={{ fontSize: 13, color: C.muted, marginBottom: 6 }}>
+                點名字，選那一輪由誰守，另一個人會去守剩下的位置
               </div>
               {clashes.map((c) => {
                 const key = `${c.r}:${c.slot}`;
@@ -1032,7 +1031,7 @@ export default function RotationBoard() {
                         {e.name || ROLE_ABBR[e.role] || "？"}
                       </button>
                     ))}
-                    {!win && <span style={{ fontSize: 10.5, color: C.muted }}>未指定＝先輪到的先取</span>}
+                    {!win && <span style={{ fontSize: 13, color: C.muted }}>還沒選，先照 5、6、1 號位的順序</span>}
                   </div>
                 );
               })}
@@ -1051,14 +1050,10 @@ export default function RotationBoard() {
           )}
           <div className="flex gap-2 mt-2 flex-wrap">
             {/* 六個號位都排得出位置（有人或有模式）就能轉，不必每一格都指定球員 */}
-            <button onClick={rotateOne} disabled={!lineupReady}
-              style={{ ...btn, opacity: lineupReady ? 1 : 0.4 }}>整隊輪轉一格</button>
             <button onClick={rotateBack} disabled={!lineupReady}
               style={{ ...btn, opacity: lineupReady ? 1 : 0.4 }}>逆轉一格</button>
-            <button onClick={() => setTab("sheet")}
-              style={{ ...btn, background: C.ink, color: C.paper, fontWeight: 700 }}>
-              產生輪轉 →
-            </button>
+            <button onClick={rotateOne} disabled={!lineupReady}
+              style={{ ...btn, background: C.ink, color: C.paper, fontWeight: 700, marginLeft: "auto", opacity: lineupReady ? 1 : 0.4 }}>整隊輪轉一格 →</button>
           </div>
 
           <div className="flex items-center justify-between" style={{ borderTop: `1px solid ${C.edge}`, marginTop: 12, paddingTop: 10 }}>
@@ -1066,6 +1061,11 @@ export default function RotationBoard() {
               {saveState === "saving" ? "儲存中…" : saveState === "saved" ? "已儲存 ✓" : saveState === "error" ? "儲存失敗" : "儲存"}
             </button>
             <button onClick={() => { setTab("match"); setMView("games"); }} style={{ ...btn, fontWeight: 700 }}>下一步：比賽</button>
+          </div>
+          <div style={{ textAlign: "right", marginTop: 10 }}>
+            <button onClick={pressClearCourt} style={{ background: "none", border: "none", padding: "4px 2px", fontFamily: FONT, fontSize: 13, color: C.red, cursor: "pointer", fontWeight: clearArmed ? 800 : 400 }}>
+              {clearArmed ? "再按一次確認清除" : "清除場上"}
+            </button>
           </div>
         </div>
       )}
@@ -2005,6 +2005,7 @@ export default function RotationBoard() {
               <span style={{ display: "inline-flex", alignItems: "center", gap: 4, marginRight: 10 }}>
               <span style={{ width: 11, height: 11, borderRadius: "50%", background: C.back, display: "inline-block" }} />＝後排
             </span>
+            淺色大圓＝防守範圍，在球員頁設定；自由球員還沒設定時先畫兩步。
             紅框＝接發在擊球瞬間有位置錯誤。點小圖放大看細節。
             </div>
             <button onClick={exportPng} disabled={pngBusy}

@@ -241,6 +241,30 @@ describe("看人、看項目、看位置", () => {
 });
 
 describe("排陣容", () => {
+  it("自由球員也畫防守範圍：沒設定先畫兩步，設定了照本人的", async () => {
+    await makeTeam();
+    press("② 陣容");
+    await fillCourt();
+    press("② 陣容");
+    press("4-2 兩邊");
+    expect(screen.queryByText(/產生輪轉/)).toBe(null);
+    fireEvent.pointerDown(document.querySelectorAll('button[style*="absolute"]')[0]);
+    fireEvent.pointerUp(document.querySelectorAll('button[style*="absolute"]')[0]);
+    press("替自由 L");
+    const radii = () => [...new Set([...document.querySelectorAll("circle.reach")].map((x) => x.getAttribute("r")))];
+    press("④ 全圖");
+    expect(radii()).toEqual(["22"]);
+    press("② 陣容");
+    const box = screen.getAllByRole("combobox").find((x) => x.textContent.includes("未指定"));
+    fireEvent.change(box, { target: { value: box.options[1].value } });
+    press("① 球員");
+    press(/^換人/);
+    press("庚");
+    press("三步");
+    press("④ 全圖");
+    expect(radii()).toEqual(["27"]);
+  });
+
   it("沒選陣形會提醒，選了就不提醒；自由球員和場上的人不會重複", async () => {
     await makeTeam();
     press("② 陣容");

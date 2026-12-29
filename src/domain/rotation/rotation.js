@@ -55,11 +55,14 @@ const backWant = (e, pos, serve, mode, teamMode) => {
 };
 
 // 「預設」那段說明文字，跟著模式走（沒選模式就照後備表講）
-export const backRuleText = (teamMode) =>
-  teamMode === MODE_TURN ? `全部依基本輪轉順序：5號位→左、6號位→中、1號位→右・自由球員${PIN_NAME[LIBERO_BACK]}` : Object.keys(backRoleTable(teamMode))
-    .filter((r) => r !== "自由")
-    .map((r) => `${r}${PIN_NAME[backRoleTable(teamMode)[r]]}`)
-    .join("・") + `・自由球員${PIN_NAME[LIBERO_BACK]}`;
+const SIDE_TEXT = { L: "左邊", C: "中間", R: "右邊" };
+export const KEEP_ZONE_TEXT = "後排不換位，站哪裡就守哪裡：5 號位守左邊、6 號位守中間、1 號位守右邊。";
+export const backRuleText = (teamMode) => {
+  if (teamMode === MODE_TURN) return `${KEEP_ZONE_TEXT}自由球員上場時守${SIDE_TEXT[LIBERO_BACK]}。`;
+  const table = backRoleTable(teamMode);
+  const list = Object.keys(table).filter((r) => r !== "自由").map((r) => `${r}守${SIDE_TEXT[table[r]]}`);
+  return `輪到後排時會自動換位：${list.join("、")}。自由球員上場時守${SIDE_TEXT[LIBERO_BACK]}。`;
+};
 
 export function backOrder(occ, r, pri, mode, serve, ovBack, teamMode) {
   // ovBack＝這一球臨時指定的後排三人（依 左中右），優先於所有規則
