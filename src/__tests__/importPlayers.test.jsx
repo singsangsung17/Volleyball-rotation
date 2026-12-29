@@ -42,6 +42,7 @@ describe("從表單匯入球員", () => {
     expect(p.roster.map((e) => [e.name, e.height, e.number])).toEqual([["小晴", null, 3], ["小雨", 162, null]]);
   });
   it("超過人數上限會說出來", () => {
+    expect(ROSTER_LIMIT).toBe(40);
     const full = Array.from({ length: ROSTER_LIMIT }, (_, i) => newPlayer({ name: `甲${i}` }));
     expect(plan("姓名,身高\n小葵,160", full).errors[0]).toContain(`${ROSTER_LIMIT} 人`);
   });

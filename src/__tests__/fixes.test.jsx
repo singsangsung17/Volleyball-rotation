@@ -84,12 +84,12 @@ describe("完整測試找到的問題", () => {
 
   it("沒有加進去的名字會列出來", async () => {
     await makeTeam();
-    fill("一次貼多個名字", ["甲", ...Array.from({ length: 15 }, (_, i) => `新${i + 1}`)].join(" "));
+    fill("一次貼多個名字", ["甲", ...Array.from({ length: 35 }, (_, i) => `新${i + 1}`)].join(" "));
     press("一次新增");
     const said = screen.getByRole("status").textContent;
-    expect(said).toContain("加了 13 個人。");
+    expect(said).toContain("加了 33 個人。");
     expect(said).toContain("名單上已經有：甲");
-    expect(said).toContain("這些沒有加進去：新14、新15");
+    expect(said).toContain("這些沒有加進去：新34、新35");
   });
 
   it("不是發球的人打下，不會出現發球直接得分", async () => {
