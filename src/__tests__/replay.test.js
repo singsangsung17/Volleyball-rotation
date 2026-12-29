@@ -54,11 +54,11 @@ describe("改記錯的球", () => {
     let m = markFirst(nameLast(quick(false, ["oppMiss", "usGift"]), TEAM), "plain");
     const labels = [];
     for (let s = stepBack(m, serverAt); s; s = stepBack(m, serverAt)) { labels.push(s.label); m = s.run(); }
-    expect(labels).toEqual(["第一球", "點名字", "我們送的", "對方送的"]);
+    expect(labels).toEqual(["第一球", "點名字", "我們能改", "撿到"]);
     expect(facts(m)).toEqual(facts(begin("quick", false)));
   });
 
-  it("全隊的失誤算進我們送的，不算在任何人身上", () => {
+  it("全隊的失誤算進我們能改，不算在任何人身上", () => {
     const s = summaryOf(nameLast(quick(true, ["usGift"]), TEAM).rallies);
     expect(s.groups.usGift).toEqual([0]);
     expect(Object.keys(s.players)).toEqual([TEAM]);

@@ -9,11 +9,11 @@ export const RATED = {
   rcv: { by: "到位率", of: (id, sets) => share(receiveOf(id, sets).good) },
   atk: { by: "打下率（打下的顆數 ÷ 在場的球數，不算發球和攔網得分）", of: (id, sets) => share(spikeRateOf(id, sets)) },
   set: { by: "輪到這個人舉球時，隊友的打下率", of: (id, sets) => share(settingOf(id, sets).kills) },
-  std: { by: "送掉的顆數，越少越前面" },
+  std: { by: "能改的顆數，越少越前面" },
 };
 
 const scoresOf = (k, roster, sets) => {
-  if (k === "std") return steadyRank(roster, sets).map((x) => ({ id: x.id, score: -x.gift, text: `送掉 ${x.gift} 顆` }));
+  if (k === "std") return steadyRank(roster, sets).map((x) => ({ id: x.id, score: -x.gift, text: `能改 ${x.gift} 顆` }));
   return roster.map((e) => ({ id: e.id, ...RATED[k].of(e.id, sets) })).filter((x) => x.score !== undefined);
 };
 

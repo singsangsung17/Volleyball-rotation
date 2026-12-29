@@ -4,7 +4,7 @@ import { QUICK, TEAM, QUICK_WIN, QUICK_LOSE, firstChoices, waitingFor } from "..
 import { onCourt } from "../../domain/rotation/rotation.js";
 import { btn, primary, hint } from "../theme.js";
 
-export function QuickRecord({ match, lineup, liberoId, roster, server, said, undoLabel, onResult, onWho, onFirst, onUndo, onFinish }) {
+export function QuickRecord({ match, lineup, liberoId, roster, server, said, undoLabel, onResult, onWho, onFirst, onUndo, onFinish, onStar }) {
   const [others, setOthers] = useState(-1);
   const last = match.rallies[match.rallies.length - 1];
   const waiting = waitingFor(last);
@@ -121,6 +121,12 @@ export function QuickRecord({ match, lineup, liberoId, roster, server, said, und
         {side("對方得分", QUICK_LOSE, "lose")}
       </div>
 
+      {last && (
+        <button onClick={() => onStar(match.rallies.length - 1)} aria-pressed={!!last.star}
+          style={{ ...btn, width: "100%", marginTop: 12, minHeight: 46, fontSize: 15, fontWeight: 700, ...(last.star ? { background: "#FBF0CF", border: "1px solid #D9A621" } : {}) }}>
+          <span style={{ color: "#D9A621", fontSize: 20 }}>{last.star ? "★" : "☆"}</span> {last.star ? "已標記剛才這一球" : "標記剛才這一球"}
+        </button>
+      )}
       <button onClick={onUndo} disabled={!undoLabel} style={{ ...btn, width: "100%", marginTop: 12, minHeight: 46, opacity: undoLabel ? 1 : 0.4 }}>
         ← 上一步{undoLabel ? `：退回「${undoLabel}」` : ""}
       </button>

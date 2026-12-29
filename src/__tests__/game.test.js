@@ -75,7 +75,7 @@ describe("按兩下記一球", () => {
     expect(s.players.a).toEqual({ usKill: [0], usGift: [2], themKill: [] });
     expect(s.players.__none.usKill).toEqual([1]);
     expect(s.rots.reduce((n, r) => n + r.won + r.lost, 0)).toBe(6);
-    expect(conclusionOf(s)).toContain("失 4 分，其中 2 分是自己送的");
+    expect(conclusionOf(s)).toContain("失 4 分，其中 2 分是我們能改的");
   });
 
   it("超過一半不知道怎麼丟的，就不下結論", () => {
@@ -128,7 +128,7 @@ describe("舊存檔搬到新格式", () => {
 });
 
 describe("陣容的球員排序", () => {
-  it("照打下減送掉排，沒有比賽數據的排最後", () => {
+  it("照打下減能改排，沒有比賽數據的排最後", () => {
     const m = play(live(), [["usKill", "b"], ["usKill", "b"], ["usGift", "a"], ["usKill", "c"]]);
     expect(rankPlayers(["z", "a", "b", "c"].map((id) => ({ id })), [{ rallies: m.rallies }]).map((e) => e.id)).toEqual(["b", "c", "a", "z"]);
   });

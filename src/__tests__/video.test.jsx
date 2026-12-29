@@ -85,7 +85,7 @@ describe("影片連結", () => {
     expect(p.log).toEqual(["pause", "play"]);
     p.state = 2;
     p.time = 60;
-    press("對方送的");
+    press("撿到");
     press("不確定，下一球");
     expect(p.log).toEqual(["pause", "play"]);
     await flush(900);
@@ -93,14 +93,14 @@ describe("影片連結", () => {
     expect(saved().match.rallies.map((r) => [r.clip, r.sec])).toEqual([[ID, 42.3], [ID, 60]]);
     press("結束並存檔");
     press("還沒打完，確定結束");
-    press("對方送的 1 分");
+    press("撿到 1 分");
     expect(screen.getByText("影片 1:00")).toBeTruthy();
   });
 
   it("按錯退回去，影片也會接著播", async () => {
     await start(`https://youtu.be/${ID}`);
     made[0].state = 1;
-    press("我們送的");
+    press("我們能改");
     press(/上一步/);
     expect(made[0].log).toEqual(["pause", "play"]);
   });
@@ -124,7 +124,7 @@ describe("影片連結", () => {
     await start(`https://youtu.be/${ID}`);
     act(() => made[0].opt.events.onError({ data: 150 }));
     expect(screen.getByRole("alert").textContent).toContain("影片主人不准");
-    press("對方送的");
+    press("撿到");
     press("不確定，下一球");
     press("換影片");
     fireEvent.change(screen.getByLabelText("影片連結"), { target: { value: "https://youtu.be/ZZZZZZZZZZZ" } });

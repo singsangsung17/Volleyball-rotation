@@ -7,7 +7,7 @@ import { recognize } from "./domain/match/gesture.js";
 import { EMPTY_COURT, newPlayer, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, rotateTeam, roundsAhead, splitNames, ROSTER_LIMIT, PRESETS, slotRoleAt } from "./domain/team/team.js";
 import { STORAGE_KEY, store, upgradeSave, buildBackup, parseBackup, backupFileName, createSaveGate } from "./data/storage.js";
 import { newGame, videoFor } from "./domain/match/game.js";
-import { QUICK, TEAM, firstChoices, changeRally, dropRally, addRally, flipServe, stepBack, reopenSet, recordQuick, nameLast, markFirst, waitingFor, rankPlayers } from "./domain/match/quick.js";
+import { QUICK, TEAM, firstChoices, changeRally, starRally, keepStars, dropRally, addRally, flipServe, stepBack, reopenSet, recordQuick, nameLast, markFirst, waitingFor, rankPlayers } from "./domain/match/quick.js";
 import { stampClip, resumeAt } from "./domain/match/video.js";
 import { AnchorPage } from "./ui/pages/AnchorPage.jsx";
 import { clipNow } from "./ui/youtube.js";
@@ -419,11 +419,12 @@ export default function RotationBoard() {
   const undoLabel = hist.length ? hist[hist.length - 1].label : derived ? derived.label : null;
   const undo = () => {
     if (!undoLabel) return;
-    const back = hist.length ? hist[hist.length - 1].m : derived.run();
+    const back = hist.length ? keepStars(hist[hist.length - 1].m, match) : derived.run();
     setMatch(back);
     setHist((H) => H.slice(0, -1));
     setSaid((S) => ({ n: (S ? S.n : 0) + 1, text: `← 退回了「${undoLabel}」，現在 ${back.us}：${back.them}`, tone: C.ink }));
   };
+  const star = (i) => setMatch((m) => ({ ...m, rallies: starRally(m.rallies, i) }));
   const reopen = (idx) => {
     const x = sets[idx];
     setHist([]);
@@ -1165,6 +1166,7 @@ export default function RotationBoard() {
               onImport={setGames} onReopen={reopen} canReopen={(x) => !!x.court && x.court.every((id) => byId[id])}
               onStart={startMatch} onResume={() => setMView("live")} onLineup={() => setTab("setup")}
               onRemoveSet={(idx) => { setSets((S) => S.filter((_, i) => i !== idx)); setPicked([]); }}
+              onStar={(idx, ri) => setSets((S) => S.map((x, i) => (i === idx ? { ...x, rallies: starRally(x.rallies, ri) } : x)))}
               onWho={(idx, ri, who) => setSets((S) => S.map((x, i) => (i === idx
                 ? { ...x, rallies: x.rallies.map((ra, j) => (j === ri ? { ...ra, who } : ra)) } : x)))} />
           )}
@@ -1232,7 +1234,7 @@ export default function RotationBoard() {
               {mReady && match.input === "quick" && (
                 <QuickRecord match={match} lineup={mLineup} liberoId={liberoId} roster={roster} server={server}
                   said={said} undoLabel={undoLabel}
-                  onResult={quickResult} onWho={quickWho} onFirst={quickFirst} onUndo={undo} onFinish={finishMatch} />
+                  onResult={quickResult} onWho={quickWho} onFirst={quickFirst} onUndo={undo} onFinish={finishMatch} onStar={star} />
               )}
 
               {mReady && match.input !== "quick" && match.page === "done" && (
@@ -1565,6 +1567,7 @@ export default function RotationBoard() {
 
               {mReady && (
                 <RallyList key={match.startedAt} match={match} roster={roster} busy={inRally(match) || !!pending || !!bFlash}
+                  onStar={star}
                   onChange={(i, f) => amend(`改第 ${i + 1} 球`, changeRally(match, i, f, serverAt))}
                   onDrop={(i) => amend(`刪掉第 ${i + 1} 球`, dropRally(match, i, serverAt))}
                   onAdd={(i, kind) => amend(`補第 ${i + 1} 球`, addRally(match, i, kind, serverAt))}

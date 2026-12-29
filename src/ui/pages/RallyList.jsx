@@ -6,7 +6,7 @@ import { btn, field, hint, pick, title } from "../theme.js";
 
 const SHOW = 5;
 
-export function RallyList({ match, roster, busy, onChange, onDrop, onAdd, onServe }) {
+export function RallyList({ match, roster, busy, onChange, onDrop, onAdd, onServe, onStar }) {
   const [open, setOpen] = useState(null);
   const [all, setAll] = useState(false);
   const [adding, setAdding] = useState(null);
@@ -41,13 +41,17 @@ export function RallyList({ match, roster, busy, onChange, onDrop, onAdd, onServ
         const on = open === i && !busy;
         return (
           <div key={i} style={{ marginTop: 6, border: `1px solid ${on ? C.ink : C.edge}`, borderRadius: 10 }}>
-            <button disabled={busy} onClick={() => go(i)} aria-expanded={on} aria-label={`改第 ${i + 1} 球`} className="flex items-center gap-2"
-              style={{ ...btn, width: "100%", border: "none", textAlign: "left", minHeight: 44, opacity: busy ? 0.5 : 1 }}>
-              <span style={{ color: C.muted, minWidth: 48 }}>第 {i + 1} 球</span>
-              <b style={{ minWidth: 48 }}>{a}：{b}</b>
-              <span style={{ flex: 1, fontWeight: 700, color: ra.won ? C.green : C.red }}>{quick ? QUICK[k].label : END_LABEL[ra.end]}{who ? `・${nameOf(who)}` : ""}</span>
-              <span style={{ color: C.muted }}>{on ? "收起" : "改"}</span>
-            </button>
+            <div className="flex items-center">
+              <button onClick={() => onStar(i)} aria-pressed={!!ra.star} aria-label={`標記第 ${i + 1} 球`}
+                style={{ ...btn, border: "none", padding: 0, width: 44, height: 44, fontSize: 24, lineHeight: 1, color: ra.star ? "#D9A621" : C.muted }}>{ra.star ? "★" : "☆"}</button>
+              <button disabled={busy} onClick={() => go(i)} aria-expanded={on} aria-label={`改第 ${i + 1} 球`} className="flex items-center gap-2"
+                style={{ ...btn, flex: 1, minWidth: 0, border: "none", textAlign: "left", minHeight: 44, opacity: busy ? 0.5 : 1 }}>
+                <span style={{ color: C.muted, minWidth: 48 }}>第 {i + 1} 球</span>
+                <b style={{ minWidth: 48 }}>{a}：{b}</b>
+                <span style={{ flex: 1, fontWeight: 700, color: ra.won ? C.green : C.red }}>{quick ? QUICK[k].label : END_LABEL[ra.end]}{who ? `・${nameOf(who)}` : ""}</span>
+                <span style={{ color: C.muted }}>{on ? "收起" : "改"}</span>
+              </button>
+            </div>
             {on && (
               <div style={{ padding: "4px 10px 12px", display: "grid", gap: 10 }}>
                 <div style={{ fontSize: 13, fontWeight: 700 }}>這一球是</div>

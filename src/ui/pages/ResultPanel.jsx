@@ -8,7 +8,7 @@ const TILES = [
   ["usKill", C.green], ["oppMiss", C.green], ["usGift", C.red], ["themKill", C.red],
 ];
 
-export function ResultPanel({ sets, onWho }) {
+export function ResultPanel({ sets, onWho, onStar }) {
   const [only, setOnly] = useState(null);
   const [open, setOpen] = useState(null);
   const use = only === null ? sets : sets.filter((x) => x._i === only);
@@ -23,6 +23,7 @@ export function ResultPanel({ sets, onWho }) {
   const s = summaryOf(rows);
   const names = Object.assign({}, ...sets.map((x) => x.names || {}));
   const nameOf = (id) => (id === "__none" || !id ? "不確定" : id === TEAM ? "全隊" : id === "__libero" ? "自由球員" : names[id] || "已離隊");
+  const stars = rows.flatMap((ra, i) => (ra.star ? [i] : []));
   const unsure = s.groups.usUnsure.length + s.groups.themUnsure.length;
   const most = Math.max(1, ...TILES.map(([k]) => s.groups[k].length));
   const people = Object.entries(s.players).sort(([a, x], [b, y]) =>
@@ -70,6 +71,12 @@ export function ResultPanel({ sets, onWho }) {
         </button>
       )}
 
+      {stars.length > 0 && (
+        <button onClick={() => toggle("star", stars)} aria-pressed={!!open && open.key === "star"} style={{ ...btn, marginTop: 8, marginLeft: unsure > 0 ? 6 : 0, fontWeight: 700 }}>
+          <span style={{ color: "#D9A621" }}>★</span> 標記的球：{stars.length} 球
+        </button>
+      )}
+
       {open && open.list.length > 0 && (
         <div style={{ marginTop: 12, padding: 12, borderRadius: 10, background: C.paper }}>
           <div style={{ fontWeight: 800, marginBottom: 4 }}>這 {open.list.length} 球</div>
@@ -79,6 +86,8 @@ export function ResultPanel({ sets, onWho }) {
             const canFix = ra._set.input !== "draw" && QUICK[g].ask;
             return (
               <div key={`${ra._set._i}-${ra._ri}`} className="flex items-center gap-2 flex-wrap" style={{ fontSize: 13, padding: "5px 0", borderTop: `1px solid ${C.edge}` }}>
+                <button onClick={() => onStar(ra._set._i, ra._ri)} aria-pressed={!!ra.star} aria-label={`標記第 ${ra._set.setNo} 局第 ${ra._ri + 1} 球`}
+                  style={{ ...btn, border: "none", background: "none", padding: "2px 6px", fontSize: 20, lineHeight: 1, color: ra.star ? "#D9A621" : C.muted }}>{ra.star ? "★" : "☆"}</button>
                 <span>第 {ra._set.setNo} 局第 {ra._ri + 1} 球</span>
                 <b>{ra._us}：{ra._them}</b>
                 <span>第 {ra.rot + 1} 輪</span>
@@ -105,8 +114,8 @@ export function ResultPanel({ sets, onWho }) {
             <thead>
               <tr style={{ color: C.muted, fontSize: 12 }}>
                 <th style={{ textAlign: "left", padding: "6px 0" }}>名字</th>
-                <th style={{ textAlign: "right" }}>打下</th><th style={{ textAlign: "right" }}>送掉</th>
-                <th style={{ textAlign: "right" }}>打下減送掉</th><th style={{ textAlign: "right" }}>被打下</th>
+                <th style={{ textAlign: "right" }}>打下</th><th style={{ textAlign: "right" }}>能改</th>
+                <th style={{ textAlign: "right" }}>打下減能改</th><th style={{ textAlign: "right" }}>難球</th>
               </tr>
             </thead>
             <tbody>
@@ -122,7 +131,7 @@ export function ResultPanel({ sets, onWho }) {
           </table>
         </div>
       )}
-      <div style={{ ...hint, marginTop: 4 }}>「被打下」是對方打下來、球落在這個人那裡，不算這個人失誤。</div>
+      <div style={{ ...hint, marginTop: 4 }}>「難球」是對方打下來、球落在這個人那裡，不算這個人失誤。</div>
 
       <div style={{ ...title, fontSize: 15, marginTop: 18, marginBottom: 6 }}>每一輪</div>
       <div style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(auto-fit, minmax(92px, 1fr))" }}>

@@ -7,7 +7,7 @@ import { PersonSkills } from "./PersonSkills.jsx";
 
 const head = { ...title, fontSize: 15, marginTop: 20, marginBottom: 8 };
 const box = { background: C.paper, borderRadius: 10, padding: "8px 10px" };
-const COLS = [["sets", "局數"], ["kill", "打下"], ["gift", "送掉"], ["net", "打下減送掉"], ["lost", "被打下"]];
+const COLS = [["sets", "局數"], ["kill", "打下"], ["gift", "能改"], ["net", "打下減能改"], ["lost", "難球"]];
 
 export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy, onPatch, onRemove, onItem }) {
   const [editing, setEditing] = useState(false);
@@ -96,7 +96,7 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy,
             ))}
           </div>
           <div style={{ ...hint, marginTop: 6 }}>
-            「打下減送掉」在有上場的 {played.length} 人裡排第 {rank}。「被打下」是對方打下來、球落在這個人那裡，不算失誤。
+            「打下減能改」在有上場的 {played.length} 人裡排第 {rank}。「難球」是對方打下來、球落在這個人那裡，不算失誤。
           </div>
           <div style={head}>比賽記錄</div>
           <div style={{ overflowX: "auto" }}>

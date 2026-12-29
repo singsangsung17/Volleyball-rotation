@@ -48,7 +48,7 @@ describe("每個項目的算法", () => {
     expect(settingOf("a", [{ ...quick, setters: undefined }]).setters).toEqual([]);
   });
 
-  it("穩定度：送掉少的在前面，一樣多就同名次", () => {
+  it("穩定度：能改少的在前面，一樣多就同名次", () => {
     const list = steadyRank(["a", "b", "c", "z"].map((id) => ({ id })), sets);
     expect(list.map((x) => [x.id, x.gift, x.rank])).toEqual([["c", 0, 1], ["b", 1, 2], ["a", 2, 3]]);
   });

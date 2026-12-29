@@ -4,10 +4,10 @@ export const TEAM = "__team";
 
 export const QUICK = {
   usKill: { won: true, label: "我們打下的", ask: "誰打下的？" },
-  oppMiss: { won: true, label: "對方送的", ask: null },
+  oppMiss: { won: true, label: "撿到", ask: null },
   usUnsure: { won: true, label: "不知道怎麼得的", ask: null },
-  usGift: { won: false, label: "我們送的", ask: "誰失誤？" },
-  themKill: { won: false, label: "被打下的", ask: "在誰那裡丟的？" },
+  usGift: { won: false, label: "我們能改", ask: "誰失誤？" },
+  themKill: { won: false, label: "難球", ask: "在誰那裡丟的？" },
   themUnsure: { won: false, label: "不知道怎麼丟的", ask: null },
 };
 export const QUICK_WIN = ["usKill", "oppMiss", "usUnsure"];
@@ -83,6 +83,19 @@ export const changeRally = (m, i, patch, serverAt) => rebuild(m, m.rallies.map((
   else next.who = ra.who && !(ra.who === TEAM && patch.end !== "usGift") ? ra.who : null;
   return next;
 }), serverAt);
+
+export const starRally = (rallies, i) => rallies.map((ra, j) => {
+  if (j !== i) return ra;
+  const next = { ...ra, star: true };
+  if (ra.star) delete next.star;
+  return next;
+});
+export const keepStars = (back, now) => ({
+  ...back, rallies: back.rallies.map((ra, i) => {
+    const same = now.rallies[i];
+    return same && same.at === ra.at && same.end === ra.end && !same.star !== !ra.star ? starRally([ra], 0)[0] : ra;
+  }),
+});
 
 export const dropRally = (m, i, serverAt) => rebuild(m, m.rallies.filter((_, j) => j !== i), serverAt);
 
@@ -163,10 +176,10 @@ export const conclusionOf = (s) => {
   const known = lost - themUnsure.length;
   if (known * 2 < lost) return `失 ${lost} 分，超過一半不知道怎麼丟的，還看不出原因。`;
   const main = usGift.length === themKill.length
-    ? `自己送的和被打下的一樣多，各 ${usGift.length} 分。`
+    ? `我們能改的和難球一樣多，各 ${usGift.length} 分。`
     : usGift.length > themKill.length
-      ? `失分最多的是自己送的：失 ${lost} 分，其中 ${usGift.length} 分是自己送的。`
-      : `失分最多的是被打下的：失 ${lost} 分，其中 ${themKill.length} 分是被打下的。`;
+      ? `失分最多的是我們能改的：失 ${lost} 分，其中 ${usGift.length} 分是我們能改的。`
+      : `失分最多的是難球：失 ${lost} 分，其中 ${themKill.length} 分是難球。`;
   const gap = s.rots.map((r, i) => ({ r: i + 1, d: r.lost - r.won })).sort((a, b) => b.d - a.d)[0];
   return gap.d > 0 ? `${main}第 ${gap.r} 輪輸最多，淨輸 ${gap.d} 分。` : main;
 };

@@ -7,7 +7,7 @@
 export const END_LABEL = {
   ace: "Ace", oppMiss: "對方失誤", atkPoint: "攻擊得分", blockPoint: "攔網得分",
   serveMiss: "發球失誤", recvMiss: "接發失誤", defMiss: "防守失誤", atkMiss: "攻擊失誤",
-  usKill: "我們打下的", usUnsure: "不知道怎麼得的", usGift: "我們送的", themKill: "被打下的", themUnsure: "不知道怎麼丟的",
+  usKill: "我們打下的", usUnsure: "不知道怎麼得的", usGift: "我們能改", themKill: "難球", themUnsure: "不知道怎麼丟的",
   blockOut: "攔網出界", blockMiss: "攔網失分", netTouch: "觸網", overLine: "越界",
 };
 export const WIN_ENDS = ["ace", "oppMiss", "atkPoint", "blockPoint"];

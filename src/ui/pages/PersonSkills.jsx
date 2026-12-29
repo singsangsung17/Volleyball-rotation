@@ -79,7 +79,7 @@ export function PersonSkills({ e, roster, sets, levelOf, onPatch, onItem }) {
           <li key={x.id} className="flex items-center gap-2" style={{ padding: "6px 8px", borderRadius: 8, fontSize: 14, background: x.id === e.id ? C.edge : "none" }}>
             <span style={{ width: 24, color: C.muted }}>{x.rank}</span>
             <b style={{ flex: 1 }}>{nameOf(x.id)}</b>
-            <span>送掉 {x.gift} 顆<span style={{ color: C.muted }}>・{x.sets} 局</span></span>
+            <span>能改 {x.gift} 顆<span style={{ color: C.muted }}>・{x.sets} 局</span></span>
           </li>
         ))}
       </ol>

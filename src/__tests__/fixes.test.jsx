@@ -127,15 +127,15 @@ describe("完整測試找到的問題", () => {
     expect(screen.queryByRole("button", { name: "全隊" })).toBe(null);
     press("乙");
     press("不確定，下一球");
-    press("我們送的");
+    press("我們能改");
     press("全隊");
     expect(screen.getByRole("status").textContent).toBe("✓ 記到了：全隊");
     press("不確定，下一球");
-    press("對方送的");
+    press("撿到");
     press("沒有接發或不確定，下一球");
     expect(score()).toBe("2：1");
     press("改第 1 球");
-    fireEvent.click(screen.getAllByRole("button", { name: "被打下的" }).slice(-1)[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: "難球" }).slice(-1)[0]);
     expect(score()).toBe("1：2");
     await flush(900);
     expect(saved().match.rallies.map((r) => [r.end, r.who, r.serving, r.rot])).toEqual([
@@ -148,7 +148,7 @@ describe("完整測試找到的問題", () => {
     expect(score()).toBe("0：2");
     press("改第 2 球");
     press("後面漏記一球");
-    fireEvent.click(within(screen.getByRole("group", { name: "補一球" })).getByRole("button", { name: "對方送的" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "補一球" })).getByRole("button", { name: "撿到" }));
     expect(score()).toBe("1：2");
     press("刪掉這一球");
     press("確定刪掉");
@@ -163,7 +163,7 @@ describe("完整測試找到的問題", () => {
     finish();
     press("打開第 1 局來改");
     expect(score()).toBe("1：0");
-    press("對方送的");
+    press("撿到");
     press("不確定，下一球");
     finish();
     await flush(900);
@@ -201,5 +201,27 @@ describe("完整測試找到的問題", () => {
     expect(saved().match.video).toBe("https://youtu.be/aaaaaaaaaa1");
     delete window.YT;
     vi.unstubAllGlobals();
+  });
+
+  it("星星：剛才那一球和前面的球都能標記，按上一步不會不見，看結果找得到", async () => {
+    await startSet();
+    press("撿到");
+    press("不確定，下一球");
+    press(/標記剛才這一球/);
+    expect(button("標記第 1 球").getAttribute("aria-pressed")).toBe("true");
+    press("撿到");
+    press("不確定，下一球");
+    press("撿到");
+    press("標記第 2 球");
+    press(/上一步/);
+    await flush(900);
+    expect(saved().match.rallies.map((r) => !!r.star)).toEqual([true, true]);
+    press("標記第 1 球");
+    finish();
+    press("★ 標記的球：1 球");
+    expect(screen.getByText("第 1 局第 2 球")).toBeTruthy();
+    press("標記第 1 局第 2 球");
+    await flush(900);
+    expect(saved().sets[0].rallies.some((r) => r.star)).toBe(false);
   });
 });

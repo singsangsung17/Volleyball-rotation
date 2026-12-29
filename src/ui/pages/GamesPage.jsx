@@ -113,7 +113,7 @@ function StartSet({ game, sets, team, onStart, onLineup }) {
   );
 }
 
-export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreate, onPatch, onRemove, onStart, onResume, onLineup, onRemoveSet, onWho, onImport, onReopen, canReopen }) {
+export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreate, onPatch, onRemove, onStart, onResume, onLineup, onRemoveSet, onWho, onStar, onImport, onReopen, canReopen }) {
   const [creating, setCreating] = useState(false);
   const [importing, setImporting] = useState(false);
   const [told, setTold] = useState(null);
@@ -171,7 +171,7 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
             {isLive && <button onClick={onResume} style={primary}>繼續記</button>}
           </div>
         ) : <StartSet key={`${game.id}-${list.length}`} game={game} sets={sets} team={team} onStart={onStart} onLineup={onLineup} />}
-        <ResultPanel sets={list} onWho={onWho} />
+        <ResultPanel sets={list} onWho={onWho} onStar={onStar} />
       </div>
     );
   }

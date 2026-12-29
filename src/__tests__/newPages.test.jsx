@@ -112,11 +112,11 @@ describe("看人、看項目、看位置", () => {
   it("看項目照比賽數據排，沒有數據的在後面，沒有算法的說清楚；看位置跟著用", async () => {
     await startSet();
     for (const [name, how] of [["甲", "直接得分"], ["甲", "破壞一傳"]]) { press("我們打下的"); press(name); press(how); }
-    press("我們送的");
+    press("我們能改");
     press("甲");
     press("發球失誤");
     for (const [name, how] of [["乙", "到位"], ["丙", "不到位"], ["丁", "沒接起來"]]) {
-      press("被打下的");
+      press("難球");
       press("乙");
       fireEvent.click(within(screen.getByRole("group", { name: `${name}接發` })).getByRole("button", { name: how }));
     }
@@ -170,9 +170,9 @@ describe("看人、看項目、看位置", () => {
     press("甲");
     press("我們打下的");
     press("甲");
-    press("我們送的");
+    press("我們能改");
     press("甲");
-    press("被打下的");
+    press("難球");
     press("乙");
     press("結束並存檔");
     press("還沒打完，確定結束");
@@ -186,8 +186,8 @@ describe("看人、看項目、看位置", () => {
     person("庚");
     expect(screen.getByText(/還沒有比賽記錄/)).toBeTruthy();
     const rank = [...screen.getByRole("list", { name: "比賽穩定度排名", hidden: true }).children].map((x) => x.textContent);
-    expect(rank[0]).toContain("乙送掉 0 顆");
-    expect(rank[5]).toContain("6甲送掉 1 顆");
+    expect(rank[0]).toContain("乙能改 0 顆");
+    expect(rank[5]).toContain("6甲能改 1 顆");
     await flush(900);
     expect(saved().sets[0].setters).toHaveLength(6);
   });
@@ -198,7 +198,7 @@ describe("看人、看項目、看位置", () => {
     press("甲");
     expect(screen.queryByRole("button", { name: "發球失誤" })).toBe(null);
     press("破壞一傳");
-    press("我們送的");
+    press("我們能改");
     press("甲");
     expect(screen.queryByRole("button", { name: "直接得分" })).toBe(null);
     press("發球失誤");
@@ -209,7 +209,7 @@ describe("看人、看項目、看位置", () => {
     press(/上一步/);
     expect(screen.getByText("誰接發？接得怎麼樣？")).toBeTruthy();
     fireEvent.click(within(screen.getByRole("group", { name: "丙接發" })).getByRole("button", { name: "不到位" }));
-    press("對方送的");
+    press("撿到");
     press("不確定，下一球");
     await flush(900);
     expect(saved().match.rallies.map((r) => [r.first, r.firstBy])).toEqual([["good", undefined], ["miss", undefined], ["plain", saved().match.court[2]], ["none", undefined]]);
@@ -339,22 +339,22 @@ describe("按兩下記分", () => {
     expect(screen.getByText("誰打下的？")).toBeTruthy();
     press("甲");
     expect(score()).toBe("1：0");
-    press("我們送的");
+    press("我們能改");
     press("不在上面");
     press("庚");
-    press("被打下的");
+    press("難球");
     press("不確定");
-    press("對方送的");
+    press("撿到");
     expect(score()).toBe("2：2");
     press(/^← 上一步/);
     expect(score()).toBe("1：2");
     press("結束並存檔");
     press("還沒打完，確定結束");
-    expect(button("我們送的 1 分")).toBeTruthy();
-    expect(button("庚：我們送的 1 球")).toBeTruthy();
-    press("被打下的 1 分");
+    expect(button("我們能改 1 分")).toBeTruthy();
+    expect(button("庚：我們能改 1 球")).toBeTruthy();
+    press("難球 1 分");
     fireEvent.change(screen.getByLabelText("第 1 局第 3 球是誰"), { target: { value: screen.getByRole("option", { name: "乙" }).value } });
-    expect(button("乙：被打下的 1 球")).toBeTruthy();
+    expect(button("乙：難球 1 球")).toBeTruthy();
     await flush(900);
     const d = saved();
     expect(d.games).toHaveLength(1);
@@ -365,7 +365,7 @@ describe("按兩下記分", () => {
   it("沒點名字可以直接記下一球，重新打開接得上", async () => {
     await startSet();
     press("我們打下的");
-    press("對方送的");
+    press("撿到");
     await flush(900);
     cleanup();
     await openApp();
@@ -374,9 +374,9 @@ describe("按兩下記分", () => {
 
   it("打到 25 分就停，存起來後局數是 1：0", async () => {
     await startSet();
-    for (let i = 0; i < 25; i++) press("對方送的");
+    for (let i = 0; i < 25; i++) press("撿到");
     expect(score()).toBe("25：0");
-    expect(button("對方送的").disabled).toBe(true);
+    expect(button("撿到").disabled).toBe(true);
     press("存起來，看結果");
     expect(screen.getByLabelText("局數").textContent).toBe("1：0");
   });
