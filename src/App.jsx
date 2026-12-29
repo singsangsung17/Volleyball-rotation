@@ -1110,7 +1110,7 @@ export default function RotationBoard() {
               {pickSet && (
                 <div className="flex items-center gap-1 flex-wrap mb-2" style={{ fontSize: 11 }}>
                   <span style={{ color: C.muted }}>最多顯示：</span>
-                  {[5, 10, 15, 20].map((n) => (
+                  {[5, 10, 15, 20, 40].map((n) => (
                     <button key={n} onClick={() => patchTeam((t) => ({ ...t, pickLimit: n }))} aria-pressed={pickLimit === n}
                       style={{ ...btn, padding: "3px 9px", background: pickLimit === n ? C.ink : C.panel, color: pickLimit === n ? C.paper : C.ink }}>
                       {n} 人

@@ -40,7 +40,7 @@ export const DEFAULT_TEAMS = [{
 export const newPlayer = (fields = {}) => ({
   id: uid("m"), name: "", role: "", wish1: "", wish2: "", number: null, height: null, reach: null, jump: null, flex: null, sprint: null, hand: "", ...fields,
 });
-export const ROSTER_LIMIT = 20;
+export const ROSTER_LIMIT = 40;
 export const splitNames = (text, roster) => {
   const all = text.split(/[\s,、，\n]+/).filter(Boolean);
   const names = all.filter((n, i) => all.indexOf(n) === i);
