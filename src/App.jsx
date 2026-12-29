@@ -189,7 +189,7 @@ export default function RotationBoard() {
   const isCaptain = !inShared || shared.me.role === "captain";
   const nameBy = (id) => (shared.people.find((p) => p.id === id) || {}).name || "隊友";
   const may = (kind, id) => !inShared || share.mayEdit(kind, id);
-  const refuse = (kind, id) => setRefused(`這${kind === "set" ? "一局" : "場比賽"}是${nameBy((shared.meta[`${kind}:${id}`] || {}).by)}記的，只有記的人和隊長能改。`);
+  const refuse = (kind, id) => setRefused(`這${kind === "set" ? "一局" : "場比賽"}是${nameBy((shared.meta[`${kind}:${id}`] || {}).by)}記的，只有記的人和管理員能改。`);
   const guard = (kind, id, run) => { if (may(kind, id)) { setRefused(null); run(); } else refuse(kind, id); };
   const guardSet = (idx, run) => guard("set", setId(sets[idx]), run);
   const readyRef = useRef(false); // 初始載入完成前不啟動自動儲存，避免用預設值蓋掉存檔
@@ -957,9 +957,9 @@ export default function RotationBoard() {
           {inShared && (
             <div role="note" className="flex items-center gap-2 flex-wrap" style={{ marginTop: 10, padding: 10, borderRadius: 10, background: C.paper, fontSize: 13 }}>
               <span style={{ flex: 1, minWidth: 180 }}>
-                {isCaptain ? "你排的陣容會更新給全隊看。" : shared.own ? "這是你自己試排的，只有你看得到。" : "這是隊長排的陣容。你可以改來試試看，改了只有你看得到。"}
+                {isCaptain ? "你排的陣容會更新給全隊看。" : shared.own ? "這是你自己試排的，只有你看得到。" : "這是管理員排的陣容。你可以改來試試看，改了只有你看得到。"}
               </span>
-              {!isCaptain && shared.own && <button onClick={() => share.useOfficial()} style={btn}>換回隊長排的</button>}
+              {!isCaptain && shared.own && <button onClick={() => share.useOfficial()} style={btn}>換回管理員排的</button>}
             </div>
           )}
           {!team.mode && (

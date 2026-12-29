@@ -70,7 +70,7 @@ export class ShareService {
 
   async captainOf(cx, token) {
     const me = await this.memberOf(cx, token);
-    if (me.role !== "captain") throw new ShareError(403, "只有隊長可以做這件事");
+    if (me.role !== "captain") throw new ShareError(403, "只有管理員可以做這件事");
     return me;
   }
 
@@ -90,7 +90,7 @@ export class ShareService {
     await this.prepare(SHARE_TABLES);
     return this.tx(async (cx) => {
       const [[had]] = await cx.query("SELECT id FROM shared_team WHERE id = ?", [team.id]);
-      if (had) throw new ShareError(409, "這支隊伍已經開始共用了，請用「找回隊長身分」");
+      if (had) throw new ShareError(409, "這支隊伍已經開始共用了，請用「找回管理員身分」");
       await cx.query("INSERT INTO shared_team SET ?", { id: team.id, name: String(team.name || "").slice(0, 255), seq: 0, created_at: this.now() });
       return { token: (await this.addMember(cx, team.id, { name, role: "captain" }, this.now())).token };
     });

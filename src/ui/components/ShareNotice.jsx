@@ -12,7 +12,7 @@ export function ShareNotice({ shared, refused, onSeen, onManage }) {
       {shared.status === "offline" && <div role="status" style={amber}>連不上共用的資料庫。先照常記，資料存在這台裝置，連上會自動補存。</div>}
       {shared.status === "revoked" && (
         <div role="alert" className="flex items-center gap-2 flex-wrap" style={amber}>
-          <span style={{ flex: 1, minWidth: 180 }}>你的連結已經不能用了，之後記的只會存在這台裝置。要再一起更新，請隊長傳新的連結給你。</span>
+          <span style={{ flex: 1, minWidth: 180 }}>你的連結已經不能用了，之後記的只會存在這台裝置。要再一起更新，請管理員傳新的連結給你。</span>
           <button onClick={() => share.leave()} style={btn}>知道了</button>
         </div>
       )}
@@ -42,7 +42,7 @@ export function JoinCard({ token, shared, disabled, onDone }) {
     let live = true;
     share.who(token).then((res) => {
       if (!live) return;
-      if (res.ok) { setWho(res.data); setBad(null); } else setBad(res.status === 401 ? "這條連結已經不能用了，請隊長再傳一條新的。" : res.error);
+      if (res.ok) { setWho(res.data); setBad(null); } else setBad(res.status === 401 ? "這條連結已經不能用了，請管理員再傳一條新的。" : res.error);
     });
     return () => { live = false; };
   }, [token, turn]);

@@ -66,8 +66,8 @@ describe.skipIf(!URL_DB)("大家一起更新（真的資料庫）", () => {
   afterAll(async () => { server?.close(); await db?.pool.end(); });
 
   it("開通碼不對就不能開始；對了才建立", async () => {
-    expect((await cap.share.start({ code: "wrong-code-0123456", name: "隊長", team: TEAM })).status).toBe(403);
-    expect((await cap.share.start({ code: CODE, name: "隊長", team: { id: TEAM.id, name: TEAM.name } })).ok).toBe(true);
+    expect((await cap.share.start({ code: "wrong-code-0123456", name: "管理員", team: TEAM })).status).toBe(403);
+    expect((await cap.share.start({ code: CODE, name: "管理員", team: { id: TEAM.id, name: TEAM.name } })).ok).toBe(true);
     expect(cap.share.get().me.role).toBe("captain");
     expect((await a.share.start({ code: CODE, name: "別人", team: { id: TEAM.id, name: "x" } })).status).toBe(409);
   }, 60000);
@@ -98,10 +98,10 @@ describe.skipIf(!URL_DB)("大家一起更新（真的資料庫）", () => {
     [cap, a, b].forEach((d) => expect(d.state.sets.map((x) => x.us).sort()).toEqual([21, 22, 25]));
     const { meta, people } = cap.share.get();
     const by = (k) => people.find((p) => p.id === meta[k].by).name;
-    expect([by("set:g1|1"), by("set:g1|100"), by("set:g1|200")]).toEqual(["隊長", "甲", "乙"]);
+    expect([by("set:g1|1"), by("set:g1|100"), by("set:g1|200")]).toEqual(["管理員", "甲", "乙"]);
   });
 
-  it("隊員改不了別人記的，會變回原本的；隊長可以改，舊的留一份", async () => {
+  it("隊員改不了別人記的，會變回原本的；管理員可以改，舊的留一份", async () => {
     expect(b.share.mayEdit("set", "g1|100")).toBe(false);
     await b.set({ sets: b.state.sets.map((x) => (x.startedAt === 100 ? { ...x, us: 99 } : x)) });
     expect(b.state.sets.find((x) => x.startedAt === 100).us).toBe(21);
@@ -127,7 +127,7 @@ describe.skipIf(!URL_DB)("大家一起更新（真的資料庫）", () => {
     expect(b.state.sets.filter((x) => x.startedAt === 300)).toHaveLength(1);
   });
 
-  it("隊員自己排的不影響別人，隊長改了也不會蓋掉，可以換回來", async () => {
+  it("隊員自己排的不影響別人，管理員改了也不會蓋掉，可以換回來", async () => {
     const mine = { ...a.state.teams[0], court: ["p2", "p1", null, null, null, null] };
     await a.set({ teams: [mine] });
     expect(a.share.get().own).toBe(true);
@@ -171,12 +171,12 @@ describe.skipIf(!URL_DB)("大家一起更新（真的資料庫）", () => {
     expect(b.state.sets.some((x) => x.startedAt === 500)).toBe(false);
   });
 
-  it("隊長換手機，用開通碼找回來", async () => {
+  it("管理員換手機，用開通碼找回來", async () => {
     const phone = device(net);
     expect((await phone.share.teams("nope-nope-nope-nope")).ok).toBe(false);
     const { data } = await phone.share.teams(CODE);
     expect(data.teams.some((t) => t.id === TEAM.id)).toBe(true);
-    await phone.share.recover({ code: CODE, name: "隊長", teamId: TEAM.id });
+    await phone.share.recover({ code: CODE, name: "管理員", teamId: TEAM.id });
     expect(phone.state.sets).toHaveLength(5);
     expect(JSON.stringify(phone.state)).toContain("秘密二");
     const rows = await db.pool.query("SELECT token_hash FROM shared_member WHERE team_id = ?", [TEAM.id]);

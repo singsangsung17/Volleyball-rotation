@@ -58,11 +58,11 @@ function Begin({ teams }) {
   return (
     <div style={box}>
       <div style={title}>大家一起更新</div>
-      <div style={{ ...hint, marginTop: 4 }}>隊長開啟後，傳一條專屬連結給每個隊友。大家記的比賽會自動合在一起，寫上是誰記的。</div>
+      <div style={{ ...hint, marginTop: 4 }}>管理員開啟後，傳一條專屬連結給每個隊友。大家記的比賽會自動合在一起，寫上是誰記的。</div>
       {!mode ? (
         <div className="flex gap-2 flex-wrap" style={{ marginTop: 10 }}>
-          <button onClick={() => open("new")} disabled={!teams.length} style={{ ...primary, opacity: teams.length ? 1 : 0.4 }}>我是隊長，開始共用</button>
-          <button onClick={() => open("back")} style={btn}>找回隊長身分</button>
+          <button onClick={() => open("new")} disabled={!teams.length} style={{ ...primary, opacity: teams.length ? 1 : 0.4 }}>我來管理，開始共用</button>
+          <button onClick={() => open("back")} style={btn}>找回管理員身分</button>
         </div>
       ) : (
         <form onSubmit={run} noValidate style={{ marginTop: 12, display: "grid", gap: 10 }}>
@@ -79,7 +79,7 @@ function Begin({ teams }) {
               </Field>
               {mode === "new" && (
                 <div style={{ ...hint, background: C.paper, borderRadius: 10, padding: 10 }}>
-                  這一隊的名單、陣容和比賽會存到網路上的資料庫，拿到連結的人看得到。身高這類數值、志願和一句話，只有本人、隊長和教練看得到。開始前先跟隊友說一聲。
+                  這一隊的名單、陣容和比賽會存到網路上的資料庫，拿到連結的人看得到。身高這類數值、志願和一句話，只有本人、管理員和教練看得到。開始前先跟隊友說一聲。
                 </div>
               )}
             </>

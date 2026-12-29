@@ -16,7 +16,7 @@ const listOf = (items) => Object.entries(items).map(([key, body]) => ({ key, bod
 const where = { teamId: "t1", teamName: "測試隊" };
 
 describe("分享的資料：拆開和合回去", () => {
-  it("隊長傳出去再收回來，內容一樣", () => {
+  it("管理員傳出去再收回來，內容一樣", () => {
     const items = toItems(state(), "t1", captain);
     const list = listOf(items);
     const next = { match: null, teams: putTeams([], list, where), sets: putSets([], list, where), games: putGames([], list, where) };
@@ -80,13 +80,13 @@ describe("同一局有兩份", () => {
 describe("分享的權限（伺服器）", () => {
   const member = { id: "m2", role: "member", playerId: "p2" };
   const coach = { id: "m3", role: "coach", playerId: null };
-  it("身體數值只有本人、隊長、教練看得到", () => {
+  it("身體數值只有本人、管理員、教練看得到", () => {
     const it1 = { kind: "body", id: "p1" };
     expect([captain, coach, member].map((m) => canSee(m, it1))).toEqual([true, true, false]);
     expect(canSee(member, { kind: "body", id: "p2" })).toBe(true);
     expect(canSee({ ...member, playerId: null }, it1)).toBe(false);
   });
-  it("名單、陣容只有隊長能改；比賽只有記的人和隊長能改", () => {
+  it("名單、陣容只有管理員能改；比賽只有記的人和管理員能改", () => {
     ["roster", "body", "lineup"].forEach((kind) => {
       expect([captain, coach, member].map((m) => canWrite(m, { kind, id: "x" }))).toEqual([true, false, false]);
     });

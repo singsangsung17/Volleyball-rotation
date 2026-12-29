@@ -49,7 +49,7 @@ export function PlayersPage({ roster, sets, games, keepWhy, locked = false, seeO
           <div style={title}>球員<span style={{ ...hint, fontWeight: 400, marginLeft: 8 }}>{roster.length} 人</span></div>
           <button onClick={onNext} style={primary}>下一步：排陣容</button>
         </div>
-        {locked && <div style={{ ...hint, marginBottom: 12 }}>名單由隊長改。{seeOnly && "身體數值和個人數據，只有本人、隊長和教練看得到。"}</div>}
+        {locked && <div style={{ ...hint, marginBottom: 12 }}>名單由管理員改。{seeOnly && "身體數值和個人數據，只有本人、管理員和教練看得到。"}</div>}
         <div className="flex gap-1" style={{ marginBottom: 14 }}>
           {VIEWS.filter(([k]) => !seeOnly || k === "person").map(([k, l]) => (
             <button key={k} onClick={() => setView(k)} aria-pressed={view === k} style={{ ...pick(view === k), flex: 1, fontSize: 15 }}>{l}</button>
