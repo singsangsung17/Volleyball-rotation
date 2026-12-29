@@ -3,7 +3,8 @@ import { C } from "../../foundation/constants.js";
 import { share } from "../../data/share.js";
 import { btn, primary, field, title, hint } from "../theme.js";
 import { Field } from "../components/Field.jsx";
-import { ROLE_NAME, linkOf } from "../invite.js";
+import { ROLE_NAME, isTrial, linkOf } from "../invite.js";
+import { AllLinks } from "./AllLinks.jsx";
 
 const box = { marginTop: 16, paddingTop: 14, borderTop: `1px solid ${C.edge}` };
 const red = { color: C.red, fontSize: 13, fontWeight: 700, marginTop: 8 };
@@ -123,6 +124,7 @@ function LinkBox({ made, onClose }) {
 
 function Manage({ shared, roster }) {
   const [made, setMade] = useState(null);
+  const [links, setLinks] = useState([]);
   const [bad, setBad] = useState(null);
   const [busy, setBusy] = useState(false);
   const [coach, setCoach] = useState("");
@@ -139,16 +141,19 @@ function Manage({ shared, roster }) {
     setMade(res.data.token ? { name, token: res.data.token } : null);
     return true;
   };
+  const replace = async (p, job) => { if (await run(p.name, job)) setLinks((L) => L.filter((x) => x.key !== p.id)); };
   const twice = (key, job) => () => { if (armed === key) { setArmed(null); job(); } else setArmed(key); };
   const hot = (key) => ({ ...btn, padding: "5px 9px", ...(armed === key ? { background: C.red, color: "#fff" } : {}) });
   return (
     <>
       {bad && <div role="alert" style={red}>{bad}</div>}
       {made && <LinkBox key={made.token} made={made} onClose={() => setMade(null)} />}
+      {isTrial() && <div role="alert" style={{ ...red, lineHeight: 1.7 }}>這裡是試用網址，要登入 Vercel 才看得到。在這裡產生的連結，隊友打不開。要傳給大家的，請到正式網址產生。</div>}
+      <AllLinks rest={rest} waiting={people.filter((p) => p.role !== "captain" && !p.joined)} teamName={shared.team.name} made={links} setMade={setLinks} disabled={busy} onBusy={setBusy} />
       <div style={{ fontWeight: 800, marginTop: 14 }}>還沒有連結的球員</div>
       {rest.length === 0 ? <div style={hint}>名單上的人都有連結了。</div> : (
         <>
-          <div style={hint}>點名字，產生那個人的連結。</div>
+          <div style={hint}>只要一個人的，點名字就好。</div>
           <div className="flex gap-1 flex-wrap" style={{ marginTop: 6 }}>
             {rest.map((e) => (
               <button key={e.id} disabled={busy} onClick={() => run(e.name, () => share.invite({ name: e.name, role: "member", playerId: e.id }))} style={btn}>{e.name}</button>
@@ -168,10 +173,10 @@ function Manage({ shared, roster }) {
           <span style={{ flex: 1, minWidth: 110 }}><b>{p.name}</b> <span style={hint}>{ROLE_NAME[p.role]}・{p.id === shared.me.id ? "這台裝置" : p.joined ? "已加入" : "還沒打開連結"}</span></span>
           {p.id !== shared.me.id && (
             <>
-              <button disabled={busy} aria-label={`給${p.name}換一條新連結`} onClick={twice(`n${p.id}`, () => run(p.name, () => share.relink(p.id)))} style={hot(`n${p.id}`)}>
+              <button disabled={busy} aria-label={`給${p.name}換一條新連結`} onClick={twice(`n${p.id}`, () => replace(p, () => share.relink(p.id)))} style={hot(`n${p.id}`)}>
                 {armed === `n${p.id}` ? "舊的會不能用，確定" : "換新連結"}
               </button>
-              <button disabled={busy} aria-label={`作廢${p.name}的連結`} onClick={twice(`x${p.id}`, () => run(p.name, () => share.revoke(p.id)))} style={hot(`x${p.id}`)}>
+              <button disabled={busy} aria-label={`作廢${p.name}的連結`} onClick={twice(`x${p.id}`, () => replace(p, () => share.revoke(p.id)))} style={hot(`x${p.id}`)}>
                 {armed === `x${p.id}` ? "確定作廢" : "作廢"}
               </button>
             </>

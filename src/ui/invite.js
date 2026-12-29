@@ -6,3 +6,5 @@ export const readInvite = () => {
 };
 
 export const linkOf = (token) => `${window.location.origin}/?openExternalBrowser=1#join=${token}`;
+
+export const isTrial = (host = window.location.hostname) => /-git-.+\.vercel\.app$/.test(host);

@@ -116,7 +116,7 @@ export class ShareService {
   async hello(token) {
     return this.tx(async (cx) => {
       const me = await this.memberOf(cx, token);
-      return { me: { id: me.id, name: me.name, role: me.role }, team: { id: me.teamId, name: me.teamName } };
+      return { me: { id: me.id, name: me.name, role: me.role, joined: !!me.joinedAt }, team: { id: me.teamId, name: me.teamName } };
     });
   }
 
@@ -137,7 +137,7 @@ export class ShareService {
     return this.tx(async (cx) => {
       const me = await this.captainOf(cx, token);
       const next = newToken();
-      const [res] = await cx.query("UPDATE shared_member SET token_hash = ? WHERE id = ? AND team_id = ? AND revoked_at IS NULL", [sha(next), id, me.teamId]);
+      const [res] = await cx.query("UPDATE shared_member SET token_hash = ?, joined_at = NULL WHERE id = ? AND team_id = ? AND revoked_at IS NULL", [sha(next), id, me.teamId]);
       if (!res.affectedRows) throw new ShareError(404, "找不到這個人");
       return { id, token: next };
     });

@@ -77,7 +77,9 @@ describe.skipIf(!URL_DB)("大家一起更新（真的資料庫）", () => {
     links.b = (await cap.share.invite({ name: "乙", role: "member", playerId: "p2" })).data;
     links.c = (await cap.share.invite({ name: "教練", role: "coach" })).data;
     expect((await cap.share.invite({ name: "甲", role: "member", playerId: "p1" })).status).toBe(409);
+    expect((await a.share.who(links.a.token)).data.me.joined).toBe(false);
     expect((await a.share.join(links.a.token)).ok).toBe(true);
+    expect((await a.share.who(links.a.token)).data.me.joined).toBe(true);
     await b.share.join(links.b.token);
     const coach = device(net);
     await coach.share.join(links.c.token);
@@ -201,6 +203,7 @@ describe.skipIf(!URL_DB)("大家一起更新（真的資料庫）", () => {
     const old = links.b.token;
     const next = await cap.share.relink(links.b.id);
     expect((await b.share.who(old)).status).toBe(401);
+    expect((await b.share.who(next.data.token)).data.me.joined).toBe(false);
     expect((await b.share.join(next.data.token)).ok).toBe(true);
     await cap.share.revoke(links.b.id);
     await cap.set({ sets: [...cap.state.sets, oneSet(500, 27)] });
