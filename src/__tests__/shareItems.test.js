@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { toItems, putTeams, putSets, putGames, hashOf, splitKey, LINEUP, setId } from "../data/shareItems.js";
 import { canSee, canWrite, cleanBody, isChange } from "../../server/src/shareRules.js";
 import { countedSets, gameScore } from "../domain/match/game.js";
+import { settingsFrom, setupProblem, dbProblem } from "../../server/src/shareDb.js";
 import { newTeam, newPlayer } from "../domain/team/team.js";
 
 const team = () => ({
@@ -101,5 +102,24 @@ describe("分享的權限（伺服器）", () => {
   it("格式不對的資料不收", () => {
     expect(isChange({ kind: "set", id: "a", body: {} })).toBe(true);
     [{ kind: "secret", id: "a", body: {} }, { kind: "set", id: "", body: {} }, { kind: "set", id: "a", body: [] }, { kind: "set", id: "a" }, null].forEach((c) => expect(isChange(c)).toBe(false));
+  });
+});
+
+describe("線上資料庫的設定", () => {
+  const env = { TIDB_HOST: " 'db.example.com' ", TIDB_USER: "abc.root", TIDB_PASSWORD: "pw", SHARE_CODE: "0123456789abcdef" };
+  it("多貼了空白或引號也能用，資料庫名稱有預設", () => {
+    expect(settingsFrom(env)).toMatchObject({ host: "db.example.com", port: 4000, user: "abc.root", database: "volleyball" });
+    expect(settingsFrom({})).toBe(null);
+  });
+  it("少填或開通碼太短，會說是哪一個；完全沒設就不說", () => {
+    expect(setupProblem({}, 16)).toBe(null);
+    expect(setupProblem(env, 16)).toBe(null);
+    expect(setupProblem({ ...env, TIDB_USER: "" }, 16)).toContain("TIDB_USER");
+    expect(setupProblem({ ...env, SHARE_CODE: "short" }, 16)).toContain("太短");
+  });
+  it("連線失敗時說得出要檢查什麼，不會露出帳密", () => {
+    expect(dbProblem({ code: "ENOTFOUND" })).toContain("TIDB_HOST");
+    expect(dbProblem({ code: "ER_ACCESS_DENIED_ERROR", message: "abc.root" })).not.toContain("abc");
+    expect(dbProblem({ code: "X" })).toBe(null);
   });
 });

@@ -22,10 +22,11 @@ const isName = (v) => typeof v === "string" && v.trim().length > 0 && v.trim().l
 const isId = (v) => typeof v === "string" && v.length > 0 && v.length <= 64;
 
 export class ShareService {
-  constructor(pool, { code = "", prepare = async () => {}, now = Date.now } = {}) {
+  constructor(pool, { code = "", prepare = async () => {}, problem = null, now = Date.now } = {}) {
     this.pool = pool;
     this.code = code;
     this.prepare = prepare;
+    this.problem = problem;
     this.now = now;
   }
 

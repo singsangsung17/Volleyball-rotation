@@ -1,5 +1,6 @@
 import express from "express";
 import { ShareError } from "./share.js";
+import { dbProblem } from "./shareDb.js";
 
 export const shareRouter = (service) => {
   const router = express.Router();
@@ -19,7 +20,7 @@ export const shareRouter = (service) => {
   });
   const body = (req) => req.body || {};
 
-  router.get("/status", reply(async () => ({ ready: service.ready })));
+  router.get("/status", reply(async () => ({ ready: service.ready && !service.problem, ...(service.problem ? { problem: service.problem } : {}) })));
   router.post("/start", gate((req) => service.start(body(req))));
   router.post("/teams", gate((req) => service.teams(body(req))));
   router.post("/recover", gate((req) => service.recover(body(req))));
@@ -41,7 +42,7 @@ export const createShareApp = (service) => {
     if (res.headersSent) return next(err);
     if (err.status && err.status < 500) return res.status(err.status).json({ error: "請求內容不對" });
     console.error(err.code || err.message);
-    return res.status(500).json({ error: "伺服器發生錯誤" });
+    return res.status(500).json({ error: dbProblem(err) || "伺服器發生錯誤" });
   });
   return app;
 };

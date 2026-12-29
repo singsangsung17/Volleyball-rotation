@@ -9,7 +9,7 @@ const box = { marginTop: 16, paddingTop: 14, borderTop: `1px solid ${C.edge}` };
 const red = { color: C.red, fontSize: 13, fontWeight: 700, marginTop: 8 };
 
 function Begin({ teams }) {
-  const [ready, setReady] = useState(false);
+  const [setup, setSetup] = useState({ ready: false, problem: null });
   const [mode, setMode] = useState(null);
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
@@ -19,10 +19,18 @@ function Begin({ teams }) {
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let live = true;
-    share.ready().then((ok) => { if (live) setReady(ok); });
+    share.ready().then((s) => { if (live) setSetup(s); });
     return () => { live = false; };
   }, []);
-  if (!ready) return null;
+  if (setup.problem) {
+    return (
+      <div style={box}>
+        <div style={title}>大家一起更新</div>
+        <div role="alert" style={red}>還不能用。{setup.problem}</div>
+      </div>
+    );
+  }
+  if (!setup.ready) return null;
   const list = mode === "back" ? found || [] : teams;
   const chosen = list.find((t) => t.id === pickId) || list[0];
   const open = (m) => { setMode(m); setBad(null); setFound(null); setPickId(null); };

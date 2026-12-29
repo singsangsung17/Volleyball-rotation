@@ -212,7 +212,7 @@ export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, so
     },
     async ready() {
       const res = await call("/status", { method: "GET", token: null });
-      return res.ok && res.data.ready === true;
+      return res.ok ? { ready: res.data.ready === true, problem: res.data.problem || null } : { ready: false, problem: null };
     },
     async start(form) {
       const res = await call("/start", { body: form, token: null });
