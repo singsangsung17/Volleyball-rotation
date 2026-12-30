@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1250 1952" width="1250" height="1952" font-family="'Noto Sans TC','Noto Sans CJK TC','PingFang TC','Microsoft JhengHei',sans-serif" font-size="13">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#333"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/><text x="16" y="20" font-weight="bold" font-size="15">U5 補漏記的球</text>
+<rect x="16" y="28" width="1218" height="1916" fill="none" stroke="#888"/><line x1="16" x2="1234" y1="52" y2="52" stroke="#888"/>
+<text x="255" y="45" text-anchor="middle" font-weight="bold">記的人</text>
+<line x1="494" x2="494" y1="28" y2="1944" stroke="#888"/>
+<text x="733" y="45" text-anchor="middle" font-weight="bold">app</text>
+<line x1="972" x2="972" y1="28" y2="1944" stroke="#888"/>
+<text x="1103" y="45" text-anchor="middle" font-weight="bold">YouTube</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="256,83 256,123"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="360,461 360,504"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" stroke-dasharray="5 4" marker-end="url(#a)" points="736,744 736,783"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="736,833 736,872"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="736,904 736,936"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="736,968 736,1050"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="624,1185 624,1219"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="256,1493 256,1554"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="736,1845 736,1885"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="750,1064 840,1064 840,1135"/>
+<rect x="758" y="1067" width="97" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="760" y="1080" fill="#8a3b12">[變成還沒打完]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="722,1064 624,1064 624,1135"/>
+<rect x="631" y="1045" width="84" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="633" y="1058" fill="#8a3b12">[變成打完了]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="840,1185 840,1232 637,1232"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="360,328 360,435"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="256,1342 256,1467"/>
+<rect x="260" y="1350" width="32" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="262" y="1363" fill="#8a3b12">[要]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="736,1694 736,1819"/>
+<rect x="740" y="1702" width="45" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="742" y="1715" fill="#8a3b12">[沒有]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="624,1245 624,1256 256,1256 256,1314"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="750,1680 1104,1680 1104,1744"/>
+<rect x="758" y="1683" width="32" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="760" y="1696" fill="#8a3b12">[有]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="1104,1776 1104,1832 749,1832"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="722,224 360,224 360,296"/>
+<rect x="670" y="205" width="45" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="672" y="218" fill="#8a3b12">[沒有]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="360,536 360,552 736,552 736,568"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="736,1078 736,1232 637,1232"/>
+<rect x="740" y="1086" width="58" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="742" y="1099" fill="#8a3b12">[沒有變]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="256,149 256,192 736,192 736,210"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="736,600 736,608 256,608 256,640"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" stroke-dasharray="5 4" marker-end="url(#a)" points="256,672 256,696 736,696 736,712"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="270,1328 736,1328 736,1392"/>
+<rect x="278" y="1331" width="45" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="280" y="1344" fill="#8a3b12">[不要]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="736,1424 736,1480 269,1480"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="270,1568 736,1568 736,1666"/>
+<rect x="278" y="1571" width="45" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="280" y="1584" fill="#8a3b12">[沒有]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="736,238 736,248 144,248 144,296"/>
+<rect x="740" y="243" width="32" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="742" y="256" fill="#8a3b12">[有]</text>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="1104,400 1104,448 373,448"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="144,328 144,352 1104,352 1104,368"/>
+<polyline fill="none" stroke="#333" stroke-width="1.2" marker-end="url(#a)" points="242,1568 48,1568 48,136 243,136"/>
+<rect x="203" y="1549" width="32" height="16" fill="#fff" fill-opacity=".85"/>
+<text x="205" y="1562" fill="#8a3b12">[有]</text>
+<circle cx="256" cy="72" r="10" fill="#222"/>
+<path d="M256 123.0L269.0 136L256 149.0L243.0 136Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<path d="M736 210.0L750.0 224L736 238.0L722.0 224Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<text x="747" y="210" font-weight="600">有放影片嗎？</text>
+<rect x="62" y="296" width="165" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="144" y="317" text-anchor="middle">選漏掉的那一球大概在哪</text>
+<rect x="1067" y="368" width="74" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="1104" y="389" text-anchor="middle">拉到那裡</text>
+<rect x="284" y="296" width="152" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="360" y="317" text-anchor="middle">在自己看的地方拉回去</text>
+<path d="M360 435.0L373.0 448L360 461.0L347.0 448Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<rect x="297" y="504" width="126" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="360" y="525" text-anchor="middle">選補在哪一球後面</text>
+<rect x="673" y="568" width="126" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="736" y="589" text-anchor="middle">記住補以前的樣子</text>
+<rect x="201" y="640" width="110" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="256" y="661" text-anchor="middle">用 U10 填結果</text>
+<rect x="654" y="712" width="165" height="32" rx="0" fill="#FFF7E0" stroke="#3B5B8C"/>
+<text x="736" y="733" text-anchor="middle" text-decoration="underline">一球（放在選好的位置）</text>
+<rect x="654" y="783" width="165" height="50" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="736" y="804" text-anchor="middle">重算是誰，自己改過的不</text>
+<text x="736" y="822" text-anchor="middle">動</text>
+<rect x="673" y="872" width="126" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="736" y="893" text-anchor="middle">標出對不起來的球</text>
+<rect x="666" y="936" width="139" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="736" y="957" text-anchor="middle">顯示補之前和補之後</text>
+<path d="M736 1050.0L750.0 1064L736 1078.0L722.0 1064Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<text x="747" y="1033" font-weight="600">這一局打完了沒，有</text>
+<text x="747" y="1050" font-weight="600">變嗎？</text>
+<rect x="542" y="1135" width="165" height="50" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="624" y="1156" text-anchor="middle">提醒已經打完，後面的球</text>
+<text x="624" y="1174" text-anchor="middle">留著</text>
+<rect x="758" y="1135" width="165" height="50" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="840" y="1156" text-anchor="middle">提醒還沒打完，可以接著</text>
+<text x="840" y="1174" text-anchor="middle">記</text>
+<path d="M624 1219.0L637.0 1232L624 1245.0L611.0 1232Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<path d="M256 1314.0L270.0 1328L256 1342.0L242.0 1328Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<text x="267" y="1314" font-weight="600">這一球要留著嗎？</text>
+<rect x="673" y="1392" width="126" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="736" y="1413" text-anchor="middle">退回補以前的樣子</text>
+<path d="M256 1467.0L269.0 1480L256 1493.0L243.0 1480Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<path d="M256 1554.0L270.0 1568L256 1582.0L242.0 1568Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<text x="267" y="1554" font-weight="600">還有漏掉的球嗎？</text>
+<path d="M736 1666.0L750.0 1680L736 1694.0L722.0 1680Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<text x="747" y="1666" font-weight="600">有放影片嗎？</text>
+<rect x="1028" y="1744" width="152" height="32" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/>
+<text x="1104" y="1765" text-anchor="middle">拉回補以前看到的地方</text>
+<path d="M736 1819.0L749.0 1832L736 1845.0L723.0 1832Z" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<circle cx="736" cy="1896" r="11" fill="#fff" stroke="#222" stroke-width="1.5"/><circle cx="736" cy="1896" r="6.5" fill="#222"/>
+</svg>

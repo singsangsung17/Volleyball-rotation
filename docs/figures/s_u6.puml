@@ -1,0 +1,103 @@
+@startuml
+skinparam defaultFontName "Noto Sans CJK TC"
+skinparam shadowing false
+skinparam ArrowColor #333333
+hide footbox
+skinparam sequence {
+LifeLineBorderColor #888888
+ParticipantBackgroundColor #EAF1FB
+ParticipantBorderColor #3B5B8C
+ActorBackgroundColor #EAF1FB
+ActorBorderColor #3B5B8C
+ReferenceBackgroundColor #FFF7E0
+ReferenceHeaderBackgroundColor #FFF7E0
+GroupBackgroundColor #F2F2F2
+}
+skinparam maxMessageSize 210
+mainframe **sd U6 結束並備份**
+actor "記的人" as A
+participant "<u>:畫面</u>" as S
+participant "<u>:一局</u>" as G
+participant "<u>:一球</u>" as R
+participant "<u>:一下</u>" as D
+participant "<u>:上場的人</u>" as P
+participant "<u>:換人</u>" as C
+participant "<u>:隊伍</u>" as T
+participant "<u>:隊員</u>" as M
+activate A #DDE6F3
+activate S #DDE6F3
+loop 第一次看，或剛改過
+S -> G : 看打完沒()
+activate G #DDE6F3
+G --> S : 到了，或還沒
+deactivate G
+opt 到了
+S --> A : 跟影片一樣嗎
+A -> S : 選一樣、記錯了，或這場有特殊比賽規則(哪一個)
+opt 記錯了
+ref over A,G
+用 U4 或 U5 改，再看一次打完沒
+end ref
+end
+opt 這場有特殊比賽規則
+S -> G : 標成照樣記()
+activate G #DDE6F3
+deactivate G
+end
+end
+end
+opt 自己按的
+A -> S : 按結束並存檔()
+break 一球都沒有記
+S -> G : 刪掉一局()
+activate G #DDE6F3
+deactivate G
+end
+S --> A : 真的要結束嗎
+A -> S : 選要或不要(哪一個)
+end
+break 不要結束、照樣記，或改過以後還沒打完
+S --> A : 回去記
+end
+S -> G : 結束一局()
+activate G #DDE6F3
+G --> S : 比分
+deactivate G
+S --> A : 比分、差幾分、備份按鈕
+opt 要備份
+loop 檔案還沒拿到
+A -> S : 按備份()
+create participant "<u>:備份</u>" as B
+S -> B : 存成檔案()
+activate B #DDE6F3
+B -> G : 讀整局(每一局)
+activate G #DDE6F3
+G -> P : 讀上場的人()
+activate P #DDE6F3
+deactivate P
+G -> C : 讀換人()
+activate C #DDE6F3
+deactivate C
+G -> R : 打開一球()
+activate R #DDE6F3
+R -> D : 讀這一下()
+activate D #DDE6F3
+deactivate D
+deactivate R
+G --> B : 全部的局
+deactivate G
+B -> T : 讀全部隊伍()
+activate T #DDE6F3
+T -> M : 給名字()
+activate M #DDE6F3
+deactivate M
+T --> B : 全部的隊伍和名單
+deactivate T
+B --> S : 檔案
+deactivate B
+S --> A : 檔案
+end
+end
+deactivate S
+deactivate A
+@enduml

@@ -1,0 +1,37 @@
+@startuml
+skinparam defaultFontName "Noto Sans CJK TC"
+skinparam shadowing false
+skinparam ArrowColor #333333
+hide footbox
+skinparam sequence {
+LifeLineBorderColor #888888
+ParticipantBackgroundColor #EAF1FB
+ParticipantBorderColor #3B5B8C
+ActorBackgroundColor #EAF1FB
+ActorBorderColor #3B5B8C
+ReferenceBackgroundColor #FFF7E0
+ReferenceHeaderBackgroundColor #FFF7E0
+GroupBackgroundColor #F2F2F2
+}
+skinparam maxMessageSize 210
+mainframe **sd U9 設賽制**
+actor "懂排球的人" as K
+participant "<u>:畫面</u>" as S
+participant "<u>:隊伍</u>" as T
+activate K #DDE6F3
+activate S #DDE6F3
+K -> S : 選一支隊伍(哪一隊)
+loop 還沒存成功
+K -> S : 選三局兩勝、五局三勝或特殊比賽規則(哪一種)
+opt 特殊比賽規則
+K -> S : 填特殊比賽規則(打幾局、一局幾分、決勝局幾分、最多幾分)
+end
+S -> T : 設賽制(打幾局、一局幾分、決勝局幾分、最多幾分)
+activate T #DDE6F3
+T --> S : 存好了，或哪一格不對
+deactivate T
+S --> K : 現在照哪一種，或哪一格不對
+end
+deactivate S
+deactivate K
+@enduml

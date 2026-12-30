@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1630" height="740" viewBox="0 0 1630 740" font-family="'Noto Sans CJK TC','PingFang TC','Microsoft JhengHei',sans-serif" font-size="13"><defs><marker id="v" markerWidth="12" markerHeight="12" refX="10" refY="5" orient="auto"><path d="M1 1L10 5L1 9Z" fill="#333"/></marker></defs><rect id="bg" width="100%" height="100%" fill="#FFFFFF"/><rect width="1630" height="740" fill="#fff"/><text x="30" y="34" font-size="15" font-weight="bold">狀態圖二：一球在整球補的時候，接下來等哪一下</text>
+<rect x="30" y="60" width="1150" height="630" rx="14" fill="none" stroke="#3B5B8C"/><text x="1166" y="80" text-anchor="end" font-weight="bold" fill="#3B5B8C">還在補</text>
+<polyline points="81,110 180,110 180,170" fill="none" stroke="#333" marker-end="url(#v)"/>
+<polyline points="70,121 70,590 100,590" fill="none" stroke="#333" marker-end="url(#v)"/>
+<polyline points="260,200 495,200" fill="none" stroke="#333" marker-end="url(#v)"/>
+<polyline points="260,605 495,605" fill="none" stroke="#333" marker-end="url(#v)"/>
+<polyline points="260,575 360,575 360,225 495,225" fill="none" stroke="#333" marker-end="url(#v)"/>
+<polyline points="520,555 520,245" fill="none" stroke="#333" marker-end="url(#v)"/>
+<polyline points="560,245 560,555" fill="none" stroke="#333" marker-end="url(#v)"/>
+<polyline points="665,190 760,190 760,365" fill="none" stroke="#333" marker-end="url(#v)"/>
+<polyline points="710,365 710,225 665,225" fill="none" stroke="#333" marker-end="url(#v)"/>
+<polyline points="620,155 620,110 1100,110 1100,365" fill="none" stroke="#333" marker-end="url(#v)"/>
+<polyline points="1040,365 1040,168 665,168" fill="none" stroke="#333" marker-end="url(#v)"/>
+<polyline points="520,155 520,125 575,125 575,155" fill="none" stroke="#333" marker-end="url(#v)"/>
+<polyline points="665,620 1100,620 1100,435" fill="none" stroke="#333" marker-end="url(#v)"/>
+<polyline points="1040,435 1040,597 665,597" fill="none" stroke="#333" marker-end="url(#v)"/>
+<polyline points="740,435 740,572 665,572" fill="none" stroke="#333" marker-end="url(#v)"/>
+<polyline points="1180,230 1410,230 1410,265" fill="none" stroke="#333" marker-end="url(#v)"/>
+<polyline points="1335,320 1158,320" fill="none" stroke="#333" marker-end="url(#v)"/>
+<polyline points="1410,335 1410,637" fill="none" stroke="#333" marker-end="url(#v)"/>
+<polyline points="1180,650 1397,650" fill="none" stroke="#333" marker-end="url(#v)"/>
+<text x="90" y="103" text-anchor="start" fill="#111" stroke="#fff" stroke-width="3" paint-order="stroke">選整球 <tspan fill="#8A3A12">[我們發球]</tspan></text>
+<text x="78" y="360" text-anchor="start" fill="#111" stroke="#fff" stroke-width="3" paint-order="stroke">選整球 <tspan fill="#8A3A12">[對方發球]</tspan></text>
+<text x="268" y="193" text-anchor="start" fill="#111" stroke="#fff" stroke-width="3" paint-order="stroke">收下一下 <tspan fill="#8A3A12">[發過去了，或跳過]</tspan></text>
+<text x="268" y="624" text-anchor="start" fill="#111" stroke="#fff" stroke-width="3" paint-order="stroke">收下一下 <tspan fill="#8A3A12">[接起來了，或跳過]</tspan></text>
+<text x="368" y="300" text-anchor="start" fill="#111" stroke="#fff" stroke-width="3" paint-order="stroke">收下一下 <tspan fill="#8A3A12">[一傳過網]</tspan></text>
+<text x="512" y="440" text-anchor="end" fill="#111" stroke="#fff" stroke-width="3" paint-order="stroke">收下一下</text>
+<text x="512" y="456" text-anchor="end" fill="#8A3A12" stroke="#fff" stroke-width="3" paint-order="stroke">[打過網，或跳過]</text>
+<text x="566" y="480" text-anchor="start" fill="#111" stroke="#fff" stroke-width="3" paint-order="stroke">收下一下</text>
+<text x="566" y="496" text-anchor="start" fill="#8A3A12" stroke="#fff" stroke-width="3" paint-order="stroke">[打回來，我們接起</text>
+<text x="566" y="512" text-anchor="start" fill="#8A3A12" stroke="#fff" stroke-width="3" paint-order="stroke">來了，或跳過]</text>
+<text x="766" y="265" text-anchor="start" fill="#111" stroke="#fff" stroke-width="3" paint-order="stroke">收下一下</text>
+<text x="766" y="281" text-anchor="start" fill="#8A3A12" stroke="#fff" stroke-width="3" paint-order="stroke">[我們攔到，球還在打]</text>
+<text x="704" y="300" text-anchor="end" fill="#111" stroke="#fff" stroke-width="3" paint-order="stroke">收下一下</text>
+<text x="704" y="316" text-anchor="end" fill="#8A3A12" stroke="#fff" stroke-width="3" paint-order="stroke">[彈回對方那邊，</text>
+<text x="704" y="332" text-anchor="end" fill="#8A3A12" stroke="#fff" stroke-width="3" paint-order="stroke">或一傳過網]</text>
+<text x="700" y="103" text-anchor="start" fill="#111" stroke="#fff" stroke-width="3" paint-order="stroke">收下一下 <tspan fill="#8A3A12">[是嗆司球]</tspan></text>
+<text x="790" y="161" text-anchor="start" fill="#111" stroke="#fff" stroke-width="3" paint-order="stroke">收下一下 <tspan fill="#8A3A12">[撒西米過網，或一傳過網]</tspan></text>
+<text x="470" y="117" text-anchor="start" fill="#111" stroke="#fff" stroke-width="3" paint-order="stroke">收下一下 <tspan fill="#8A3A12">[一傳過網]</tspan></text>
+<text x="770" y="638" text-anchor="start" fill="#111" stroke="#fff" stroke-width="3" paint-order="stroke">收下一下 <tspan fill="#8A3A12">[打過網，對方只能送嗆司球]</tspan></text>
+<text x="800" y="590" text-anchor="start" fill="#111" stroke="#fff" stroke-width="3" paint-order="stroke">收下一下 <tspan fill="#8A3A12">[接起來了，或跳過]</tspan></text>
+<text x="746" y="500" text-anchor="start" fill="#111" stroke="#fff" stroke-width="3" paint-order="stroke">收下一下</text>
+<text x="746" y="516" text-anchor="start" fill="#8A3A12" stroke="#fff" stroke-width="3" paint-order="stroke">[我們接起來了，或跳過]</text>
+<text x="1186" y="223" text-anchor="start" fill="#111" stroke="#fff" stroke-width="3" paint-order="stroke">收下一下 <tspan fill="#8A3A12">[球落地、失誤或犯規]</tspan></text>
+<text x="1186" y="340" text-anchor="start" fill="#111" stroke="#fff" stroke-width="3" paint-order="stroke">退回去 <tspan fill="#8A3A12">[細節點錯了]</tspan></text>
+<text x="1418" y="500" text-anchor="start" fill="#111" stroke="#fff" stroke-width="3" paint-order="stroke">標成補到哪裡 <tspan fill="#8A3A12">[跟結果一樣]</tspan></text>
+<text x="1186" y="643" text-anchor="start" fill="#111" stroke="#fff" stroke-width="3" paint-order="stroke">標成補到哪裡 <tspan fill="#8A3A12">[先不補了]</tspan></text>
+<rect x="100.0" y="170.0" width="160" height="60" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/><text x="180" y="205" text-anchor="middle" font-size="14">A 等我們發球</text>
+<rect x="100.0" y="555.0" width="160" height="70" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/><text x="180" y="595" text-anchor="middle" font-size="14">B 等我們接發</text>
+<rect x="495.0" y="155.0" width="170" height="90" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/><text x="580" y="205" text-anchor="middle" font-size="14">C 等對方那邊的結果</text>
+<rect x="495.0" y="555.0" width="170" height="80" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/><text x="580" y="600" text-anchor="middle" font-size="14">D 等我們打過去</text>
+<rect x="1000.0" y="365.0" width="160" height="70" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/><text x="1080" y="405" text-anchor="middle" font-size="14">E 等我們接嗆司球</text>
+<rect x="680.0" y="365.0" width="160" height="70" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/><text x="760" y="405" text-anchor="middle" font-size="14">F 攔到了，等下一下</text>
+<rect x="1335.0" y="265.0" width="150" height="70" rx="12" fill="#EAF1FB" stroke="#3B5B8C"/><text x="1410" y="305" text-anchor="middle" font-size="14">這一球結束了</text>
+<circle cx="70" cy="110" r="10" fill="#222"/>
+<circle cx="1410" cy="650" r="12" fill="#fff" stroke="#222" stroke-width="1.5"/><circle cx="1410" cy="650" r="7" fill="#222"/>
+<circle cx="1145" cy="320" r="13" fill="#fff" stroke="#3B5B8C"/><text x="1145" y="325" text-anchor="middle">H</text>
+</svg>

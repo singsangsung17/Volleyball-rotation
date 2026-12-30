@@ -1,0 +1,113 @@
+@startuml
+skinparam defaultFontName "Noto Sans CJK TC"
+skinparam shadowing false
+skinparam ArrowColor #333333
+hide footbox
+skinparam sequence {
+LifeLineBorderColor #888888
+ParticipantBackgroundColor #EAF1FB
+ParticipantBorderColor #3B5B8C
+ActorBackgroundColor #EAF1FB
+ActorBorderColor #3B5B8C
+ReferenceBackgroundColor #FFF7E0
+ReferenceHeaderBackgroundColor #FFF7E0
+GroupBackgroundColor #F2F2F2
+}
+skinparam maxMessageSize 210
+mainframe **sd U3 換人**
+actor "記的人" as A
+participant "<u>:畫面</u>" as S
+participant "<u>:隊伍</u>" as T
+participant "<u>:一局</u>" as G
+participant "<u>:一球</u>" as R
+participant "<u>:一下</u>" as D
+activate A #DDE6F3
+activate S #DDE6F3
+loop 還沒換，或人不對
+A -> S : 點誰下場(誰)
+S -> G : 算誰在場上(這一球)
+activate G #DDE6F3
+G --> S : 場上六個人
+deactivate G
+S --> A : 不在場上的人
+opt 找不到她
+A -> S : 在名單加她(名字)
+S -> T : 加隊員(名字)
+activate T #DDE6F3
+create participant "<u>:隊員</u>" as M
+T -> M : 新增隊員(名字)
+activate M #DDE6F3
+T -[hidden]> M
+deactivate M
+deactivate T
+end
+A -> S : 點誰上場(誰)
+S -> G : 換人(誰下、誰上、從哪一球)
+activate G #DDE6F3
+create participant "<u>換人以前:上一步</u>" as U
+G -> U : 記住(現在的樣子)
+activate U #DDE6F3
+G -[hidden]> U
+deactivate U
+create participant "<u>:換人</u>" as C
+G -> C : 新增換人(誰下、誰上、從哪一球)
+activate C #DDE6F3
+G -[hidden]> C
+deactivate C
+G -> G : 算誰在場上(從那一球起)
+G --> S : 場上六個人、誰舉球
+deactivate G
+S --> A : 場上六個人、誰舉球、從哪一球開始
+opt 人不對
+A -> S : 按上一步()
+S -> U : 退回去()
+activate U #DDE6F3
+U -> G : 還原一局(做之前的樣子)
+activate G #DDE6F3
+deactivate G
+deactivate U
+end
+end
+opt 舉球的人不對
+A -> S : 點真的舉球的人(誰)
+create participant "<u>改誰舉球以前:上一步</u>" as U3
+S -> U3 : 記住(現在的樣子)
+activate U3 #DDE6F3
+S -[hidden]> U3
+deactivate U3
+S -> C : 改誰舉球(誰)
+activate C #DDE6F3
+deactivate C
+end
+opt 更前面就換了，忘了按
+A -> S : 選從哪一球開始(哪一球)
+create participant "<u>改哪一球開始以前:上一步</u>" as U4
+S -> U4 : 記住(現在的樣子)
+activate U4 #DDE6F3
+S -[hidden]> U4
+deactivate U4
+S -> C : 改從哪一球開始(哪一球)
+activate C #DDE6F3
+deactivate C
+end
+opt 有記好的球要跟著改
+S -> G : 重算是誰(從哪一球)
+activate G #DDE6F3
+loop 那一球以後的每一球
+G -> R : 重算這一球是誰()
+activate R #DDE6F3
+opt 有補細節，而且是 app 填的
+R -> D : 改成別人(誰)
+activate D #DDE6F3
+deactivate D
+end
+deactivate R
+end
+G -> G : 找對不起來的球()
+G --> S : 哪幾球要看一下
+deactivate G
+S --> A : 標出來
+end
+deactivate S
+deactivate A
+@enduml

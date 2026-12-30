@@ -1,0 +1,99 @@
+@startuml
+skinparam defaultFontName "Noto Sans CJK TC"
+skinparam shadowing false
+skinparam ArrowColor #333333
+hide footbox
+skinparam sequence {
+LifeLineBorderColor #888888
+ParticipantBackgroundColor #EAF1FB
+ParticipantBorderColor #3B5B8C
+ActorBackgroundColor #EAF1FB
+ActorBorderColor #3B5B8C
+ReferenceBackgroundColor #FFF7E0
+ReferenceHeaderBackgroundColor #FFF7E0
+GroupBackgroundColor #F2F2F2
+}
+skinparam maxMessageSize 210
+mainframe **sd U10 填一球的結果**
+actor "記的人" as A
+participant "<u>:畫面</u>" as S
+participant "<u>:一局</u>" as G
+participant "<u>:換人</u>" as C
+participant "<u>:影片</u>" as V
+participant "«actor»\nYouTube" as Y #FFFFFF
+activate A #DDE6F3
+activate S #DDE6F3
+A -> S : 按一格(哪一格)
+opt 影片在播
+S -> V : 停()
+activate V #DDE6F3
+V -> Y : 停()
+activate Y #DDE6F3
+deactivate Y
+deactivate V
+end
+S -> G : 加一球(哪一格、誰記的、放在哪一球後面)
+activate G #DDE6F3
+create participant "<u>按這一格以前:上一步</u>" as U
+G -> U : 記住(現在的樣子)
+activate U #DDE6F3
+G -[hidden]> U
+deactivate U
+G -> G : 算誰在場上(這一球)
+create participant "<u>:一球</u>" as R
+G -> R : 記下結果(哪一格、名字不確定、誰記的)
+activate R #DDE6F3
+opt 有放影片
+R -> V : 給現在幾分幾秒()
+activate V #DDE6F3
+V -> Y : 現在幾分幾秒()
+activate Y #DDE6F3
+Y --> V : 幾分幾秒
+deactivate Y
+V --> R : 第幾支、幾分幾秒
+deactivate V
+end
+deactivate R
+opt 有換人在等下一球
+G -> C : 改從哪一球開始(這一球)
+activate C #DDE6F3
+deactivate C
+end
+G -> G : 算比分和輪轉()
+G -> G : 看打完沒()
+G --> S : 比分、這一球的六個人、下一球誰發球、打完了沒
+deactivate G
+loop 要問名字，還沒回答，也沒有接著看下一球
+S --> A : 照那一格問是誰
+A -> S : 點名字、不確定，或不在上面(哪一個)
+opt 不在上面
+ref over A,C
+U3 換人，從這一球開始
+end ref
+end
+opt 點了名字，或按不確定
+S -> G : 改一球(這一球、名字或不確定)
+activate G #DDE6F3
+create participant "<u>回答以前:上一步</u>" as U2
+G -> U2 : 記住(現在的樣子)
+activate U2 #DDE6F3
+G -[hidden]> U2
+deactivate U2
+G -> R : 存名字(名字或不確定)
+activate R #DDE6F3
+deactivate R
+deactivate G
+end
+end
+opt 影片是剛才停的
+S -> V : 播()
+activate V #DDE6F3
+V -> Y : 播()
+activate Y #DDE6F3
+deactivate Y
+deactivate V
+end
+S --> A : 新的比分
+deactivate S
+deactivate A
+@enduml
