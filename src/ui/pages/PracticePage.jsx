@@ -5,6 +5,7 @@ import { drillsOf, FOCUS, lostOn, readyOn, showManagers, pubState, pubText, publ
 import { holdTeams, isArranged } from "../../domain/practice/arrange.js";
 import { isWaiting, setJob } from "../../domain/practice/jobs.js";
 import { TALLY_ITEMS, countOn } from "../../domain/practice/tally.js";
+import { teamOn } from "../../domain/practice/rank.js";
 import { BackHead } from "../components/BackHead.jsx";
 import { Row } from "../components/Row.jsx";
 import { Count, Drills, PlanEditor, TallyForm, WeekPick, WhoComes } from "./PracticeParts.jsx";
@@ -161,7 +162,7 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
     return (
       <div style={flat}>
         <BackHead text={`${dayText(date)}${TITLES[view]}`} onBack={() => { if (view === "squads" && manage && people.length && !isArranged(practice, date)) onPractice((p) => holdTeams(p, team.roster, date, lineup, levelOf, serving && serving.scoreOf)); go(null); }} />
-        {view === "who" && <WhoComes practice={practice} people={people} date={date} manage={manage} mayFlip={(id) => manage || me.playerId === id} onLeave={onLeave} />}
+        {view === "who" && <WhoComes practice={practice} people={people} date={date} lineup={lineup} manage={manage} mayFlip={(id) => manage || me.playerId === id} onLeave={onLeave} />}
         {view === "drills" && <Drills practice={practice} people={people.filter((e) => !leaveOf(practice, e.id, date))} date={date} manage={manage} onPractice={onPractice} />}
         {view === "squads" && <SquadPanel key={date} practice={practice} roster={team.roster} date={date} lineup={lineup} levelOf={levelOf} serving={serving} missOf={missOf} manage={manage} stampOf={(i) => stampText(whoDid([`squad${i + 1}@${date}`]), today)} onPractice={onPractice} onSent={() => go(null)} onLineup={(i, k) => onLineup(date, i, k)} onJob={(kind, ids) => { setFrom(window.scrollY); setJobAt({ kind, ids }); window.scrollTo(0, 0); }} />}
         {view === "tally" && <TallyForm people={roster} date={date} manage={manage} onTally={onTally} onBalls={onBalls} onSee={onAnalysis} />}
@@ -177,7 +178,7 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
   const { teams, record, learn, help } = squadsOn(practice, team.roster, date);
   const waiting = record.filter(isWaiting).length;
   const others = [["學習", learn.length], ["練球", help.filter((x) => x.do === "ball").length], ["幫忙練陣型", help.filter((x) => x.do === "form").length], ["記錄", record.length - waiting], ["還沒上場", waiting]].filter(([, n]) => n);
-  const counted = TALLY_ITEMS.map(([k, l]) => [l, countOn(people, date, k)]).filter(([, n]) => n);
+  const counted = TALLY_ITEMS.map(([k, l, good]) => [k === "serve" ? `${l}進` : `${l}${good}`, teamOn(people, date, k)]).filter(([, x]) => x);
   const lostAt = (d) => manage && d >= today && lostOn(practice, team.roster, d).length > 0;
   const main = date < today ? (counted.length ? null : ["tally", "記這次的顆數"]) : !written && !teams.length && !practice.pubs[date] ? ["who", "開始排這次練習"] : null;
   const sent = !main && date >= today && !teams.length && pubState(practice, team.roster, date) === "same";
@@ -188,7 +189,7 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
       <Row name="誰會來" text={away.length ? `${away.map((e) => e.name).join("、")}請假` : "沒有人請假"} right={`${people.length - away.length} 人`} stamp={stampText(lastLeave(practice, people, date), today)} onClick={() => go("who")} />
       <Row name="練什麼" text={drills.length ? drills.map((d) => d.name).join("、") : written ? "只寫了要注意什麼" : "還沒寫"} right={drills.length ? `${drills.length} 項` : ""} stamp={drills.length ? stampText(whoDid([`drills@${date}`]), today) : null} onClick={() => go("drills")} />
       <Row name="分隊和站位" text={teams.length ? `${teams.map((t, i) => `${squadName(i)} ${t.ids.length} 人`).join("，")}${others.map(([l, n]) => `，${l} ${n} 人`).join("")}${empty ? "，還缺人" : ""}` : "還沒分隊"} right={teams.length ? `${teams.length} 隊` : ""} stamp={teams.length ? stampText(whoDid([1, 2, 3].map((n) => `squad${n}@${date}`).concat(date)), today) : null} onClick={() => go("squads")} />
-      <Row name="記顆數" text={counted.length ? counted.map(([l, n]) => `${l} ${n} 人`).join("，") : "練完再記發球和接發"} right="" onClick={() => go("tally")} />
+      <Row name="記顆數" text={counted.length ? counted.map(([l, x]) => <span key={l} style={{ display: "block" }}>{l} {x.pct}%{x.than && `，${x.than}`}</span>) : "練完再記發球和接發"} right="" onClick={() => go("tally")} />
       {manage && (lostAt(date) ? <Lost practice={practice} roster={team.roster} date={date} onFix={() => go("squads")} /> : main ? <button onClick={() => go(main[0])} style={{ ...act, marginTop: 18 }}>{main[1]}</button>
         : <Publish key={date} practice={practice} roster={team.roster} date={date} me={me} onPractice={onPractice} onManagers={() => onPractice((p) => showManagers(p, date, by))} />)}
       {manage && sent && <button onClick={() => go("squads")} style={{ ...act, marginTop: 14 }}>練到最後：分隊和站位</button>}

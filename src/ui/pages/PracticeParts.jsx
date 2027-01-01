@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { C } from "../../foundation/constants.js";
 import { WEEK, dayText, flipDate, isPractice, leaveOf, toggleWeek, weekdayOf } from "../../domain/practice/practice.js";
 import { addDrill, addFocus, drillsOf, dropDrill, FOCUS, focusOf, lastNote, patchDrill, setFocus } from "../../domain/practice/squads.js";
 import { lastNext } from "../../domain/practice/review.js";
 import { adviceOf, rankOf } from "../../domain/practice/rank.js";
+import { comingSpots } from "../../domain/practice/positions.js";
 import { BALLS, LATELY, TALLY_ITEMS, ballsOn, mostOn, tallyOf } from "../../domain/practice/tally.js";
 import { act, btn, choose, field, link, note, sub } from "../theme.js";
 
@@ -44,12 +45,25 @@ export function PlanEditor({ plan, today, dates, onPlan }) {
   );
 }
 
-export function WhoComes({ practice, people, date, manage, mayFlip, onLeave }) {
+function Spots({ practice, people, date, lineup, manage }) {
+  const { counts, lacks, mode, twice, known } = comingSpots(practice, people, date, lineup);
+  if (!known) return manage ? <div style={{ ...note, marginTop: 6 }}>到「球員」勾每個人會打的位置，這裡就會寫缺什麼。</div> : null;
+  return (
+    <div role="group" aria-label="各位置有幾個人" style={{ margin: "6px 0 10px" }}>
+      <div style={{ fontSize: 16, lineHeight: 1.6 }}>{counts.map(([pos, n]) => `${pos} ${n}`).join("、")}</div>
+      {lacks.length > 0 ? <b style={{ fontSize: 17 }}>{mode ? `平常打 ${mode}，` : ""}少 {lacks.map(([pos, n]) => `${n} 個${pos}`).join("、")}</b> : mode && <div style={{ fontSize: 16 }}>平常打 {mode}，位置都有人。</div>}
+      <div style={note}>只算會打的，還在學的不算。{twice ? "會兩個位置的人，兩邊都有算。" : ""}</div>
+    </div>
+  );
+}
+
+export function WhoComes({ practice, people, date, lineup = {}, manage, mayFlip, onLeave }) {
   const away = people.filter((e) => leaveOf(practice, e.id, date));
   const said = away.map((e) => { const x = leaveOf(practice, e.id, date); return `${e.name}${x.own ? "自己填的" : x.name ? `是${x.name}登記的` : "是管理員登記的"}`; });
   return (
     <>
       <div style={{ fontSize: 25, fontWeight: 800 }}>{people.length - away.length} 人會來</div>
+      {away.length < people.length && <Spots practice={practice} people={people} date={date} lineup={lineup} manage={manage} />}
       <div style={note}>{manage ? "預設都會來，請假的點一下。" : "只有管理員可以幫別人登記。"}</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginTop: 14 }}>
         {people.map((e) => {
@@ -145,6 +159,7 @@ export function Drills({ practice, people = [], date, manage, onPractice }) {
 export function TallyForm({ people, date, manage, onTally, onBalls, onSee }) {
   const [key, setKey] = useState("serve");
   const [want, setWant] = useState({});
+  const list = useRef(null);
   const [, label, good] = TALLY_ITEMS.find(([k]) => k === key);
   const began = people.some((e) => tallyOf(e, date, key));
   const n = began ? ballsOn(people, date, key) : want[key] || BALLS[0];
@@ -154,6 +169,17 @@ export function TallyForm({ people, date, manage, onTally, onBalls, onSee }) {
     if (ok !== null && (!Number.isInteger(ok) || ok < 0 || ok > n)) return;
     onTally(id, date, key, ok === null ? null : { n, ok });
   };
+  const jump = (from) => {
+    const all = [...list.current.querySelectorAll("input")];
+    const to = all[all.indexOf(from) + 1];
+    if (to) to.focus();
+  };
+  const type = (id, el) => {
+    const text = el.value.trim();
+    put(id, text);
+    const ok = Number(text);
+    if (/^\d+$/.test(text) && ok <= n && (text.length >= String(n).length || ok === 0 || ok * 10 > n)) jump(el);
+  };
   return (
     <>
       <div className="flex" style={{ gap: 6 }}>{TALLY_ITEMS.map(([k, l]) => <button key={k} aria-pressed={key === k} onClick={() => setKey(k)} style={{ ...choose(key === k), flex: 1, minHeight: 46, fontSize: 16 }}>{l}</button>)}</div>
@@ -161,14 +187,14 @@ export function TallyForm({ people, date, manage, onTally, onBalls, onSee }) {
         <span style={{ flex: 1, fontSize: 16 }}>每個人{label}幾顆？</span>
         {BALLS.map((b) => <button key={b} disabled={!manage || b < most} aria-label={`每人 ${b} 顆`} aria-pressed={n === b} onClick={() => { setWant({ ...want, [key]: b }); onBalls(date, key, b); }} style={{ ...choose(n === b), minWidth: 48, minHeight: 44, fontSize: 16, opacity: b < most ? 0.4 : 1 }}>{b}</button>)}
       </div>
-      <div style={{ ...note, marginTop: 10 }}>{key === "receive" ? "填到位幾顆。怎樣算到位照你們平常的講法，每次用同一個標準。" : "填發進幾顆。"}沒測到的人空著。</div>
-      <div style={{ marginTop: 6 }}>
+      <div style={{ ...note, marginTop: 10 }}>{key === "receive" ? "填到位幾顆。怎樣算到位照你們平常的講法，每次用同一個標準。" : "填發進幾顆。"}沒測到的人空著。{manage && `填完會自動跳到下一個人${n >= 10 ? `，只有 ${Array.from({ length: Math.floor(n / 10) }, (_, i) => i + 1).join(" 和 ")} 顆要自己點下一格` : ""}。`}</div>
+      <div ref={list} style={{ marginTop: 6 }}>
         {people.map((e) => {
           const had = tallyOf(e, date, key);
           return (
             <label key={e.id} className="flex items-center" style={{ ...line, padding: "7px 0" }}>
               <span style={{ flex: 1, fontSize: 17 }}>{e.name}</span>
-              <input inputMode="numeric" disabled={!manage} aria-label={`${e.name}${good}幾顆`} value={had ? had.ok : ""} onFocus={(ev) => ev.target.select()} onChange={(ev) => put(e.id, ev.target.value.trim())} style={{ ...field, width: 64, minHeight: 44, textAlign: "center", fontSize: 18, fontWeight: 700 }} />
+              <input inputMode="numeric" disabled={!manage} aria-label={`${e.name}${good}幾顆`} value={had ? had.ok : ""} onFocus={(ev) => ev.target.select()} enterKeyHint="next" onKeyDown={(ev) => { if (ev.key === "Enter") jump(ev.target); }} onChange={(ev) => type(e.id, ev.target)} style={{ ...field, width: 64, minHeight: 44, scrollMarginBottom: 120, textAlign: "center", fontSize: 18, fontWeight: 700 }} />
               <span style={{ width: 44, paddingLeft: 8, color: C.muted }}>／{n}</span>
             </label>
           );
