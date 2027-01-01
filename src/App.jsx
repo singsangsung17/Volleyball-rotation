@@ -1081,7 +1081,7 @@ export default function RotationBoard() {
             <button onClick={leaveTeam} aria-label={`${team.name || "未命名"}，切換隊伍`} title="切換隊伍" style={{ border: "none", background: "none", padding: "6px 0", fontFamily: FONT, fontSize: 19, fontWeight: 800, color: C.ink, cursor: "pointer" }}>
               {team.name || "未命名"} <span aria-hidden style={{ fontSize: 13, color: C.muted }}>▾</span>
             </button>
-          ) : <div style={{ fontSize: 19, fontWeight: 800 }}>Volley Lab</div>}
+          ) : <div style={{ fontSize: 19, fontWeight: 800 }}>排球解析度</div>}
           {!team && <div style={{ fontSize: 11, color: C.muted }}>尚未選擇隊伍</div>}
         </div>
         {team && tool !== "settings" && <button aria-label="隊伍設定" onClick={() => { setTool("settings"); window.scrollTo(0, 0); }} style={{ ...baseBtn, border: "none", background: "none", color: C.muted, fontSize: 15, minHeight: 44, padding: "0 2px" }}>設定</button>}
