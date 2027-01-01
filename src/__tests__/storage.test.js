@@ -41,7 +41,7 @@ describe("載入時補上新模式的防守定點（不改 STORAGE_V）", () => 
   });
 });
 
-const NOT_BACKUP = "這不是球隊戰情室的備份檔";
+const NOT_BACKUP = "這不是 Volley Lab 的備份檔";
 const TOO_NEW = "備份檔版本比目前程式新，請先更新網頁";
 const sample = () => ({
   teams: JSON.parse(JSON.stringify(DEFAULT_TEAMS)).map((t) => ({ ...t, anchors: normalizeAnchors(DEFAULT_ANCHORS) })),
@@ -96,9 +96,9 @@ describe("buildBackup／parseBackup：匯出與匯入備份", () => {
     expect(parseBackup(text)).toEqual({ ok: false, reason: TOO_NEW });
   });
 
-  it("備份檔名是 球隊戰情室備份-YYYYMMDD.json（本地日期）", () => {
-    expect(backupFileName(new Date(2026, 0, 5, 23, 59))).toBe("球隊戰情室備份-20260105.json");
-    expect(backupFileName(new Date(2026, 11, 24))).toBe("球隊戰情室備份-20261224.json");
+  it("備份檔名是 Volley Lab 備份-YYYYMMDD.json（本地日期）", () => {
+    expect(backupFileName(new Date(2026, 0, 5, 23, 59))).toBe("Volley Lab 備份-20260105.json");
+    expect(backupFileName(new Date(2026, 11, 24))).toBe("Volley Lab 備份-20261224.json");
   });
 });
 
