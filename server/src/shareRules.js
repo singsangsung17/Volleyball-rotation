@@ -1,5 +1,5 @@
 export const ROLES = ["captain", "coach", "member"];
-const KINDS = ["roster", "body", "lineup", "game", "set", "live", "plan", "leave", "day", "pub"];
+const KINDS = ["roster", "body", "lineup", "game", "set", "live", "plan", "leave", "day", "pub", "wish"];
 const LASTING = ["plan", "leave", "day", "pub"];
 export const KEPT = ["game", "set"];
 const MAX_ITEM = 1024 * 1024;
@@ -8,13 +8,14 @@ const isOwn = (me, item) => !!me.playerId && item.id === me.playerId;
 export const canSee = (me, item) => {
   if (me.role !== "member") return true;
   if (item.kind === "day") return false;
-  return !["body", "leave"].includes(item.kind) || isOwn(me, item);
+  return !["body", "leave", "wish"].includes(item.kind) || isOwn(me, item);
 };
 
 export const canWrite = (me, item, authorId) => {
   if (LASTING.includes(item.kind) && item.body === null) return false;
   if (item.kind === "live") return item.id === me.id;
   if (item.kind === "leave" && isOwn(me, item)) return true;
+  if (item.kind === "wish" && item.body !== null && isOwn(me, item)) return true;
   if (me.role === "captain") return true;
   return KEPT.includes(item.kind) && (!authorId || authorId === me.id);
 };
@@ -32,6 +33,7 @@ export const cleanBody = (kind, body) => {
         .map((e) => ({ id: e.id, name: text(e.name, 64), number: Number.isInteger(e.number) ? e.number : null })),
     };
   }
+  if (kind === "wish") return { wish1: text(body.wish1, 8), wish2: text(body.wish2, 8), at: Number(body.at) || 0 };
   return body;
 };
 

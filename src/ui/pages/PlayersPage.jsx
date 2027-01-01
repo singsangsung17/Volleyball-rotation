@@ -11,7 +11,7 @@ import { PositionView } from "./PositionView.jsx";
 
 const VIEWS = [["person", "看人"], ["ability", "看項目"], ["position", "看位置"]];
 
-export function PlayersPage({ roster, sets, games, keepWhy, locked = false, seeOnly = null, onAdd, onAddNames, onImport, onPatch, onRemove }) {
+export function PlayersPage({ roster, sets, games, keepWhy, locked = false, seeOnly = null, onAdd, onAddNames, onImport, onPatch, onRemove, onWish }) {
   const [adding, setAdding] = useState(roster.length === 0);
   const [bulk, setBulk] = useState("");
   const [view, setView] = useState("person");
@@ -89,7 +89,7 @@ export function PlayersPage({ roster, sets, games, keepWhy, locked = false, seeO
             ))}
             {view === "person" && (!!seeOnly || roster.some((e) => e.id === who)) && (<>
               {!seeOnly && <button onClick={() => setWho(null)} style={{ ...btn, marginBottom: 10 }}>← 所有球員</button>}
-              <PersonView roster={roster} sets={sets} levelOf={levelOf} games={games} who={who || seeOnly} locked={locked} seeOnly={seeOnly} setWho={setWho} keepWhy={keepWhy}
+              <PersonView onWish={onWish} roster={roster} sets={sets} levelOf={levelOf} games={games} who={who || seeOnly} locked={locked} seeOnly={seeOnly} setWho={setWho} keepWhy={keepWhy}
                 onPatch={onPatch} onRemove={onRemove} onItem={seeOnly ? null : openItem} />
             </>)}
             {view === "ability" && <AbilityView roster={roster} sets={sets} item={item} setItem={setItem} onPerson={openPerson} />}

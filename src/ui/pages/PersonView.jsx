@@ -3,6 +3,7 @@ import { C, BODY } from "../../foundation/constants.js";
 import { playerRecord, rankPlayers } from "../../domain/match/quick.js";
 import { btn, title, hint, pick, field } from "../theme.js";
 import { PlayerForm } from "../components/PlayerForm.jsx";
+import { WishPick } from "./WishPick.jsx";
 import { PersonSkills } from "./PersonSkills.jsx";
 import { TrendPanel } from "./TrendPanel.jsx";
 import { StarBalls } from "../components/StarBalls.jsx";
@@ -11,7 +12,7 @@ const head = { ...title, fontSize: 15, marginTop: 20, marginBottom: 8 };
 const box = { background: C.paper, borderRadius: 10, padding: "8px 10px" };
 const COLS = [["sets", "局數"], ["kill", "打下"], ["gift", "能改"], ["net", "打下減能改"], ["lost", "難球"]];
 
-export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy, locked = false, seeOnly = null, onPatch, onRemove, onItem }) {
+export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy, locked = false, seeOnly = null, onPatch, onRemove, onItem, onWish }) {
   const [editing, setEditing] = useState(false);
   const [listing, setListing] = useState(false);
   const [armed, setArmed] = useState(false);
@@ -21,8 +22,9 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy,
   const step = (d) => go(roster[(at + d + roster.length) % roster.length].id);
   const keep = locked ? null : keepWhy(e.id);
   const hidden = !!seeOnly && e.id !== seeOnly;
+  const own = e.id === seeOnly;
   const facts = [
-    ["背號", e.number], ["第一志願", e.wish1], ["第二志願", e.wish2], ["慣用手", e.hand],
+    ["背號", e.number], ...(own ? [] : [["第一志願", e.wish1], ["第二志願", e.wish2]]), ["慣用手", e.hand],
     ...BODY.map(([k, label]) => [label, e[k]]),
   ];
   const rec = playerRecord(e.id, sets);
@@ -52,6 +54,7 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy,
         </div>
       )}
 
+      {own && onWish && <WishPick key={e.id} player={e} onWish={(f) => onWish(e.id, f)} />}
       <div className="flex items-center justify-between" style={{ marginTop: 14, marginBottom: 8 }}>
         <div style={{ ...title, fontSize: 15 }}>資料</div>
         {!editing && !locked && (
@@ -80,6 +83,7 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy,
           ))}
         </div>
       )}
+      {!editing && !hidden && !own && e.wishAt && <div style={{ color: C.muted, fontSize: 12, marginTop: 4 }}>志願 {new Date(e.wishAt).toLocaleDateString("zh-TW", { month: "numeric", day: "numeric" })} 改過</div>}
       {!hidden && <label style={{ display: "block", marginTop: 12 }}>
         <span style={{ display: "block", fontSize: 14, fontWeight: 700, marginBottom: 4 }}>一句話</span>
         <input value={e.note || ""} maxLength={100} readOnly={locked} onChange={(ev) => onPatch(e.id, { note: ev.target.value })}

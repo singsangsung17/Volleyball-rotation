@@ -77,7 +77,7 @@ export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, so
     if (taken) memo = { ...memo, hand: null };
   };
 
-  const mayPush = (kind, id) => memo.me.role === "captain" || ["game", "set", "live"].includes(kind) || (kind === "leave" && !!memo.me.playerId && id === memo.me.playerId);
+  const mayPush = (kind, id) => memo.me.role === "captain" || ["game", "set", "live"].includes(kind) || (["leave", "wish"].includes(kind) && !!memo.me.playerId && id === memo.me.playerId);
   const changesOf = (local) => {
     const out = [];
     Object.entries(local).forEach(([key, body]) => {
@@ -86,7 +86,7 @@ export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, so
     });
     Object.keys(memo.base).forEach((key) => {
       const { kind, id } = splitKey(key);
-      if (key in local || !mayPush(kind, id) || isPracticeKind(kind) || kind === "lineup" || kind === "roster" || (kind === "set" && isHeld(saved.match, id))) return;
+      if (key in local || !mayPush(kind, id) || isPracticeKind(kind) || (kind === "wish" && memo.me.role !== "captain") || kind === "lineup" || kind === "roster" || (kind === "set" && isHeld(saved.match, id))) return;
       if (kind === "live" && id !== memo.me.id) return;
       out.push({ key, body: null });
     });

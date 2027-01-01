@@ -6,6 +6,7 @@
 // 名單頁能選的位置。「自由」已改用每位球員的 libero 開關指定，這裡不再列出，
 // 但 GROUP／DEFAULT_BACK_ROLE 仍保留它，舊存檔裡的「自由」不會壞掉
 export const ROLE_LIST = ["舉球", "大砲", "副攻", "攔中"];
+export const WISHES = [...ROLE_LIST, "自由"];
 export const GROUP = { 舉球: "S", 攔中: "M", 副攻: "M", 大砲: "X", 自由: "X" };
 /* 五種模式，以及每個模式會用到哪幾套防守定點（M＝砲中、A＝砲背、B＝砲中背）。
    這張表是模式清單的單一來源：定點頁的按鈕、防守排、存檔裡的 anchors.def 都看它。

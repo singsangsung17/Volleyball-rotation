@@ -1477,8 +1477,11 @@ export default function RotationBoard() {
       {team && tab === "players" && (
         <PlayersPage key={team.id} roster={roster} sets={countedSets(shownSets.filter((x) => x.teamId === activeId))} games={games} keepWhy={keepWhy}
           locked={!isCaptain} seeOnly={viewRole === "member" ? myId || "none" : null} onAdd={(f) => { setRawTab("players"); addMember(f); }} onAddNames={(text) => { setRawTab("players"); addNames(text); }} onImport={(fn) => { setRawTab("players"); setRoster(fn); }}
+          onWish={(id, f) => patchBase((t) => ({ ...t, roster: t.roster.map((e) => (e.id === id ? { ...e, ...f, wishAt: Date.now() } : e)) }))}
           onPatch={(id, f) => {
-            setMember(id, f);
+            const had = byId[id] || {};
+            const moved = ["wish1", "wish2"].some((k) => k in f && (f[k] || "") !== (had[k] || ""));
+            setMember(id, moved ? { ...f, wishAt: Date.now() } : f);
             if (f.name) setSets((S) => S.map((x) => (x.names && x.names[id] && x.names[id] !== f.name ? { ...x, names: { ...x.names, [id]: f.name } } : x)));
           }}
           onRemove={removeMember} />

@@ -102,8 +102,9 @@ export const toItems = ({ teams, sets, games, match }, teamId, me) => {
   const out = {};
   if (me.role === "captain") {
     out[keyOf("roster", "main")] = { list: team.roster.map((e) => ({ id: e.id, name: e.name || "", number: Number.isInteger(e.number) ? e.number : null })) };
-    team.roster.forEach((e) => { out[keyOf("body", e.id)] = omit(e, [...PUBLIC, ...PLACED]); });
+    team.roster.forEach((e) => { out[keyOf("body", e.id)] = omit(e, [...PUBLIC, ...PLACED, "wishAt"]); });
   }
+  team.roster.filter((e) => e.wishAt && (me.role === "captain" || e.id === me.playerId)).forEach((e) => { out[keyOf("wish", e.id)] = { wish1: e.wish1 || "", wish2: e.wish2 || "", at: e.wishAt }; });
   out[LINEUP] = lineupOf(team);
   Object.assign(out, practiceItems(team.practice, me));
   games.filter((g) => g.teamId === teamId).forEach((g) => { out[keyOf("game", g.id)] = clean(g); });
@@ -133,7 +134,7 @@ export const wearLineup = (team, body) => {
 };
 
 export const putTeams = (teams, items, { teamId, teamName }) => {
-  const mine = items.filter(({ key }) => ["roster", "body", "lineup", ...PRACTICE].includes(splitKey(key).kind));
+  const mine = items.filter(({ key }) => ["roster", "body", "wish", "lineup", ...PRACTICE].includes(splitKey(key).kind));
   const had = teams.some((t) => t.id === teamId);
   if (had && !mine.length) return teams;
   const base = had ? teams.find((t) => t.id === teamId) : { ...newTeam(teamName), id: teamId };
@@ -144,7 +145,10 @@ export const putTeams = (teams, items, { teamId, teamName }) => {
   });
   pick("body").forEach(({ key, body }) => {
     const { id } = splitKey(key);
-    team = { ...team, roster: team.roster.map((e) => (e.id === id && body ? { ...Object.fromEntries([...PUBLIC, ...PLACED].filter((k) => k in e).map((k) => [k, e[k]])), ...body } : e)) };
+    team = { ...team, roster: team.roster.map((e) => (e.id === id && body ? { ...Object.fromEntries([...PUBLIC, ...PLACED].filter((k) => k in e).map((k) => [k, e[k]])), ...body, ...(e.wishAt ? { wish1: e.wish1, wish2: e.wish2, wishAt: e.wishAt } : {}) } : e)) };
+  });
+  pick("wish").filter((x) => x.body).forEach(({ key, body }) => {
+    team = { ...team, roster: team.roster.map((e) => (e.id === splitKey(key).id ? { ...e, wish1: body.wish1, wish2: body.wish2, wishAt: body.at } : e)) };
   });
   pick("lineup").filter((x) => x.body).forEach(({ body }) => { team = wearLineup(team, body); });
   const plans = mine.filter(({ key }) => isPracticeKind(splitKey(key).kind));

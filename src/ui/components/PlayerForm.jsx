@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { C, ROLE_LIST, BODY } from "../../foundation/constants.js";
+import { C, WISHES, BODY } from "../../foundation/constants.js";
 import { btn, primary, field } from "../theme.js";
 import { Field } from "./Field.jsx";
 
-const WISHES = [...ROLE_LIST, "自由"];
 const HANDS = ["右手", "左手"];
 const EMPTY = { name: "", number: "", wish1: "", wish2: "", hand: "", ...Object.fromEntries(BODY.map(([k]) => [k, ""])) };
 
