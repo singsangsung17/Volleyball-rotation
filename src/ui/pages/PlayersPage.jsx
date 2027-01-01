@@ -2,6 +2,7 @@ import { useState } from "react";
 import { C } from "../../foundation/constants.js";
 import { levelsOf } from "../../domain/match/rating.js";
 import { ROSTER_LIMIT, splitNames } from "../../domain/team/team.js";
+import { learnsOf, playsOf } from "../../domain/practice/positions.js";
 import { btn, tint, card, field, title, hint, pick } from "../theme.js";
 import { PlayerForm } from "../components/PlayerForm.jsx";
 import { ImportPlayers } from "./ImportPlayers.jsx";
@@ -11,7 +12,16 @@ import { PositionView } from "./PositionView.jsx";
 
 const VIEWS = [["person", "看人"], ["ability", "看項目"], ["position", "看位置"]];
 
-export function PlayersPage({ roster, sets, games, keepWhy, locked = false, seeOnly = null, onAdd, onAddNames, onImport, onPatch, onRemove, onWish }) {
+const placeText = (e) => {
+  const learns = learnsOf(e);
+  const plays = playsOf(e);
+  const wish = [e.wish1, e.wish2].filter(Boolean);
+  const marked = [plays.length && `會打${plays.join("、")}`, learns.length && `在練${learns.join("、")}`].filter(Boolean).join("，");
+  const able = Object.values(e.able || {}).some(Boolean);
+  return [able ? marked : e.role ? `位置 ${e.role}` : "還沒勾會打的位置", wish.length && `志願 ${wish.join("、")}`].filter(Boolean).join("・");
+};
+
+export function PlayersPage({ roster, sets, games, keepWhy, locked = false, seeOnly = null, onAdd, onAddNames, onImport, onPatch, onRemove }) {
   const [adding, setAdding] = useState(roster.length === 0);
   const [bulk, setBulk] = useState("");
   const [view, setView] = useState("person");
@@ -83,13 +93,13 @@ export function PlayersPage({ roster, sets, games, keepWhy, locked = false, seeO
             {view === "person" && !seeOnly && !roster.some((e) => e.id === who) && roster.map((e) => (
               <button key={e.id} onClick={() => setWho(e.id)} aria-label={`看${e.name || "？"}`} className="flex items-center gap-2"
                 style={{ ...btn, width: "100%", border: "none", borderTop: `1px solid ${C.edge}`, borderRadius: 0, background: "none", textAlign: "left", padding: "10px 2px" }}>
-                <span style={{ flex: 1 }}><b style={{ fontSize: 16 }}>{e.name || "還沒有名字"}</b><span style={{ ...hint, display: "block" }}>{[Number.isInteger(e.number) && `#${e.number}`, e.role].filter(Boolean).join("・") || "還沒填背號"}</span></span>
+                <span style={{ flex: 1 }}><b style={{ fontSize: 17 }}>{e.name || "還沒有名字"}</b>{Number.isInteger(e.number) && <span style={{ ...hint, marginLeft: 8 }}>#{e.number}</span>}<span style={{ ...hint, display: "block" }}>{placeText(e)}</span></span>
                 <span aria-hidden style={{ color: C.muted, fontSize: 18 }}>›</span>
               </button>
             ))}
             {view === "person" && (!!seeOnly || roster.some((e) => e.id === who)) && (<>
               {!seeOnly && <button onClick={() => setWho(null)} style={{ ...btn, marginBottom: 10 }}>← 所有球員</button>}
-              <PersonView onWish={onWish} roster={roster} sets={sets} levelOf={levelOf} games={games} who={who || seeOnly} locked={locked} seeOnly={seeOnly} setWho={setWho} keepWhy={keepWhy}
+              <PersonView roster={roster} sets={sets} levelOf={levelOf} games={games} who={who || seeOnly} locked={locked} seeOnly={seeOnly} setWho={setWho} keepWhy={keepWhy}
                 onPatch={onPatch} onRemove={onRemove} onItem={seeOnly ? null : openItem} />
             </>)}
             {view === "ability" && <AbilityView roster={roster} sets={sets} item={item} setItem={setItem} onPerson={openPerson} />}

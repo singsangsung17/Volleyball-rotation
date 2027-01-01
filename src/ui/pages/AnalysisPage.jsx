@@ -9,30 +9,29 @@ import { act, btn, choose, flat, note } from "../theme.js";
 
 const inGame = { serve: ["發球成功率", (id, sets) => serveOf(id, sets).ok], receive: ["接發到位率", (id, sets) => receiveOf(id, sets).good] };
 
-export function AnalysisPage({ roster, sets, games, all, seeOnly = null, onRecord }) {
+export function AnalysisPage({ roster, sets, games, all, onRecord }) {
   const [view, setView] = useState("practice");
   const [key, setKey] = useState("serve");
-  const [open, setOpen] = useState(seeOnly);
+  const [open, setOpen] = useState(null);
   const [, label, good] = TALLY_ITEMS.find(([k]) => k === key);
-  const people = roster.filter((e) => (seeOnly ? e.id === seeOnly : e.name));
+  const people = roster.filter((e) => e.name);
   const rows = people.map((e) => ({ e, ...tallyTrend(e, key) })).filter((r) => r.dots.length);
   const [name, calc] = inGame[key];
-  const tabs = !seeOnly && (
+  const tabs = (
     <div role="group" aria-label="看什麼變化" className="flex" style={{ gap: 6, marginBottom: 12 }}>
       {[["practice", "練習的變化"], ["game", "全隊比賽趨勢"]].map(([k, l]) => <button key={k} aria-pressed={view === k} onClick={() => setView(k)} style={{ ...choose(view === k), flex: 1, minHeight: 46, fontSize: 16 }}>{l}</button>)}
     </div>
   );
-  if (!seeOnly && view === "game") return <>{tabs}<TrendPanel sets={all} games={games} heading="全隊比賽趨勢" /></>;
+  if (view === "game") return <>{tabs}<TrendPanel sets={all} games={games} heading="全隊比賽趨勢" /></>;
   return (<>
     {tabs}
     <div style={flat}>
-      {seeOnly && <h1 style={{ fontSize: 18, fontWeight: 800, margin: 0 }}>我練習的變化</h1>}
-      <div style={note}>{seeOnly ? "只有你、管理員和教練看得到。" : "學妹只看得到自己的。"}</div>
+      <div style={note}>學妹只看得到自己的。</div>
       <div className="flex" style={{ gap: 6, marginTop: 12 }}>{TALLY_ITEMS.map(([k, l]) => <button key={k} aria-pressed={key === k} onClick={() => setKey(k)} style={{ ...choose(key === k), flex: 1, minHeight: 46, fontSize: 16 }}>{l}</button>)}</div>
       {!rows.length && (
         <div style={{ marginTop: 18 }}>
           <b style={{ fontSize: 17 }}>還沒有{label}的紀錄</b>
-          <div style={note}>{seeOnly ? "練習時測完，管理員記好就會出現在這裡。" : "練完在「練習」點「記顆數」，這裡就看得到。"}</div>
+          <div style={note}>練完在「練習」點「記顆數」，這裡就看得到。</div>
           {onRecord && <button onClick={onRecord} style={{ ...act, marginTop: 12 }}>去記顆數</button>}
         </div>
       )}

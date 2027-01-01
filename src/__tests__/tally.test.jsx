@@ -2,7 +2,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import App from "../App.jsx";
-import { AnalysisPage } from "../ui/pages/AnalysisPage.jsx";
+import { MyProgress } from "../ui/pages/MyProgress.jsx";
 import { putTally, setBalls, tallyTrend } from "../domain/practice/tally.js";
 import { putTeams, toItems } from "../data/shareItems.js";
 import { publish, pubState } from "../domain/practice/squads.js";
@@ -62,9 +62,8 @@ describe("記顆數", () => {
     expect(canWrite(me, { kind: "body", id: "p0", body: {} })).toBe(false);
     const got = putTeams([{ ...team }], [{ key: "body:p0", body: items["body:p0"] }], { teamId: "t", teamName: "隊" });
     expect(got[0].roster[0].tally).toEqual(r[0].tally);
-    render(<AnalysisPage roster={r} sets={[]} seeOnly="p0" />);
-    expect(document.body.textContent).toContain("甲");
-    expect(document.body.textContent).not.toContain("乙");
+    render(<MyProgress player={r[0]} sets={[]} />);
+    expect(document.body.textContent).toContain("發進 7／10");
   });
   it("以前發布的練習沒有練什麼，不會變成改過", () => {
     const p = publish(EMPTY_PRACTICE, roster, D, 1);
