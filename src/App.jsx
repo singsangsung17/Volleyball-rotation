@@ -42,6 +42,8 @@ import { REACH_RADIUS, LIBERO_STEPS, receiveOf, serveOf } from "./domain/match/s
 import { ACCENT, SOFT, SOFT_EDGE, btn as baseBtn, card as baseCard, lit, tint } from "./ui/theme.js";
 import { SheetPage } from "./ui/pages/SheetPage.jsx";
 import { nameOfSpot, placeNames } from "./ui/spots.js";
+import { MyProgress } from "./ui/pages/MyProgress.jsx";
+import { WishLine } from "./ui/pages/WishPick.jsx";
 import { PlayersPage } from "./ui/pages/PlayersPage.jsx";
 import { GamesPage } from "./ui/pages/GamesPage.jsx";
 import { QuickRecord } from "./ui/pages/QuickRecord.jsx";
@@ -1414,11 +1416,15 @@ export default function RotationBoard() {
         </div>
       )}
 
-      {team && tab === "players" && viewRole === "member" && myId && <div style={{ marginBottom: 12 }}><AnalysisPage key={myId} roster={baseTeam.roster} sets={countedSets(shownSets.filter((x) => x.teamId === activeId))} seeOnly={myId} /></div>}
+      {team && tab === "players" && viewRole === "member" && baseTeam.roster.filter((e) => e.id === myId).map((e) => (
+        <div key={e.id} style={{ display: "grid", gap: 12, marginBottom: 12 }}>
+          <WishLine player={e} onWish={(f) => patchBase((t) => ({ ...t, roster: t.roster.map((x) => (x.id === myId ? { ...x, ...f, wishAt: Date.now() } : x)) }))} />
+          <MyProgress player={e} sets={countedSets(shownSets.filter((x) => x.teamId === activeId))} />
+        </div>
+      ))}
       {team && tab === "players" && (
         <PlayersPage key={team.id} roster={roster} sets={countedSets(shownSets.filter((x) => x.teamId === activeId))} games={games} keepWhy={keepWhy}
           locked={!isCaptain} seeOnly={viewRole === "member" ? myId || "none" : null} onAdd={(f) => { setRawTab("players"); addMember(f); }} onAddNames={(text) => { setRawTab("players"); addNames(text); }} onImport={(fn) => { setRawTab("players"); setRoster(fn); }}
-          onWish={(id, f) => patchBase((t) => ({ ...t, roster: t.roster.map((e) => (e.id === id ? { ...e, ...f, wishAt: Date.now() } : e)) }))}
           onPatch={(id, f) => {
             const had = byId[id] || {};
             const moved = ["wish1", "wish2"].some((k) => k in f && (f[k] || "") !== (had[k] || ""));
