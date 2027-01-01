@@ -56,7 +56,7 @@ export function WhoComes({ practice, people, date, manage, mayFlip, onLeave }) {
           return (
             <button key={e.id} disabled={!mayFlip(e.id)} aria-pressed={!!x} aria-label={`${e.name}${x ? "請假" : "會來"}`} onClick={() => onLeave(e.id, date, !x)}
               style={{ ...choose(!!x), minHeight: 52, padding: "4px 2px", fontSize: 16, overflowWrap: "anywhere" }}>
-              {e.name}{x && <span style={{ display: "block", fontSize: 12, fontWeight: 400 }}>請假</span>}
+              {e.name}{x && <span style={{ display: "block", fontSize: 14, fontWeight: 400 }}>請假</span>}
             </button>
           );
         })}

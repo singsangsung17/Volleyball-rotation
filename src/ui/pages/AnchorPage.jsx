@@ -3,7 +3,7 @@ import { C, VB_H, MODE_KEYS, MODE_ORDER, MODE_LABEL, MODE_TURN } from "../../fou
 import { DEFAULT_ANCHORS, defAnchors } from "../../domain/team/anchors.js";
 import { PRESETS } from "../../domain/team/team.js";
 import { recvZoneLabels, anchorSetKeys } from "../../domain/rotation/rotation.js";
-import { btn, card, field, title, hint, pick } from "../theme.js";
+import { ACCENT, btn, card, field, title, hint, pick } from "../theme.js";
 import { Court } from "../components/Court.jsx";
 
 const FROM = { L: "左邊", C: "中間", R: "右邊" };
@@ -140,13 +140,13 @@ export function AnchorPage({ team, teams, anchors, setAnchors, recvMode, onRecvM
           )}
           {groups.map((g) => (
             <div key={g} style={{ marginBottom: 12 }}>
-              {groups.length > 1 && <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>{g}</div>}
+              {groups.length > 1 && <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 6 }}>{g}</div>}
               <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(3, minmax(0, 1fr))", maxWidth: 420 }}>
                 {sheets.filter((s) => s.group === g).map((s) => (
                   <button key={s.key} onClick={() => show(s)} aria-pressed={s.key === cur.key} aria-label={groups.length > 1 ? `${g}${s.name}` : s.name}
-                    style={{ ...btn, padding: 5, border: `2px solid ${s.key === cur.key ? C.ink : C.edge}` }}>
+                    style={{ ...btn, padding: 5, border: `2px solid ${s.key === cur.key ? ACCENT : C.edge}` }}>
                     <Court spots={spotsOf(s, anchors)} labels ball={s.ball} fluid />
-                    <span style={{ fontSize: 12.5, fontWeight: s.key === cur.key ? 800 : 400 }}>{s.name}</span>
+                    <span style={{ fontSize: 14, fontWeight: s.key === cur.key ? 800 : 400 }}>{s.name}</span>
                   </button>
                 ))}
               </div>

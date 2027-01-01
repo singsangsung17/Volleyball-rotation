@@ -58,7 +58,7 @@ export function PlayerForm({ player, roster, submitLabel, onSubmit, onCancel }) 
           <Field key={k} label={label}><input value={d[k]} onChange={set(k)} style={field} /></Field>
         ))}
       </div>
-      {err && <div role="alert" style={{ color: C.red, fontSize: 13, fontWeight: 700, marginTop: 8 }}>{err}</div>}
+      {err && <div role="alert" style={{ color: C.red, fontSize: 14, fontWeight: 700, marginTop: 8 }}>{err}</div>}
       <div className="flex gap-2" style={{ marginTop: 12 }}>
         <button type="submit" style={primary}>{submitLabel}</button>
         {onCancel && <button type="button" onClick={onCancel} style={btn}>取消</button>}

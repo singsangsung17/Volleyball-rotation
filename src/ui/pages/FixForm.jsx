@@ -2,7 +2,7 @@ import { useState } from "react";
 import { C } from "../../foundation/constants.js";
 import { courtAt } from "../../domain/match/court.js";
 import { findFix } from "../../domain/match/fix.js";
-import { btn, primary, card, hint, pick } from "../theme.js";
+import { lit, btn, primary, card, hint, pick } from "../theme.js";
 
 const NEVER = "never";
 
@@ -53,7 +53,7 @@ export function FixForm({ match, roster, onFix, onClose }) {
             const on = chosen === s;
             return (
               <button key={pos} onClick={() => change(() => setSlot(s))} aria-pressed={on} aria-label={`${nameOf(now[s])}發球`}
-                style={{ ...btn, minHeight: 56, fontSize: 18, fontWeight: 800, background: on ? C.ink : C.panel, color: on ? C.paper : C.ink }}>{nameOf(now[s])}</button>
+                style={{ ...btn, minHeight: 56, fontSize: 18, fontWeight: 800, ...lit(on) }}>{nameOf(now[s])}</button>
             );
           })}
         </div>

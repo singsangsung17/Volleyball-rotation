@@ -5,7 +5,7 @@ import { needsName } from "../../domain/match/quick.js";
 import { setId } from "../../data/shareItems.js";
 import { ReviewPanel } from "./ReviewPanel.jsx";
 import { practiceOf } from "../../domain/practice/practice.js";
-import { act, btn, primary, card, field, flat, note, sub, title, hint, pick } from "../theme.js";
+import { SOFT_EDGE, act, btn, primary, card, field, flat, note, sub, title, hint, pick } from "../theme.js";
 import { onCourt } from "../../domain/rotation/rotation.js";
 import { Field } from "../components/Field.jsx";
 import { Row } from "../components/Row.jsx";
@@ -15,7 +15,7 @@ import { PARTS, mainOf } from "../../domain/match/parts.js";
 import { ResultPanel } from "./ResultPanel.jsx";
 
 const gridStyle = { display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" };
-const alertStyle = { color: C.red, fontSize: 13, fontWeight: 700, marginTop: 8 };
+const alertStyle = { color: C.red, fontSize: 14, fontWeight: 700, marginTop: 8 };
 
 function GameForm({ start, submitLabel, onSubmit, onCancel }) {
   const [d, setD] = useState(start);
@@ -103,7 +103,7 @@ function StartSet({ game, sets: every, parts, lives, team, canReopen, onStart, o
         {!bad && !going && <button onClick={() => setTuning(!tuning)} aria-expanded={wide} style={btn}>{wide ? "收起設定" : "改設定或分工記"}</button>}
       </div>
       {wide && <>
-      <div style={{ fontSize: 12.5, fontWeight: 700, margin: "10px 0 4px" }}>這支手機記什麼</div>
+      <div style={{ fontSize: 14, fontWeight: 700, margin: "10px 0 4px" }}>這支手機記什麼</div>
       <div role="group" aria-label="這支手機記什麼" className="flex gap-1 flex-wrap">
         {ROLES.map(([k, l]) => <button key={k} onClick={() => { setWhat(k); setTyped(null); }} aria-pressed={what === k} style={{ ...pick(what === k), minHeight: 44 }}>{l}</button>)}
       </div>
@@ -113,7 +113,7 @@ function StartSet({ game, sets: every, parts, lives, team, canReopen, onStart, o
           <input type="number" min="1" max={game.bestOf} value={typed === null ? auto : typed} onChange={(ev) => setTyped(ev.target.value)} style={field} />
         </Field>
         {what === "all" && <div>
-          <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 4 }}>怎麼記</div>
+          <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 4 }}>怎麼記</div>
           <div className="flex gap-1">
             <button onClick={() => setInput("quick")} aria-pressed={input === "quick"} style={pick(input === "quick")}>按兩下</button>
             <button onClick={() => setInput("draw")} aria-pressed={input === "draw"} style={pick(input === "draw")}>用畫的</button>
@@ -182,7 +182,7 @@ const signText = (s) => (s ? `${s.by} 記的・${s.editor ? `${s.editor} ` : ""}
 
 function Lives({ list, free, busy, onGrab }) {
   return list.map((x) => (x.hand ? (
-    <div key={x.id} role="status" className="flex items-center gap-2 flex-wrap" style={{ ...card, padding: 12, borderColor: C.ink }}>
+    <div key={x.id} role="status" className="flex items-center gap-2 flex-wrap" style={{ ...card, padding: 12, borderColor: SOFT_EDGE }}>
       <div style={{ flex: 1, minWidth: 180, fontWeight: 700 }}>
         {x.who} 把「{x.name}」第 {x.setNo} 局交出來了，現在 {x.us}：{x.them}
         {!free && <div style={hint}>先把你正在記的那一局結束，才能接。</div>}
@@ -210,7 +210,7 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
   const danger = (key) => ({ ...btn, color: armed === key ? "#fff" : C.red, background: armed === key ? C.red : C.panel });
   const free = !match && !hand;
   const handed = hand && (
-    <div role="status" className="flex items-center gap-2 flex-wrap" style={{ ...card, borderColor: C.ink }}>
+    <div role="status" className="flex items-center gap-2 flex-wrap" style={{ ...card, borderColor: SOFT_EDGE }}>
       <div style={{ flex: 1, minWidth: 180, fontWeight: 700 }}>
         「{hand.name}」第 {hand.setNo} 局交出去了，等別人接。
         <div style={hint}>請接的人打開「比賽」，按「我接著記」。</div>
@@ -291,8 +291,8 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
   const today = dateOf();
   const lineupText = [
     "先到「球員」加滿 6 個人",
-    "還沒選陣形",
-    formal.text.split("。")[0],
+    "還沒排，記比賽前排好就可以",
+    formal.empty === 6 ? "還沒排，記比賽前排好就可以" : `還有 ${formal.empty} 格沒排人`,
     `6 個人都排好了，${MODE_LABEL[formal.mode] || formal.mode}`,
   ][formal.at];
   const coming = mine.filter((g) => {
@@ -313,7 +313,7 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
       {handed}
       <Lives list={lives} free={free} busy={busy} onGrab={onGrab} />
       {isLive && (
-        <div className="flex items-center gap-2 flex-wrap" style={{ ...card, borderColor: C.ink }}>
+        <div className="flex items-center gap-2 flex-wrap" style={{ ...card, borderColor: SOFT_EDGE }}>
           <div style={{ flex: 1, fontWeight: 700 }}>正在記「{match.name}」第 {match.setNo} 局，{match.us}：{match.them}</div>
           <button onClick={onResume} style={primary}>繼續記</button>
         </div>
@@ -341,7 +341,7 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
           <ImportList team={team} games={games} onCancel={() => setImporting(false)}
             onImport={(plan) => { onImport(plan.games); setImporting(false); setTold(`匯入好了：新增 ${plan.made} 場${plan.filled ? `，另外 ${plan.filled} 場補上影片` : ""}。點一場進去，就能邊看影片邊記。`); }} />
         )}
-        {told && <div role="status" style={{ marginTop: 10, padding: 10, borderRadius: 10, background: "#E3F1E6", fontSize: 13.5, fontWeight: 700 }}>{told}</div>}
+        {told && <div role="status" style={{ marginTop: 10, padding: 10, borderRadius: 10, background: "#E3F1E6", fontSize: 14, fontWeight: 700 }}>{told}</div>}
         {!coming.length && !creating && !importing && <div style={{ ...note, marginTop: 8 }}>{mine.length ? "還沒有下一場。" : "還沒有比賽。按「＋ 新增比賽」，填名稱和日期。"}</div>}
         {coming.slice(0, 1).map(row)}
         {coming.length > 0 && <button onClick={() => open(coming[0].id)} style={{ ...act, marginTop: 12 }}>記這場比賽</button>}

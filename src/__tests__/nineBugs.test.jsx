@@ -68,8 +68,12 @@ describe("9 個 bug", () => {
     press(/^分隊和站位/);
     press("看第 1 隊的站位和提醒");
     press(/切換隊伍$/);
-    fireEvent.change(screen.getByPlaceholderText("隊伍名稱"), { target: { value: "新隊" } });
-    press("＋ 建立隊伍");
+    press("＋ 新增一隊");
+    fireEvent.change(screen.getByLabelText("隊名"), { target: { value: "新隊" } });
+    press("下一步");
+    fireEvent.change(screen.getByLabelText("全隊的名字"), { target: { value: "甲 乙" } });
+    press("下一步");
+    press("沒有固定，一天一天加");
     press("比賽"); press(/^正式陣容/);
     press(/^4-2 舉中砲$/);
     await waitFor(() => expect(stored().teams[1].mode).toBe("中砲(雙)"), { timeout: 3000 });

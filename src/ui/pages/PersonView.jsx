@@ -39,7 +39,7 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy,
           <button onClick={() => setListing(!listing)} aria-expanded={listing} aria-label={`換人，現在是 ${e.name}`}
             style={{ ...btn, border: "none", background: "none", padding: 0, color: C.ink }}>
             <span style={{ fontSize: 26, fontWeight: 800 }}>{e.name || "還沒有名字"}</span>
-            <sub style={{ fontSize: 13, color: C.muted, marginLeft: 6 }}>{at + 1}/{roster.length}</sub>
+            <sub style={{ fontSize: 14, color: C.muted, marginLeft: 6 }}>{at + 1}/{roster.length}</sub>
           </button>
         </div>
         <button onClick={() => step(1)} aria-label="下一位" style={btn}>→</button>
@@ -74,14 +74,14 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy,
         <div style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(auto-fill, minmax(105px, 1fr))" }}>
           {facts.slice(0, hidden ? 1 : facts.length).map(([l, v]) => (
             <div key={l} style={box}>
-              <div style={{ fontSize: 12, color: C.muted }}>{l}</div>
+              <div style={{ fontSize: 14, color: C.muted }}>{l}</div>
               <div style={{ fontSize: 16, fontWeight: 800 }}>{v === null || v === undefined || v === "" ? "—" : v}</div>
             </div>
           ))}
         </div>
       )}
       {!hidden && <label style={{ display: "block", marginTop: 12 }}>
-        <span style={{ display: "block", fontSize: 12.5, fontWeight: 700, marginBottom: 4 }}>一句話</span>
+        <span style={{ display: "block", fontSize: 14, fontWeight: 700, marginBottom: 4 }}>一句話</span>
         <input value={e.note || ""} maxLength={100} readOnly={locked} onChange={(ev) => onPatch(e.id, { note: ev.target.value })}
           placeholder="例如：最近發球變穩了" style={{ ...field, width: "100%", boxSizing: "border-box" }} />
       </label>}
@@ -96,7 +96,7 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy,
           <div style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(auto-fill, minmax(92px, 1fr))" }}>
             {COLS.map(([k, l]) => (
               <div key={k} style={box}>
-                <div style={{ fontSize: 12, color: C.muted }}>{l}</div>
+                <div style={{ fontSize: 14, color: C.muted }}>{l}</div>
                 <div style={{ fontSize: 22, fontWeight: 800 }}>{rec.total[k]}</div>
               </div>
             ))}
@@ -108,7 +108,7 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy,
           <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
               <thead>
-                <tr style={{ color: C.muted, fontSize: 12 }}>
+                <tr style={{ color: C.muted, fontSize: 14 }}>
                   <th style={{ ...cell, textAlign: "left" }}>比賽</th>
                   {COLS.map(([k, l]) => <th key={k} style={cell}>{l}</th>)}
                 </tr>

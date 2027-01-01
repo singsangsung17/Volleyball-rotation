@@ -30,7 +30,7 @@ export function PartsCard({ parts, counted, roster, seeOnly, may, signOf, canReo
               {mine && canReopen(x) && <button onClick={() => onReopen(x._i)} aria-label={`打開第 ${x.setNo} 局的${PARTS[x.part].label}來改`} style={btn}>打開來改</button>}
               {mine && <button onClick={() => { if (armed === x._i) { setArmed(null); onRemove(x._i); } else setArmed(x._i); }} aria-label={`刪除第 ${x.setNo} 局的${PARTS[x.part].label}`} style={{ ...btn, color: armed === x._i ? "#fff" : C.red, background: armed === x._i ? C.red : C.panel }}>{armed === x._i ? "確定刪除" : "刪除"}</button>}
             </div>
-            <div style={{ fontSize: 13.5, fontWeight: 700, marginTop: 4, color: good ? C.green : C.ink }}>{state}</div>
+            <div style={{ fontSize: 14, fontWeight: 700, marginTop: 4, color: good ? C.green : C.ink }}>{state}</div>
             {mine && main && main.input === "quick" && used && n < x.balls.length && repairsOf(main, x).map((f) => (
               <button key={f.key} onClick={() => onRepair(x._i, f.balls)} style={{ ...btn, display: "block", width: "100%", textAlign: "left", minHeight: 44, marginTop: 6 }}>{f.label}<span style={hint}>（會對到第 {f.upTo} 球）</span></button>
             ))}

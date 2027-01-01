@@ -50,7 +50,7 @@ export function ClipPlayer({ clip, from, onClose, markLabel, onMark, children })
     <div style={{ marginTop: 12, padding: 12, borderRadius: 10, background: C.paper }}>
       {children}
       <div ref={box} data-testid="clip" style={{ width: "min(100%, 64vh)", aspectRatio: "16 / 9", margin: "8px auto", background: "#000", borderRadius: 10, overflow: "hidden", display: bad ? "none" : "block" }} />
-      {bad && <div role="alert" style={{ color: C.red, fontSize: 13, fontWeight: 700, margin: "8px 0" }}>影片放不出來：{bad}。</div>}
+      {bad && <div role="alert" style={{ color: C.red, fontSize: 14, fontWeight: 700, margin: "8px 0" }}>影片放不出來：{bad}。</div>}
       <div className="flex gap-2 flex-wrap">
         {onMark && <button onClick={mark} disabled={!ready || !!bad} style={{ ...primary, opacity: ready && !bad ? 1 : 0.4 }}>{markLabel}</button>}
         {[[-10, "倒退 10 秒"], [10, "快轉 10 秒"]].map(([by, l]) => <button key={l} onClick={() => move(by)} disabled={!ready || !!bad} style={btn}>{l}</button>)}

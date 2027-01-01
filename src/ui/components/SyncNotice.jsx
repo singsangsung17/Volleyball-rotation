@@ -31,7 +31,7 @@ export function SyncNotice({ sync, onBackup }) {
   const twice = (key, run) => () => { if (armed === key) { setArmed(null); run(); } else setArmed(key); };
   const look = (key) => (armed === key ? { ...btn, background: C.red, color: C.paper } : btn);
   return (
-    <div role="alert" className="no-print" style={{ ...card, borderColor: "#D9A621", background: "#F6E3A1", marginBottom: 8, padding: 10, fontSize: 13, fontWeight: 700 }}>
+    <div role="alert" className="no-print" style={{ ...card, borderColor: "#D9A621", background: "#F6E3A1", marginBottom: 8, padding: 10, fontSize: 14, fontWeight: 700 }}>
       {SAY[status]}
       {status === "newer" && <button onClick={load} style={{ ...btn, marginLeft: 8 }}>載入最新的</button>}
       {status === "conflict" && (

@@ -13,7 +13,13 @@ let root;
 let host;
 const button = (text) => [...host.querySelectorAll("button")].find((b) => b.textContent.trim() === text);
 const click = (text) => act(async () => { button(text).click(); });
-const openLineup = () => act(async () => { [...host.querySelectorAll("button")].find((b) => b.textContent.startsWith("正式陣容")).click(); });
+const starts = (text) => act(async () => { [...host.querySelectorAll("button")].find((b) => b.textContent.startsWith(text)).click(); });
+const openLineup = async () => { await starts("正式陣容"); await starts("4-2 兩邊"); await starts("其他設定"); };
+const type = (sel, value) => act(async () => {
+  const el = host.querySelector(sel);
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value").set.call(el, value);
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+});
 const addPlayer = async (name) => {
   if (button("＋ 新增")) await click("＋ 新增");
   const input = host.querySelector("form input");
@@ -123,9 +129,15 @@ describe("存檔版本相同或沒有存檔", () => {
   it("第一次使用沒有提示，按「儲存」會寫入", async () => {
     await mount();
     expect(host.textContent).not.toContain(NOTICE);
-    await click("進入");
+    expect(host.textContent).toContain("你們隊叫什麼？");
+    await type("input", "新隊");
+    await click("下一步");
+    await type("textarea", "甲 乙");
+    await click("下一步");
+    await click("沒有固定，一天一天加");
     await click("比賽"); await openLineup();
     await click("儲存");
     expect(JSON.parse(saved()).v).toBe(STORAGE_V);
+    expect(JSON.parse(saved()).teams.map((t) => [t.name, t.roster.length])).toEqual([["新隊", 2]]);
   });
 });

@@ -14,9 +14,9 @@ function Rates({ list }) {
     <div style={{ display: "grid", gap: 6, gridTemplateColumns: `repeat(${list.length}, 1fr)` }}>
       {list.map(([label, r]) => (
         <div key={label} role="group" aria-label={label} style={{ background: C.paper, borderRadius: 10, padding: "8px 10px" }}>
-          <div style={{ fontSize: 12, color: C.muted }}>{label}</div>
+          <div style={{ fontSize: 14, color: C.muted }}>{label}</div>
           <div style={{ fontSize: 20, fontWeight: 800 }}>{r ? pctText(r) : "—"}</div>
-          <div style={{ fontSize: 11.5, color: C.muted }}>{r ? countText(r) : "目前沒有記"}</div>
+          <div style={{ fontSize: 14, color: C.muted }}>{r ? countText(r) : "目前沒有記"}</div>
         </div>
       ))}
     </div>
@@ -26,11 +26,11 @@ function Rates({ list }) {
 function Lines({ label, list, nameOf, tail }) {
   return (
     <div style={{ marginTop: 10 }}>
-      <div style={{ fontSize: 13, fontWeight: 700 }}>{label}</div>
+      <div style={{ fontSize: 14, fontWeight: 700 }}>{label}</div>
       {list.map((x) => (
         <div key={x.id} className="flex items-center gap-2" style={{ fontSize: 14, padding: "6px 0", borderTop: `1px solid ${C.edge}` }}>
           <b style={{ flex: 1 }}>{nameOf(x.id)}</b>
-          <span style={{ color: C.muted, fontSize: 12 }}>{countText(x)}{tail && tail(x)}</span>
+          <span style={{ color: C.muted, fontSize: 14 }}>{countText(x)}{tail && tail(x)}</span>
           <b style={{ width: 44, textAlign: "right" }}>{pctText(x)}</b>
         </div>
       ))}
@@ -55,7 +55,7 @@ export function PersonSkills({ e, roster, sets, levelOf, alone = false, onPatch,
     rcv: <Rates list={[["到位率", receive.good], ["失誤率", receive.miss]]} />,
     dig: (
       <div className="flex items-center gap-1 flex-wrap" role="group" aria-label="防守範圍">
-        <span style={{ fontSize: 13, marginRight: 4 }}>防守範圍</span>
+        <span style={{ fontSize: 14, marginRight: 4 }}>防守範圍</span>
         {STEPS.map(([v, l]) => (
           <button key={l} aria-pressed={(e.steps || null) === v} disabled={!onPatch} onClick={() => onPatch(e.id, { steps: v })} style={pick((e.steps || null) === v)}>{l}</button>
         ))}

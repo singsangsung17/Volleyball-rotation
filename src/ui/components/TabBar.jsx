@@ -1,5 +1,5 @@
 import { C, FONT } from "../../foundation/constants.js";
-import { ACCENT } from "../theme.js";
+import { lit, ACCENT } from "../theme.js";
 
 export function TabBar({ tabs, now, onGo }) {
   return (
@@ -22,7 +22,7 @@ export function SubTabs({ tabs, now, onGo, label }) {
     <div role="group" aria-label={label} className="flex gap-1 no-print" style={{ marginBottom: 8 }}>
       {tabs.map(([k, l]) => (
         <button key={k} onClick={() => onGo(k)} aria-pressed={now === k}
-          style={{ flex: 1, minHeight: 44, padding: "0 4px", borderRadius: 10, border: `1px solid ${now === k ? C.ink : C.edge}`, fontFamily: FONT, fontSize: 14.5, fontWeight: 700, cursor: "pointer", background: now === k ? C.ink : C.panel, color: now === k ? C.paper : C.ink }}>
+          style={{ flex: 1, minHeight: 44, padding: "0 4px", borderRadius: 10, fontFamily: FONT, fontSize: 14.5, fontWeight: 700, cursor: "pointer", ...lit(now === k) }}>
           {l}
         </button>
       ))}

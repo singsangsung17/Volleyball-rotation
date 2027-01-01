@@ -4,7 +4,7 @@ import { IMPORT_FIELDS, readTable, guessColumns, readAnswers, planImport, answer
 import { btn, primary, field, hint, title } from "../theme.js";
 import { Field } from "../components/Field.jsx";
 
-const alertStyle = { color: C.red, fontSize: 13, fontWeight: 700 };
+const alertStyle = { color: C.red, fontSize: 14, fontWeight: 700 };
 const readFile = async (file) => {
   const bytes = await file.arrayBuffer();
   try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { return new TextDecoder("big5").decode(bytes); }
@@ -95,7 +95,7 @@ export function ImportPlayers({ roster, onImport, onCancel }) {
       )}
       {col.name === null && <div role="alert" style={{ ...alertStyle, marginTop: 8 }}>找不到名字是哪一題，請在上面選。</div>}
       {clash && (
-        <label className="flex items-center gap-2" style={{ fontSize: 13, marginTop: 10 }}>
+        <label className="flex items-center gap-2" style={{ fontSize: 14, marginTop: 10 }}>
           <input type="checkbox" checked={overwrite} onChange={(ev) => setOverwrite(ev.target.checked)} />
           <span>已經填過的資料，也改成表單上的（不勾就只補空白的）</span>
         </label>
@@ -113,8 +113,8 @@ export function ImportPlayers({ roster, onImport, onCancel }) {
           </div>
           <div style={{ ...hint, marginTop: 2 }}>{answerText(r.fields) || "只有名字"}</div>
           {r.later && r.to === "skip" && <div style={hint}>這個人填了不只一次，用最後一次的。</div>}
-          {r.to !== "skip" && r.skipped.length > 0 && <div style={{ fontSize: 13, color: C.warn }}>看不懂，先留空白：{r.skipped.join("、")}</div>}
-          {plan.notes[i].map((n) => <div key={n} style={{ fontSize: 13, color: C.warn }}>{n}</div>)}
+          {r.to !== "skip" && r.skipped.length > 0 && <div style={{ fontSize: 14, color: C.warn }}>看不懂，先留空白：{r.skipped.join("、")}</div>}
+          {plan.notes[i].map((n) => <div key={n} style={{ fontSize: 14, color: C.warn }}>{n}</div>)}
           {plan.errors[i] && <div role="alert" style={alertStyle}>{plan.errors[i]}</div>}
         </div>
       ))}

@@ -30,7 +30,7 @@ function DateStrip({ dates, date, today, label, onPick }) {
         return (
           <button key={d} aria-pressed={d === date} aria-label={dayText(d)} onClick={() => onPick(d)} style={{ ...choose(d === date), flex: "1 0 62px", minHeight: 54, padding: "4px 2px" }}>
             <span style={{ display: "block", fontSize: 17 }}>{dayText(d).split("（")[0]}</span>
-            <span style={{ display: "block", fontSize: 12.5, fontWeight: 400 }}>{label(d) || (n === 0 ? "今天" : n === 1 ? "明天" : n < 0 ? "練過了" : WEEK[weekdayOf(d)])}</span>
+            <span style={{ display: "block", fontSize: 14, fontWeight: 400 }}>{label(d) || (n === 0 ? "今天" : n === 1 ? "明天" : n < 0 ? "練過了" : WEEK[weekdayOf(d)])}</span>
           </button>
         );
       })}
