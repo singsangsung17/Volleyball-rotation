@@ -260,7 +260,7 @@ export function formation(lineup, r, sceneId, A, recvMode, pri, backMode, weServ
 // 位置錯誤檢查（僅接發：擊球瞬間的相對順序）
 export function checkLegal(spots) {
   const at = {}, who = {};
-  spots.forEach((s) => { at[s.pos] = s.xy; who[s.pos] = (s.e && (s.e.name || ROLE_ABBR[s.e.role])) || "？"; });
+  spots.forEach((s) => { at[s.pos] = s.xy; who[s.pos] = (s.lib && s.libName) || (s.e && (s.e.name || ROLE_ABBR[s.e.role])) || "？"; });
   const bad = [];
   const nm = (p) => `${who[p]}（${p}號位）`;
   const fb = (f, b) => { if (at[f][1] >= at[b][1]) bad.push(`${nm(f)} 站得比 ${nm(b)} 還後面`); };

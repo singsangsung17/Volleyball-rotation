@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { ROLE_ABBR, recvOf, recvLabel, FRONT, BACK, ZONE_NAME, C, FONT, MONO, BALL_X } from "./foundation/constants.js";
+import { ROLE_ABBR, recvOf, recvLabel, FRONT, BACK, ZONE_NAME, C, FONT, MONO } from "./foundation/constants.js";
 import { DEF_MAP, anchorsOf } from "./domain/team/anchors.js";
 import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, KEEP_ZONE_TEXT, backConflicts, fillSlots, occupancy, roleTagsAt, formation, liberoClash, checkLegal, setterPos, SCENES } from "./domain/rotation/rotation.js";
 import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, clock, attackByPlayer, attackOf, labelOf, applyAction, inRally } from "./domain/match/match.js";
@@ -42,7 +42,8 @@ import { VideoPanel } from "./ui/components/VideoPanel.jsx";
 import { REACH_RADIUS, LIBERO_STEPS, receiveOf, serveOf } from "./domain/match/skill.js";
 import { ACCENT, SOFT, SOFT_EDGE, btn as baseBtn, card as baseCard, lit, tint } from "./ui/theme.js";
 import { SheetPage } from "./ui/pages/SheetPage.jsx";
-import { nameOfSpot, placeNames } from "./ui/spots.js";
+import { drawCourt, drawSheet } from "./ui/sheetPng.js";
+import { countTweaks, dropTweaks, movesOf } from "./domain/rotation/moves.js";
 import { MyProgress } from "./ui/pages/MyProgress.jsx";
 import { WishLine } from "./ui/pages/WishPick.jsx";
 import { PlayersPage } from "./ui/pages/PlayersPage.jsx";
@@ -106,7 +107,7 @@ export default function RotationBoard() {
   const [pendingImport, setPendingImport] = useState(null);
   const [saveGate] = useState(() => createSaveGate());
   const importRef = useRef(null);
-  const [pngUrl, setPngUrl] = useState(null);
+  const [png, setPng] = useState(null);
   const [pngBusy, setPngBusy] = useState(false);
   const [show, setShow] = useState("name");
   const showRole = show === "role";
@@ -200,14 +201,14 @@ export default function RotationBoard() {
   const pickLimit = (team && team.pickLimit) || 10;
   const setLiberoId = (id) => patchTeam((t) => ({ ...t, liberoId: id || null }));
   const tweakKey = (r, scene, pos) => `${r}:${scene}:${pos}`;
-  const form = (lu, r, scene, weServe, ovBack) => {
+  const form = (lu, r, scene, weServe, ovBack, moved = tweaks) => {
     const f = formation(lu, r, scene, anchors, recvMode, pri, backMode, weServe, ovBack, teamMode);
     if (!f.ok) return f;
     const tags = roleTagsAt(lu, r, teamMode);
     return {
       ...f,
       spots: f.spots.map((s) => {
-        const t = tweaks[tweakKey(r, scene, s.pos)];
+        const t = moved[tweakKey(r, scene, s.pos)];
         const s2 = t ? { ...s, xy: t } : s;
         const s3 = s2.e ? { ...s2, tag: tags[s2.e.id] || "？" } : s2;
         return s3.lib ? { ...s3, libName: liberoName, libId: liberoId } : s3;
@@ -223,13 +224,25 @@ export default function RotationBoard() {
       return { ...t, tweaks: next };
     });
   const hasTweak = (r, scene) => [1, 2, 3, 4, 5, 6].some((q) => tweaks[tweakKey(r, scene, q)]);
+  const baseForm = (r, scene) => form(chart, r, scene, undefined, undefined, {});
+  const hasMoved = (r, scene) => {
+    if (!hasTweak(r, scene)) return false;
+    const [old, now] = [baseForm(r, scene), form(chart, r, scene)];
+    return old.ok && now.ok && movesOf(old.spots, now.spots).length > 0;
+  };
   const recvMode = recvOf(team && team.mode, team && team.recvMode);
   const setAnchors = (u) =>
     patchTeam((t) => {
       const cur = anchorsOf(t);
       return { ...t, anchors: typeof u === "function" ? u(cur) : u };
     });
-  const setRecvMode = (m) => patchTeam((t) => ({ ...t, recvMode: m }));
+  const [askMoves, setAskMoves] = useState(null);
+  const changeShape = (fn, scene, what) => {
+    const n = countTweaks(tweaks, scene);
+    if (!n) { patchTeam(fn); return; }
+    setAskMoves({ n, what, keep: () => patchTeam(fn), clear: () => patchTeam((t) => ({ ...fn(t), tweaks: dropTweaks(t.tweaks, scene) })) });
+  };
+  const setRecvMode = (m) => { if (m !== team.recvMode) changeShape((t) => ({ ...t, recvMode: m }), "recv", "接發人數"); };
   // 把另一隊的定點整包複製過來
   const copyAnchorsFrom = (srcId) => {
     const src = teams.find((t) => t.id === srcId);
@@ -768,7 +781,7 @@ export default function RotationBoard() {
     return servingOf(roster, (id) => { const { ok, point } = serveOf(id, counted); return { total: ok.total, point: point.part, miss: ok.total - ok.part }; });
   };
   const missNow = () => { const counted = ownSets(); return (id) => receiveOf(id, counted).miss; };
-  const applyPreset = (key) => patchTeam((t) => switchMode(t, key));
+  const applyPreset = (key) => { if (key !== teamMode) changeShape((t) => switchMode(t, key), null, "陣形"); };
   const [armedSet, setArmedSet] = useState(null);
   const [clearArmed, setClearArmed] = useState(false);
   useEffect(() => {
@@ -842,50 +855,6 @@ export default function RotationBoard() {
           ctx.restore();
         };
 
-        const drawCourt = (ox, top, spots, ball, reach) => {
-          const oy = top + 10;
-          ctx.fillStyle = "#FAFBFC";
-          ctx.fillRect(ox, oy, CW, CW);
-          ctx.strokeStyle = C.edge;
-          ctx.lineWidth = 0.6;
-          ctx.strokeRect(ox, oy, CW, CW);
-          if (reach) {
-            ctx.save();
-            ctx.beginPath();
-            ctx.rect(ox, oy, CW, CW);
-            ctx.clip();
-            ctx.globalAlpha = 0.2;
-            ctx.fillStyle = SOFT_EDGE;
-            spots.filter((sp) => sp.xy[1] > NET_TOUCH && reach(sp)).forEach((sp) => {
-              ctx.beginPath();
-              ctx.arc(ox + sp.xy[0] * 100, oy + sp.xy[1] * 100, reach(sp), 0, Math.PI * 2);
-              ctx.fill();
-            });
-            ctx.restore();
-          }
-          ctx.save();
-          ctx.setLineDash([2, 1.6]);
-          hline(ox, oy + 33.3, ox + CW, C.edge, 0.7);
-          ctx.restore();
-          ctx.fillStyle = C.ink;
-          ctx.fillRect(ox, oy, CW, 2.2);
-          if (ball) {
-            const bx = ox + BALL_X[ball] * 100;
-            ctx.fillStyle = ACCENT;
-            ctx.beginPath();
-            ctx.moveTo(bx - 4, oy - 7.5);
-            ctx.lineTo(bx + 4, oy - 7.5);
-            ctx.lineTo(bx, oy - 1.5);
-            ctx.fill();
-          }
-          placeNames(spots.map((sp) => ({ s: sp, xy: sp.xy, text: nameOfSpot(sp, showRole, ROLE_ABBR) })), 9.3).forEach((q) => {
-            txt(q.text, ox + q.x, oy + q.y + q.font * 0.36, {
-              size: q.font, weight: q.s.lib ? 700 : 400,
-              color: q.s.lib ? ACCENT : !showRole && q.s.e && q.s.e.placeholder ? C.muted : C.ink,
-            });
-          });
-        };
-
         const colX = (i) => PAD + LABEL_W + (CW + SEP) * i + (i >= 2 ? GAP : 0);
 
         txt("排球輪轉表", PAD, PAD + 15, { size: 15, weight: 800, align: "left" });
@@ -900,6 +869,7 @@ export default function RotationBoard() {
           txt(lb, colX(i) + CW / 2, PAD + HEAD - 4, { size: 10.5, weight: 700, color: C.muted });
         });
 
+        let anyMoved = false;
         for (let r = 0; r < 6; r++) {
           const oy = PAD + HEAD + (CH + ROWGAP) * r;
           txt(`第 ${r + 1} 輪`, PAD, oy + 20, { size: 11, weight: 700, color: C.muted, align: "left" });
@@ -925,13 +895,29 @@ export default function RotationBoard() {
               txt(fm.reason, ox + CW / 2, oy + 76, { size: 10, color: C.warn });
               return;
             }
-            drawCourt(ox, oy, fm.spots, sc.ball && DEF_MAP[sc.id], sc.ball ? reachOf : null);
+            const old = baseForm(r, sc.id).spots;
+            anyMoved = anyMoved || movesOf(old, fm.spots).length > 0;
+            drawCourt(ctx, ox, oy + 10, CW, { spots: fm.spots, base: old, ball: sc.ball && DEF_MAP[sc.id], reach: sc.ball ? reachOf : null, showRole });
           });
         }
 
-        setPngUrl(cv.toDataURL("image/png"));
+        if (anyMoved) txt("黃底是移動過的人", PAD + 90, PAD + 15, { size: 10, color: C.muted, align: "left" });
+        setPng({ url: cv.toDataURL("image/png"), name: "排球輪轉表" });
       } catch {
-        setPngUrl("error");
+        setPng({ error: true });
+      }
+      setPngBusy(false);
+    }, 30);
+  };
+  const exportScene = (scene, label) => {
+    setPngBusy(true);
+    setTimeout(() => {
+      try {
+        const title = `${squad ? `${dayText(squad.date)}${squadName(squad.i)}` : team.name || "未命名"} ${label}`;
+        const url = drawSheet({ title, scene, form: (r, k) => form(chart, r, k), base: baseForm, ball: DEF_MAP[scene], reach: DEF_MAP[scene] ? reachOf : null, showRole });
+        setPng({ url, name: title.replace(/[\\/:*?"<>|：\s]/g, "-"), one: true });
+      } catch {
+        setPng({ error: true });
       }
       setPngBusy(false);
     }, 30);
@@ -2336,17 +2322,29 @@ export default function RotationBoard() {
 
       {/* ② 全圖 */}
       {team && tab === "sheet" && (
-        <SheetPage mode={team.mode} form={(r, scene) => form(chart, r, scene)} changed={hasTweak} reachOf={reachOf} show={show} onShow={setShow}
-          recvMode={recvMode} onRecv={setRecvMode} lookOnly={lookOnly} onMove={setTweak} onUndo={clearTweaks} onExport={exportPng} busy={pngBusy} />
+        <SheetPage mode={team.mode} form={(r, scene) => form(chart, r, scene)} changed={hasTweak} moved={hasMoved} reachOf={reachOf} show={show} onShow={setShow}
+          recvMode={recvMode} onRecv={setRecvMode} lookOnly={lookOnly} onMove={setTweak} onUndo={clearTweaks} onExport={exportScene} busy={pngBusy} />
+      )}
+
+      {askMoves && (
+        <div onClick={() => setAskMoves(null)} className="fixed inset-0 flex items-center justify-center no-print" style={{ background: "rgba(27,36,48,0.6)", zIndex: 60, padding: 12 }}>
+          <div role="dialog" aria-label={`換${askMoves.what}`} onClick={(ev) => ev.stopPropagation()} style={{ ...card, width: "100%", maxWidth: 400 }}>
+            <b style={{ fontSize: 19 }}>之前移過的位置要清掉嗎？</b>
+            <div style={{ fontSize: 16, lineHeight: 1.6, margin: "8px 0 14px" }}>六輪全圖有 {askMoves.n} 張移動過。換{askMoves.what}以後，原本的站位會不一樣，之前移的可能就不對了。</div>
+            <button onClick={() => { askMoves.clear(); setAskMoves(null); }} style={{ ...btn, width: "100%", minHeight: 48, fontSize: 16, fontWeight: 700, background: ACCENT, borderColor: ACCENT, color: "#fff" }}>清掉，換{askMoves.what}</button>
+            <button onClick={() => { askMoves.keep(); setAskMoves(null); }} style={{ ...btn, width: "100%", minHeight: 44, fontSize: 15, marginTop: 8 }}>留著，換{askMoves.what}</button>
+            <button onClick={() => setAskMoves(null)} style={{ ...btn, width: "100%", minHeight: 44, fontSize: 15, marginTop: 8 }}>先不換</button>
+          </div>
+        </div>
       )}
 
       {/* 輸出圖片 */}
-      {pngUrl && (
-        <div onClick={() => setPngUrl(null)} className="fixed inset-0 flex items-center justify-center no-print"
+      {png && (
+        <div onClick={() => setPng(null)} className="fixed inset-0 flex items-center justify-center no-print"
           style={{ background: "rgba(34,29,23,0.78)", zIndex: 60, padding: 16 }}>
           <div style={{ ...card, padding: 12, maxWidth: "94vw", maxHeight: "92vh", overflow: "auto" }}
             onClick={(e) => e.stopPropagation()}>
-            {pngUrl === "error" ? (
+            {png.error ? (
               <div style={{ fontSize: 14, color: C.warn }}>圖片產生失敗，請重試一次。</div>
             ) : (
               <>
@@ -2355,15 +2353,16 @@ export default function RotationBoard() {
                     手機長按圖片即可存到相簿，或直接分享到群組
                   </div>
                   <div className="flex gap-1">
-                    <a href={pngUrl} download="排球輪轉表.png"
-                      style={{ ...btn, background: ACCENT, color: "#fff", fontWeight: 700, textDecoration: "none" }}>
+                    <a href={png.url} download={`${png.name}.png`}
+                      style={{ ...btn, background: ACCENT, color: "#fff", fontWeight: 700, textDecoration: "none", whiteSpace: "nowrap" }}>
                       下載
                     </a>
-                    <button onClick={() => setPngUrl(null)} style={btn}>關閉</button>
+                    <button onClick={() => setPng(null)} style={{ ...btn, whiteSpace: "nowrap" }}>關閉</button>
                   </div>
                 </div>
-                <img src={pngUrl} alt="輪轉表"
-                  style={{ display: "block", width: "100%", maxWidth: 900, border: `1px solid ${C.edge}`, borderRadius: 6 }} />
+                <img src={png.url} alt="輪轉表"
+                  style={{ display: "block", width: "100%", maxWidth: png.one ? 480 : 900, margin: "0 auto", border: `1px solid ${C.edge}`, borderRadius: 6 }} />
+                {png.one && <button onClick={exportPng} disabled={pngBusy} style={{ ...btn, border: "none", background: "none", padding: "10px 0", minHeight: 44, color: ACCENT, fontSize: 15 }}>{pngBusy ? "產生中…" : "發球、接發、防守全部放一張（列印用）"}</button>}
               </>
             )}
           </div>

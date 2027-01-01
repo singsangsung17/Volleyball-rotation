@@ -43,7 +43,7 @@ function Zoom({ r, scene, draw, form, changed, lookOnly, onMove, onUndo, onClose
   );
 }
 
-export function SheetPage({ mode, form, changed, reachOf, show, onShow, recvMode, onRecv, lookOnly, onMove, onUndo, onExport, busy }) {
+export function SheetPage({ mode, form, changed, moved = changed, reachOf, show, onShow, recvMode, onRecv, lookOnly, onMove, onUndo, onExport, busy }) {
   const [tab, setTab] = useState("recv");
   const [side, setSide] = useState("d3");
   const [zoom, setZoom] = useState(null);
@@ -69,7 +69,7 @@ export function SheetPage({ mode, form, changed, reachOf, show, onShow, recvMode
       <div className="sheet-grid" style={{ display: "grid", gap: "14px 12px" }}>
         {ROUNDS.map((r) => (
           <button key={r} className="sheet-row" aria-label={`放大第 ${r + 1} 輪`} disabled={!form(r, scene).ok} onClick={() => setZoom(r)} style={{ border: "none", background: "none", padding: 0, fontFamily: "inherit", color: C.ink, textAlign: "left", cursor: "pointer", minWidth: 0, alignSelf: "start" }}>
-            <span style={{ display: "block", fontSize: 15, fontWeight: 700, marginBottom: 4 }}>第 {r + 1} 輪{changed(r, scene) && <span style={{ color: C.muted, fontWeight: 400 }}>{"  "}改過</span>}</span>
+            <span style={{ display: "block", fontSize: 15, fontWeight: 700, marginBottom: 4 }}>第 {r + 1} 輪{moved(r, scene) && <span style={{ color: C.muted, fontWeight: 400 }}>{"  "}改過</span>}</span>
             {draw(r, scene)}
           </button>
         ))}
@@ -87,7 +87,7 @@ export function SheetPage({ mode, form, changed, reachOf, show, onShow, recvMode
           <span style={{ fontSize: 16 }}>顯示：</span>
           {SHOW.map(([k, l]) => <button key={k} aria-pressed={show === k} onClick={() => onShow(k)} style={{ ...pick(show === k), minHeight: 44, fontSize: 15 }}>{l}</button>)}
         </div>
-        <button onClick={onExport} disabled={busy} style={{ ...plainBtn, marginTop: 12, opacity: busy ? 0.5 : 1 }}>{busy ? "產生中…" : "輸出圖片"}</button>
+        <button onClick={() => onExport(scene, tab === "def" ? `防守：對方${sideText(scene)}` : tab === "serve" ? "發球" : `接發（${recvLabel(mode, recvMode)}）`)} disabled={busy} style={{ ...plainBtn, marginTop: 12, opacity: busy ? 0.5 : 1 }}>{busy ? "產生中…" : "輸出圖片"}</button>
       </div>
       {zoom !== null && <Zoom r={zoom} scene={scene} draw={draw} form={form} changed={changed} lookOnly={lookOnly} onMove={onMove} onUndo={onUndo} onClose={() => setZoom(null)} />}
     </div>
