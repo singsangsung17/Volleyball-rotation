@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { arrange, fitOf, modeFor } from "../domain/practice/arrange.js";
-import { practiceOf } from "../domain/practice/practice.js";
+import { adviceOf, arrange, fitOf, planFor, planOn, secondTeam } from "../domain/practice/arrange.js";
+import { practiceOf, setLeave } from "../domain/practice/practice.js";
+import { servingOf } from "../domain/practice/serving.js";
+import { slotRoleAt, PRESETS } from "../domain/team/team.js";
 import { putTeams, toItems } from "../data/shareItems.js";
 import { canSee, canWrite, cleanBody } from "../../server/src/shareRules.js";
 
@@ -9,6 +11,9 @@ const mk = (id, wish1, able, more = {}) => ({ id, name: id, wish1, ...(able ? { 
 const base = { court: [] };
 const go = (roster, goal = "game", levelOf = () => 0, lineup = base, p = practiceOf({})) => arrange(p, roster, D, lineup, goal, levelOf);
 const team = [mk("s1", "舉球"), mk("s2", "舉球"), mk("x1", "大砲"), mk("x2", "大砲"), mk("x3", "大砲"), mk("b1", "副攻"), mk("b2", "副攻"), mk("l", "自由")];
+const LEFT = "砲中(雙)";
+const quick = team.map((e) => (e.wish1 === "副攻" ? { ...e, id: e.id.replace("b", "m"), name: e.id.replace("b", "m"), wish1: "攔中" } : e));
+const none = () => ({ part: 0, total: 0 });
 const at = (t, role) => t.lineup.court.filter((id) => (t.lineup.who[id] || {}).role === role);
 
 describe("系統先排一版", () => {
@@ -31,10 +36,74 @@ describe("系統先排一版", () => {
     expect(at(u, "大砲")).not.toContain("new");
   });
   it("陣形：沒有兩個會舉的打輪舉；上次或正式陣容的先用；舉砲中預設壓左邊", () => {
-    expect(modeFor(team.slice(2), [])).toBe("輪舉");
-    expect(modeFor(team, ["砲中(雙)"])).toBe("砲中(雙)");
-    expect(modeFor(team.slice(2), ["砲中(雙)"])).toBe("輪舉");
-    expect(go(team, "game", () => 0, { court: [], mode: "砲中(雙)", recvMode: "R5" })[0].lineup.recvMode).toBe("R3");
+    expect(planFor(team.slice(2), null).mode).toBe("輪舉");
+    expect(planFor(quick, LEFT).mode).toBe(LEFT);
+    expect(planFor(quick.slice(2), LEFT).mode).toBe("輪舉");
+    expect(go(quick, "game", () => 0, { court: [], mode: LEFT, recvMode: "R5" })[0].lineup.recvMode).toBe("R3");
+  });
+  it("少攔中：副攻不能當攔中，改排 4-2 兩邊並寫原因；攔中可以來打副攻", () => {
+    const p = planFor(team, LEFT);
+    expect([p.mode, p.lack]).toEqual(["砲背(雙)", ["攔中", "攔中"]]);
+    const plan = planOn(practiceOf({}), team, D, { court: [], mode: LEFT });
+    const [t] = go(team, "game", () => 0, { court: [], mode: LEFT });
+    expect(adviceOf(plan, t.lineup, none)).toBe("平常打 4-2 舉砲中，這次少 2 個攔中，先排 4-2 兩邊。");
+    expect(planFor(quick, "砲背(雙)").mode).toBe("砲背(雙)");
+    expect(adviceOf(planOn(practiceOf({}), quick, D, { mode: LEFT }), go(quick, "game", () => 0, { court: [], mode: LEFT })[0].lineup, none)).toBe(null);
+  });
+  it("第二個舉球可以是還在練的人；只有一個會舉就看能不能打單舉", () => {
+    const rest = [mk("x1", "大砲"), mk("x2", "大砲"), mk("m1", "攔中"), mk("m2", "攔中"), mk("b1", "副攻")];
+    const s1 = mk("s1", "舉球", { 舉球: 2 });
+    expect(planFor([s1, mk("new", "大砲", { 舉球: 1 }), ...rest], null).mode).toBe("砲背(雙)");
+    expect(planFor([s1, mk("new", "大砲", { 舉球: 1 }), ...rest], LEFT).mode).toBe("砲背(雙)");
+    expect(planFor([s1, ...rest], null).mode).toBe("單舉");
+    const [t] = go([s1, ...rest]);
+    expect([t.lineup.mode, t.lineup.court.every(Boolean)]).toEqual(["單舉", true]);
+  });
+  it("最強的人是唯一能補缺的人時，先讓每個位置都有人", () => {
+    const six = [mk("a", "舉球", { 舉球: 2, 攔中: 2 }), mk("b", "舉球"), mk("c", "舉球"), mk("x1", "大砲"), mk("x2", "大砲"), mk("m1", "攔中")];
+    const [t] = go(six, "game", (id) => (id === "a" ? 3 : 1), { court: [], mode: LEFT });
+    expect([t.lineup.mode, at(t, "攔中").sort(), t.lineup.court.filter(Boolean).length]).toEqual([LEFT, ["a", "m1"], 6]);
+  });
+  it("上次是因為缺人才換陣形，這次人夠就回到平常的", () => {
+    let p = setLeave(practiceOf({}), "m1", "2027-01-04", { id: "c", at: 1 }, { id: "c", at: 1 });
+    const formal = { court: [], mode: LEFT };
+    p = { ...p, days: { "2027-01-04": { teams: arrange(p, quick, "2027-01-04", formal, "game", () => 0), record: {}, goal: "game" } } };
+    expect(p.days["2027-01-04"].teams[0].lineup.mode).not.toBe(LEFT);
+    expect(go(quick, "game", () => 0, formal, p)[0].lineup.mode).toBe(LEFT);
+  });
+  it("發球會得分又少失誤的先發球，每個人的位置還是對的", () => {
+    const serve = { x2: 0.3, s2: 0.2, b1: -0.2 };
+    const score = (id) => serve[id] || 0;
+    [["砲背(雙)", team], [LEFT, quick], ["輪舉", team.slice(2).concat(mk("z", "大砲"))]].forEach(([mode, people]) => {
+      const [{ lineup }] = arrange(practiceOf({}), people, D, { court: [], mode, tweaks: { "0:recv:5": [0.1, 0.2] } }, "game", () => 0, score);
+      expect([lineup.mode, lineup.court[0]]).toEqual([mode, "x2"]);
+      lineup.court.forEach((id, z) => expect(lineup.who[id].role).toBe(slotRoleAt(PRESETS[mode], z, lineup.slotRot)));
+      expect(Object.keys(lineup.tweaks)).toEqual([`${(6 - lineup.slotRot) % 6}:recv:5`]);
+      expect(new Set(lineup.court).size).toBe(6);
+    });
+    const two = secondTeam(team, go(team), team.map((e) => e.id), () => 0, score);
+    expect(two.lineup.court[0]).toBe("x2");
+  });
+  it("發球分數：得分減失誤；球少的靠近全隊平均；沒比賽紀錄就看練習", () => {
+    const game = { a: { total: 40, point: 10, miss: 4 }, b: { total: 40, point: 12, miss: 16 }, c: { total: 1, point: 1, miss: 0 } };
+    const people = ["a", "b", "c"].map((id) => mk(id, "大砲"));
+    const s = servingOf(people, (id) => game[id]);
+    expect(s.scoreOf("a")).toBeGreaterThan(s.scoreOf("c"));
+    expect(s.scoreOf("c")).toBeGreaterThan(s.scoreOf("b"));
+    expect(s.sayOf("a")).toBe("比賽發 40 球，得 10 分、失誤 4 球");
+    const t = servingOf([mk("d", "大砲", null, { tally: { "2027-01-01": { serve: { n: 20, ok: 18 } } } }), mk("e", "大砲", null, { tally: { "2027-01-01": { serve: { n: 20, ok: 9 } } } }), mk("f", "大砲")], () => ({ total: 0, point: 0, miss: 0 }));
+    expect(t.scoreOf("d")).toBeGreaterThan(t.scoreOf("f"));
+    expect(t.scoreOf("f")).toBeGreaterThan(t.scoreOf("e"));
+    expect([t.sayOf("d"), t.sayOf("f")]).toEqual(["最近 3 次練習發 20 球，進 18 球", null]);
+  });
+  it("一傳只提醒不換陣形；不到 30 球不說話", () => {
+    const plan = planOn(practiceOf({}), quick, D, { mode: LEFT });
+    const [t] = go(quick, "game", () => 0, { court: [], mode: LEFT });
+    const say = (part, total, lineup = t.lineup, x = plan) => adviceOf(x, lineup, (id) => (id === "x1" ? { part, total } : { part: 0, total: 0 }));
+    expect(say(12, 40)).toBe("接發球每 10 球失誤 3 球，偏多，可以先打 4-2 兩邊。");
+    expect([say(8, 40), say(20, 29)]).toEqual([null, null]);
+    const sides = { court: [], mode: "砲背(雙)" };
+    expect(say(4, 40, go(quick, "game", () => 0, sides)[0].lineup, planOn(practiceOf({}), quick, D, sides))).toBe("接發球每 10 球失誤 1 球，很穩，可以試 4-2 舉砲中。");
   });
   it("打開心：沒人想舉就輪舉，會舉的隔開；有兩個想舉就讓這兩個舉", () => {
     const all = Array.from({ length: 13 }, (_, i) => mk(`p${i}`, "大砲", i < 6 ? { 舉球: 2, 大砲: 2 } : undefined));

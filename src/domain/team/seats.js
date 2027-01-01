@@ -24,8 +24,8 @@ export const putSeat = (t, id, z) => {
   return reseat(t, t.court.map((x, k) => (k === z ? id : x === id ? null : x)),
     libero ? id : t.liberoId === id ? null : t.liberoId, libero && !flagged.length ? midsIn(t) : flagged);
 };
-export const wearSeats = (t, mode, court, liberoId) => {
-  const next = { ...t, mode, slotRot: 0 };
+export const wearSeats = (t, mode, court, liberoId, slotRot = 0) => {
+  const next = { ...t, mode, slotRot };
   return reseat(next, court, liberoId, liberoId ? midsIn(next) : []);
 };
 
