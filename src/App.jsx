@@ -5,8 +5,10 @@ import { DEF_MAP, anchorsOf } from "./domain/team/anchors.js";
 import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, KEEP_ZONE_TEXT, backConflicts, fillSlots, occupancy, roleTagsAt, formation, liberoClash, checkLegal, setterPos, SCENES } from "./domain/rotation/rotation.js";
 import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, clock, attackByPlayer, attackOf, labelOf, applyAction, inRally } from "./domain/match/match.js";
 import { recognize } from "./domain/match/gesture.js";
-import { practiceOf, dayText } from "./domain/practice/practice.js";
-import { dayOf, patchSquad, squadsOn, squadName, fullSquad } from "./domain/practice/squads.js";
+import { practiceOf, dayText, comingDates, nextGameOf } from "./domain/practice/practice.js";
+import { addDrill, dayOf, drillsOf, patchSquad, squadsOn, squadName, fullSquad } from "./domain/practice/squads.js";
+import { drillFirst, recentOf, worthOf } from "./domain/match/worth.js";
+import { dateOf } from "./domain/match/game.js";
 import { FlowPanel } from "./ui/pages/FlowPanel.jsx";
 import { SquadBar, SquadNote } from "./ui/pages/SquadPanel.jsx";
 import { LineupPanel } from "./ui/pages/LineupPanel.jsx";
@@ -177,7 +179,8 @@ export default function RotationBoard() {
   const goTab = (k) => { if (squadSel && squadSel.pub && ["setup", "lineup"].includes(k)) setSquadSel(null); setTab(k); };
   const inLineup = ["lineup", "setup", "sheet", "flow"].includes(tab);
   const mainTab = inLineup ? (squad ? "practice" : viewRole === "member" ? "match" : "lineup") : tab;
-  const goMain = (k) => { setTrying(false); setNewsBack(null); setSelZone(null); if (k === "lineup") setSquadSel(null); if (k === "match" && tab === "match" && mView !== "live") { setMView("games"); setOpenGame(null); } if (k === "practice") toPractice(); else goTab(k); };
+  const [seeDrills, setSeeDrills] = useState(false);
+  const goMain = (k) => { setSeeDrills(false); setTrying(false); setNewsBack(null); setSelZone(null); if (k === "lineup") setSquadSel(null); if (k === "match" && tab === "match" && mView !== "live") { setMView("games"); setOpenGame(null); } if (k === "practice") toPractice(); else goTab(k); };
   const leaveTeam = () => { setActiveId(null); setSelZone(null); setTool(null); setAsMember(false); setTrying(false); };
   const arrange = () => {
     if (squad && viewRole !== "member") { toPractice(squad.date, "squads"); return; }
@@ -808,7 +811,13 @@ export default function RotationBoard() {
   const valuesNow = () => valuesOf(roster, ownSets(), (e, key) => tallyTrend(e, key).now);
   const servingNow = () => {
     const counted = ownSets();
-    return servingOf(roster, (id) => { const { ok, point } = serveOf(id, counted); return { total: ok.total, point: point.part, miss: ok.total - ok.part }; });
+    return servingOf(roster, (id) => { const { ok, point, good } = serveOf(id, counted); const quick = serveOf(id, counted.filter((x) => x.input === "quick")); return { total: ok.total, point: point.part, miss: ok.total - ok.part, broke: good.part - quick.point.part, landed: quick.ok.part - quick.point.part }; });
+  };
+  const worthNow = () => drillFirst(worthOf(recentOf(shownSets.filter((x) => x.teamId === activeId), games.filter((g) => g.teamId === activeId)).sets, valuesNow().odds));
+  const nextDrills = () => {
+    const practice = practiceOf(baseTeam);
+    const [date] = comingDates(practice.plan, dateOf(), nextGameOf(games, activeId, dateOf()));
+    return date ? { date, drills: drillsOf(practice, date).map((d) => d.name) } : null;
   };
   const missNow = () => { const counted = ownSets(); return (id) => receiveOf(id, counted).miss; };
   const applyPreset = (key) => { if (key !== teamMode) changeShape((t) => switchMode(t, key), null, "陣形"); };
@@ -1171,7 +1180,7 @@ export default function RotationBoard() {
 
       {team && tab === "practice" && (
         <PracticePage key={`${team.id}-${practiceAt.n}`} team={team} games={games} me={asMember ? { id: "me", name: "", playerId: null, ...(inShared ? shared.me : {}), role: "member" } : inShared ? shared.me : null}
-          start={practiceAt.date} at={practiceAt.view} lineup={squadLineup(team)} levelOf={levels()} serving={servingNow()} values={valuesNow()} missOf={missNow()}
+          start={practiceAt.date} at={practiceAt.view} lineup={squadLineup(team)} levelOf={levels()} serving={servingNow()} values={valuesNow()} missOf={missNow()} worth={worthNow()}
           onOpen={(date, i, k) => { setSquadSel({ team: activeId, date, i, pub: true }); setSelZone(null); setTab(k); }}
           onRecord={(date, i, what) => recordSquad({ date, i, what })}
           newsOf={(t, i) => newsText(t, i === 0)}
@@ -1183,13 +1192,15 @@ export default function RotationBoard() {
           }}
           onTally={(id, date, key, value) => patchBase((t) => ({ ...t, roster: putTally(t.roster, id, date, key, value) }))}
           onBalls={(date, key, n) => patchBase((t) => ({ ...t, roster: setBalls(t.roster, date, key, n) }))}
-          onAnalysis={() => goMain("analysis")}
+          onAnalysis={() => { goMain("analysis"); setSeeDrills(true); }}
           onGames={() => { setTab("match"); setMView("games"); }} />
       )}
 
       {team && tab === "analysis" && (
-        <AnalysisPage key={team.id} roster={baseTeam.roster} sets={countedSets(shownSets.filter((x) => x.teamId === activeId))}
-          games={games.filter((g) => g.teamId === activeId)} all={shownSets.filter((x) => x.teamId === activeId)} onRecord={isCaptain && viewRole === "captain" ? () => toPractice(null, "tally") : null} />
+        <AnalysisPage key={team.id} start={seeDrills ? "practice" : "game"} roster={baseTeam.roster} sets={countedSets(shownSets.filter((x) => x.teamId === activeId))}
+          games={games.filter((g) => g.teamId === activeId)} all={shownSets.filter((x) => x.teamId === activeId)} onRecord={isCaptain && viewRole === "captain" ? () => toPractice(null, "tally") : null}
+          mode={baseTeam.mode} values={valuesNow()} next={nextDrills()} onSee={() => toPractice(nextDrills().date, "drills")}
+          onDrill={isCaptain && viewRole === "captain" ? (date, name) => patchPractice((p) => addDrill(p, date, name)) : null} />
       )}
 
       {arranging && !showNews && <BackHead text={`${dayText(squad.date)}${squadName(squad.i)}${tab === "setup" ? "的其他設定" : "六輪全圖"}`} onBack={() => toPractice(squad.date, "squads")} />}
@@ -1238,7 +1249,7 @@ export default function RotationBoard() {
       )}
 
       {/* ① 名單 */}
-      {team && tab === "lineup" && choosing && <ModePick onPick={(k) => patchTeam((t) => firstLineup(t, k, levels(), servingNow().scoreOf, valuesNow().valueOf))} />}
+      {team && tab === "lineup" && choosing && <ModePick onPick={(k) => patchTeam((t) => firstLineup(t, k, levels(), servingNow().scoreOf, valuesNow()))} />}
       {team && tab === "lineup" && !choosing && (
         <LineupPanel key={team.id} team={team} onTeam={patchTeam} onMode={applyPreset} onSheet={() => setTab("sheet")} news={newsText(team)} onNews={() => openNews("lineup")} onMore={() => setTab("setup")} onPlayers={() => goMain("players")}
           onBack={openGame || viewRole === "member" ? () => { setTrying(false); setTab("match"); } : null} />

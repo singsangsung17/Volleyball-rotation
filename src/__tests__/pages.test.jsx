@@ -62,14 +62,15 @@ describe("頁數整理", () => {
     press("回到上一頁");
     expect(screen.getByText("記第 1 局")).toBeTruthy();
   });
-  it("全隊比賽趨勢在分析，隊員打開我的", () => {
+  it("從比賽看和練習的變化在分析，隊員打開我的", () => {
     press("分析");
-    press("全隊比賽趨勢");
-    expect(screen.getByRole("group", { name: "全隊比賽趨勢" })).toBeTruthy();
+    expect(screen.getByText("還沒有比賽的紀錄")).toBeTruthy();
+    press("練習的變化");
+    expect(screen.getByText("還沒有發球的紀錄")).toBeTruthy();
     press("隊伍設定");
     press(/^看隊員看到的樣子/);
     press("我的");
-    expect(has("全隊比賽趨勢")).toBe(false);
+    expect(has("從比賽看")).toBe(false);
   });
   it("備份在右上角，打開再回來還在同一支隊伍", () => {
     press("隊伍設定");

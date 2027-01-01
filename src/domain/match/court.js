@@ -30,6 +30,9 @@ export const settersAt = (x, i) => {
   return x.setters.map((id) => (id ? now[x.court.indexOf(id)] || id : null));
 };
 
+export const sameTeam = (a, b) => (a.court || []).length === 6 && (b.court || []).length === 6 && (a.mode || "") === (b.mode || "")
+  && [0, 1, 2, 3, 4, 5].some((k) => a.court.every((id, i) => id === b.court[(i + k) % 6]));
+
 export const sameRounds = (sets) => {
   const known = sets.filter((x) => (x.court || []).length === 6 && (x.rallies || []).length);
   const serving = known.filter((x) => x.rallies[0].serving);

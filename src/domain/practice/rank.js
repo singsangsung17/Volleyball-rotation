@@ -17,7 +17,7 @@ const teamMove = (people, key, by) => {
 const WORDS = { 進步: "比之前進步", 退步: "比之前退步", "": "跟之前差不多" };
 const ORDER = ["退步", "", "進步"];
 
-export const adviceOf = (people, by = TEAM_MOVES) => {
+const moveAdvice = (people, by) => {
   const seen = TALLY_ITEMS.map(([key, label]) => ({ key, label, move: teamMove(people, key, by) })).filter((x) => x.move !== null);
   if (!seen.length) return { text: "", first: null };
   const [a, b] = seen;
@@ -25,6 +25,12 @@ export const adviceOf = (people, by = TEAM_MOVES) => {
   if (a.move === b.move) return { text: `${a.label}和${b.label}都${WORDS[a.move]}。`, first: null };
   const first = ORDER.indexOf(a.move) < ORDER.indexOf(b.move) ? a : b;
   return { text: `${a.label}${WORDS[a.move]}，${b.label}${WORDS[b.move]}。`, first };
+};
+
+export const adviceOf = (people, by = TEAM_MOVES, worth = null) => {
+  const { text, first } = moveAdvice(people, by);
+  const [key, label] = TALLY_ITEMS.find(([k]) => k === worth) || [];
+  return { text, first: key ? { key, label } : first };
 };
 
 const pctOf = (list) => Math.round((list.reduce((a, x) => a + x.ok, 0) / list.reduce((a, x) => a + x.n, 0)) * 100);

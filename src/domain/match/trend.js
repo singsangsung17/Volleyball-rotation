@@ -1,7 +1,7 @@
 import { serveOf, receiveOf, spikeRateOf } from "./skill.js";
 import { countedSets } from "./game.js";
 import { summaryOf } from "./quick.js";
-import { idsOf, sameRounds } from "./court.js";
+import { idsOf, sameRounds, sameTeam } from "./court.js";
 
 export const ENOUGH = 10;
 export const RECENT = 3;
@@ -60,4 +60,11 @@ const line = (events, calc) => {
 };
 export const personTrend = (id, events) => PERSON_ITEMS.map(([key, label, calc]) => ({ key, label, ...line(events, (sets) => calc(id, sets)) }));
 export const teamTrend = (events) => TEAM_ITEMS.map(([key, label, calc]) => ({ key, label, ...line(events, calc) }));
-export const rotationTrend = (events) => summaryOf(sameRounds(events.slice(-RECENT).flatMap((e) => e.sets)).flat()).rots.map((r) => ({ ...r, net: r.won - r.lost }));
+export const rotationTrend = (events) => {
+  const played = events.slice(-RECENT).flatMap((e) => e.sets).filter((x) => (x.rallies || []).length);
+  const when = (x) => x.startedAt || x.at || 0;
+  const last = played.reduce((a, x) => (!a || when(x) >= when(a) ? x : a), null);
+  const same = played.filter((x) => x === last || sameTeam(x, last));
+  const rallies = sameRounds(same).flat();
+  return { rots: summaryOf(rallies).rots.map((r) => ({ ...r, net: r.won - r.lost })), sets: same.length, balls: rallies.length };
+};

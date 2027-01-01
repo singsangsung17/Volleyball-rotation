@@ -35,8 +35,7 @@ export function SquadPanel({ practice: stored, roster, date, lineup, manage, lev
   const [sel, setSel] = useState(null);
   const [more, setMore] = useState([]);
   const { scoreOf, sayOf } = serving;
-  const valueOf = values ? values.valueOf : null;
-  const hold = (p) => holdTeams(p, roster, date, lineup, levelOf, scoreOf, valueOf);
+  const hold = (p) => holdTeams(p, roster, date, lineup, levelOf, scoreOf, values);
   const saved = isArranged(stored, date);
   if (!manage && !saved) return <div style={small}>還在排。</div>;
   const practice = saved ? stored : hold(stored);
@@ -113,14 +112,14 @@ export function SquadPanel({ practice: stored, roster, date, lineup, manage, lev
     <DragArea active={manage} canStart={(key) => !!idIn(key)} onDrop={drop} textOf={(key) => nameOf(idIn(key))}>{(drag) => (<>
       <div role="group" aria-label="這次為了什麼" className="flex" style={{ gap: 26, marginBottom: 10 }}>
         {GOALS.map(([k, l]) => (
-          <button key={k} disabled={!manage} aria-pressed={goal === k} onClick={() => save((p) => setGoal(p, roster, date, lineup, k, levelOf, scoreOf, valueOf))}
+          <button key={k} disabled={!manage} aria-pressed={goal === k} onClick={() => save((p) => setGoal(p, roster, date, lineup, k, levelOf, scoreOf, values))}
             style={{ ...plain, margin: 0, padding: "4px 0", fontSize: 24, borderRadius: 0, borderBottom: `3px solid ${goal === k ? ACCENT : "transparent"}`, ...(goal === k ? { fontWeight: 700 } : { color: C.muted }) }}>{l}</button>
         ))}
       </div>
       {teams.map((t, i) => (
         <div key={i} role="group" aria-label={squadName(i)} style={i ? { borderTop: `1px solid ${C.edge}`, marginTop: 10, paddingTop: 12 } : {}}>
           {teams.length > 1 && <b style={{ display: "block", fontSize: 18 }}>{squadName(i)}</b>}
-          <ModeSelect mode={t.lineup.mode} disabled={!manage} onMode={(k) => shape((ts) => changeMode(ts, i, k, roster, levelOf, scoreOf, goal === "game" ? valueOf : null))} />
+          <ModeSelect mode={t.lineup.mode} disabled={!manage} onMode={(k) => shape((ts) => changeMode(ts, i, k, roster, levelOf, scoreOf, goal === "game" ? values : null))} />
           {(i === 0 ? advice : sayOfMode(t)) && <div role="note" style={{ ...small, margin: "-4px 0 10px" }}>{i === 0 ? advice : sayOfMode(t)}</div>}
           <CourtBox lineup={t.lineup} nameOf={nameOf} picked={picked} gap={gap && gap.i === i ? gap.z : null} keyOf={manage ? keyOf(i) : null} drag={drag} tagFor={(id) => tagOf(who(id))}
             onTap={manage ? tap : null} onGap={manage ? (z) => (picked ? edit([picked].filter((x) => off.includes(x)), (ts) => placeAt(ts, picked, i, z)) : setSel(gap && gap.i === i && gap.z === z ? null : { i, z })) : null} />
@@ -133,12 +132,12 @@ export function SquadPanel({ practice: stored, roster, date, lineup, manage, lev
       ))}
       {together && <div style={{ ...small, borderTop: `1px solid ${C.edge}`, marginTop: 10, paddingTop: 10 }}>每一隊的提醒：{together}</div>}
       {away.length > 0 && <div role="alert" style={{ color: C.red, fontSize: 15, fontWeight: 700 }}>{away.map(nameOf).join("、")}請假了。點「缺人」，再點要補的人。</div>}
-      {manage && saved && (gaps || away.length > 0) && waiting.length > 0 && <button onClick={() => save((p) => keepTeams(p, date, arrange(p, roster, date, lineup, goal, levelOf, scoreOf, valueOf), goal))} style={quick}>重新排一次</button>}
+      {manage && saved && (gaps || away.length > 0) && waiting.length > 0 && <button onClick={() => save((p) => keepTeams(p, date, arrange(p, roster, date, lineup, goal, levelOf, scoreOf, values), goal))} style={quick}>重新排一次</button>}
       {off.length > 0 && (
         <div role="group" aria-label="還沒上場" style={{ borderTop: `1px solid ${C.edge}`, marginTop: 12, paddingTop: 8 }}>
           <div className="flex items-center justify-between" style={{ minHeight: 44 }}>
             <span style={{ ...grey, fontSize: 16 }}>還沒上場{wanted && (fits ? `，會打${wanted}的在前面` : `，沒有人會打${wanted}`)}</span>
-            {manage && goal === "game" && teams.length === 1 && waiting.length >= FULL && !picked && <button onClick={() => save((p) => keepTeams(p, date, [...dayOf(p, date).teams, secondTeam(roster, dayOf(p, date).teams, waiting, levelOf, scoreOf, valueOf)], goal))} style={{ ...link, minHeight: 44 }}>湊第 2 隊</button>}
+            {manage && goal === "game" && teams.length === 1 && waiting.length >= FULL && !picked && <button onClick={() => save((p) => keepTeams(p, date, [...dayOf(p, date).teams, secondTeam(roster, dayOf(p, date).teams, waiting, levelOf, scoreOf, values)], goal))} style={{ ...link, minHeight: 44 }}>湊第 2 隊</button>}
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(76px, 1fr))", justifyItems: "start", alignItems: "start", rowGap: 4 }}>{shown.map((id) => person(id, drag))}</div>
         </div>

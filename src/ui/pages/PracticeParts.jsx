@@ -83,8 +83,8 @@ export function WhoComes({ practice, people, date, lineup = {}, manage, mayFlip,
 
 const TOP = 5;
 
-function Ranking({ people, spared }) {
-  const { text, first } = adviceOf(people);
+function Ranking({ people, spared, worth }) {
+  const { text, first } = adviceOf(people, undefined, worth);
   const [key, setKey] = useState(() => (first ? first.key : (TALLY_ITEMS.find(([k]) => rankOf(people, k).length) || TALLY_ITEMS[0])[0]));
   const [all, setAll] = useState(false);
   const [, label, good] = TALLY_ITEMS.find(([k]) => k === key);
@@ -98,7 +98,7 @@ function Ranking({ people, spared }) {
   if (!TALLY_ITEMS.some(([k]) => rankOf(people, k).length)) return <div style={{ ...note, marginBottom: 18 }}>還沒有發球和接發的紀錄。練完記顆數，下次這裡就有排名。</div>;
   return (
     <div role="group" aria-label="誰最需要練" style={{ marginBottom: 14 }}>
-      {text && <div style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.5, marginBottom: 12 }}>{text}{first && <><br />這次可以先練{first.label}。</>}</div>}
+      {(text || first) && <div style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.5, marginBottom: 12 }}>{text}{text && first && <br />}{first && (worth ? `照比賽丟的分算，先練${first.label}最划算。` : `這次可以先練${first.label}。`)}</div>}
       <div className="flex" style={{ gap: 6 }}>{TALLY_ITEMS.map(([k, l]) => <button key={k} aria-pressed={key === k} onClick={() => setKey(k)} style={{ ...choose(key === k), flex: 1, minHeight: 46, fontSize: 16 }}>{l}排名</button>)}</div>
       <div style={{ ...note, marginTop: 8 }}>{rows.length ? `最近 ${LATELY} 次${good}幾成，最需要練的在最上面${split ? `。${spared.text}，放在最下面` : ""}` : `會來的人還沒記過${label}。`}</div>
       {(all ? rows : rows.slice(0, top)).map((r, i) => (
@@ -124,7 +124,7 @@ function LastReview({ text, done, onPut }) {
   );
 }
 
-export function Drills({ practice, people = [], date, lineup = {}, manage, onPractice }) {
+export function Drills({ worth = null, practice, people = [], date, lineup = {}, manage, onPractice }) {
   const [own, setOwn] = useState("");
   const [writing, setWriting] = useState(false);
   const list = drillsOf(practice, date).filter((d) => d.name !== FOCUS);
@@ -134,7 +134,7 @@ export function Drills({ practice, people = [], date, lineup = {}, manage, onPra
   const left = DRILLS.filter((n) => !list.some((d) => d.name === n));
   return (
     <>
-      {manage && <Ranking people={people} spared={sparedOn(practice, people, date, lineup)} />}
+      {manage && <Ranking worth={worth} people={people} spared={sparedOn(practice, people, date, lineup)} />}
       {next && <LastReview text={next} done={focusOf(practice, date).includes(next)} onPut={manage ? () => onPractice((p) => addFocus(p, date, next)) : null} />}
       <div style={{ ...sub, marginTop: 0 }}>這次要練</div>
       {!list.length && <div style={note}>{manage ? "點下面的項目加進來。" : "還沒寫。"}</div>}
