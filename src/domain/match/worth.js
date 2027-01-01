@@ -3,16 +3,16 @@ import { RECENT, eventsOf } from "./trend.js";
 
 const LESS = 0.25;
 const EVEN = 0.5;
-const SAME = 0.15;
 export const WORTH_BALLS = 100;
-export const LOST_LABEL = { gift: "打球送分", receive: "接發沒接起來", serve: "發球失誤", hard: "難球", unsure: "不知道怎麼丟的" };
-export const WORTH_LABEL = { receive: "接發", gift: "打球少送分", serve: "發球少失誤" };
+const LOST = ["usGift", "themKill", "themUnsure"];
+export const WORTH_LABEL = { receive: "接發", serve: "發球", gift: "其他我們能改的" };
 
-const lostBy = (ra) => {
+const skillOf = (ra) => {
   if (ra.end === "serveMiss" || (ra.serving && ra.first === "miss")) return "serve";
   if (ra.end === "recvMiss" || (!ra.serving && ra.first === "miss")) return "receive";
-  return { usGift: "gift", themKill: "hard" }[groupOf(ra)] || "unsure";
+  return groupOf(ra) === "usGift" ? "gift" : null;
 };
+const lostIn = (sets) => sets.flatMap((x) => x.rallies || []).filter((ra) => !ra.won);
 
 export const recentOf = (sets, games) => {
   const events = eventsOf(sets, games).map((e) => ({ ...e, sets: e.sets.filter((x) => (x.rallies || []).length) })).filter((e) => e.sets.length).slice(-RECENT);
@@ -21,31 +21,28 @@ export const recentOf = (sets, games) => {
 };
 
 export const lostOf = (sets) => {
-  const lost = sets.flatMap((x) => x.rallies || []).filter((ra) => !ra.won).map(lostBy);
+  const lost = lostIn(sets);
   const per = (n) => (sets.length ? n / sets.length : 0);
-  const count = (key) => lost.filter((k) => k === key).length;
-  const rows = ["gift", "receive", "serve"].map((key) => ({ key, per: per(count(key)) })).sort((a, b) => b.per - a.per);
-  return {
-    all: per(lost.length), trained: rows.reduce((n, r) => n + r.per, 0),
-    rows: [...rows, ...["hard", "unsure"].map((key) => ({ key, per: per(count(key)) })).filter((r) => r.per)],
-  };
+  const rows = LOST.map((key) => ({ key, per: per(lost.filter((ra) => groupOf(ra) === key).length) }));
+  return { all: per(lost.length), ours: rows[0].per, rows: rows.filter((r) => r.per || r.key !== "themUnsure") };
 };
 
 export const worthOf = (sets, odds) => {
   const balls = sets.reduce((n, x) => n + (x.rallies || []).length, 0);
-  if (balls < WORTH_BALLS) return { enough: false, balls, rows: [], top: [] };
-  const lost = Object.fromEntries(lostOf(sets).rows.map((r) => [r.key, r.per]));
+  if (balls < WORTH_BALLS) return { enough: false, balls, rows: [] };
+  const skills = lostIn(sets).map(skillOf);
+  const lost = (key) => skills.filter((k) => k === key).length / sets.length;
   const quick = sets.filter((x) => x.input === "quick");
   const first = (serving, key) => (quick.length ? quick.flatMap((x) => x.rallies || []).filter((ra) => ra.serving === serving && ra.first === key).length / quick.length : 0);
   const [broke, plain] = [first(true, "good"), first(true, "plain")];
   const served = broke + plain ? (broke * odds.broke + plain * odds.plain) / (broke + plain) : odds.plain;
   const gain = {
-    receive: lost.receive * odds.rough + first(false, "plain") * Math.max(0, odds.neat - odds.rough),
-    gift: lost.gift * EVEN,
-    serve: lost.serve * served,
+    receive: lost("receive") * odds.rough + first(false, "plain") * Math.max(0, odds.neat - odds.rough),
+    gift: lost("gift") * EVEN,
+    serve: lost("serve") * served,
   };
   const rows = Object.keys(gain).map((key) => ({ key, gain: LESS * gain[key] })).sort((a, b) => b.gain - a.gain);
-  return { enough: true, balls, rows, top: rows.filter((r) => r.gain > 0 && rows[0].gain - r.gain < SAME).map((r) => r.key) };
+  return { enough: true, balls, rows };
 };
 
 export const drillFirst = ({ rows }) => (rows.find((r) => r.key !== "gift" && r.gain > 0) || {}).key || null;

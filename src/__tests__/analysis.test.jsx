@@ -20,15 +20,15 @@ const press = (name) => fireEvent.click(screen.getByRole("button", { name }));
 afterEach(cleanup);
 
 describe("從比賽看", () => {
-  it("丟的分每一球只算一種，加起來等於全部；沒記球的局不算", () => {
+  it("丟的分照記分時按的分「我們能改」和「難球」，加起來等於全部；沒記球的局不算", () => {
     const recent = recentOf(sets.slice(1), games);
     expect([recent.times, recent.sets.length, recent.balls]).toEqual([2, 2, 228]);
-    const { all, trained, rows } = lostOf(recent.sets);
-    expect(Object.fromEntries(rows.map((r) => [r.key, r.per]))).toEqual({ receive: 20, gift: 12, serve: 8, hard: 20, unsure: 4 });
-    expect([all, trained]).toEqual([64, 40]);
+    const { all, ours, rows } = lostOf(recent.sets);
+    expect(Object.fromEntries(rows.map((r) => [r.key, r.per]))).toEqual({ usGift: 20, themKill: 40, themUnsure: 4 });
+    expect([all, ours]).toEqual([64, 20]);
     expect(rows.reduce((n, r) => n + r.per, 0)).toBe(all);
-    expect(lostOf([])).toMatchObject({ all: 0, trained: 0 });
-    expect(lostOf([set("g1", [ra(true, false, "serveMiss"), ra(false, false, "recvMiss")], { input: "draw" })]).rows.slice(0, 3).map((r) => [r.key, r.per])).toEqual([["receive", 1], ["serve", 1], ["gift", 0]]);
+    expect(lostOf([])).toMatchObject({ all: 0, ours: 0 });
+    expect(lostOf([set("g1", [ra(true, false, "serveMiss"), ra(false, false, "recvMiss")], { input: "draw" })]).rows.map((r) => [r.key, r.per])).toEqual([["usGift", 1], ["themKill", 1]]);
   });
   it("先練少四分之一失誤以後，每局多最多分的那一項", () => {
     const worth = worthOf(recentOf(sets.slice(1), games).sets, odds);
@@ -36,8 +36,8 @@ describe("從比賽看", () => {
     expect(gain.receive).toBeCloseTo(0.25 * (20 * 0.6 + 20 * 0.05));
     expect(gain.gift).toBeCloseTo(0.25 * 12 * 0.5);
     expect(gain.serve).toBeCloseTo(0.25 * 8 * 0.5);
-    expect([worth.top, drillFirst(worth)]).toEqual([["receive"], "receive"]);
-    expect(worthOf([set("g1", balls.slice(0, 20))], odds)).toMatchObject({ enough: false, top: [] });
+    expect(drillFirst(worth)).toBe("receive");
+    expect(worthOf([set("g1", balls.slice(0, 20))], odds)).toMatchObject({ enough: false, rows: [] });
     expect(drillFirst(worthOf([], odds))).toBe(null);
   });
   it("「練什麼」的建議跟分析頁同一個答案；沒有比賽就照練習的進步", () => {
@@ -57,7 +57,7 @@ describe("從比賽看", () => {
     const all = sets.slice(1);
     const page = (drills) => <AnalysisPage roster={roster} sets={all} all={all} games={games} mode="砲中(雙)" values={valuesOf(roster, all)} next={{ date: "2027-01-05", drills }} onDrill={onDrill} onSee={() => {}} />;
     const { rerender } = render(page([]));
-    expect(screen.getByText("每局丟 64 分，40 分可以靠練習減少")).toBeTruthy();
+    expect(screen.getByText("每局丟 64 分，20 分是我們能改的")).toBeTruthy();
     expect(screen.queryByRole("group", { name: "全隊比賽趨勢" })).toBe(null);
     press("看最近的變化和每一輪");
     expect(screen.getByRole("group", { name: "全隊比賽趨勢" })).toBeTruthy();

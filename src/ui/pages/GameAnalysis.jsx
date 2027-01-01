@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { C } from "../../foundation/constants.js";
-import { LOST_LABEL, WORTH_BALLS, WORTH_LABEL, drillFirst, lostOf, recentOf, worthOf } from "../../domain/match/worth.js";
+import { QUICK } from "../../domain/match/quick.js";
+import { WORTH_BALLS, WORTH_LABEL, drillFirst, lostOf, recentOf, worthOf } from "../../domain/match/worth.js";
 import { dayText } from "../../domain/practice/practice.js";
 import { firstUp } from "../../domain/practice/first.js";
 import { TrendPanel } from "./TrendPanel.jsx";
@@ -27,9 +28,9 @@ function Lost({ recent, all, games }) {
   const lost = lostOf(recent.sets);
   return (<>
     <div style={flat}>
-      <div style={head}>每局丟 {Math.round(lost.all)} 分，{Math.round(lost.trained)} 分可以靠練習減少</div>
+      <div style={head}>每局丟 {Math.round(lost.all)} 分，{Math.round(lost.ours)} 分是我們能改的</div>
       <div style={{ ...note, marginBottom: 10 }}>最近 {recent.times} 次，共 {recent.sets.length} 局，每局平均。練習時記的比賽也算。</div>
-      <Bars rows={lost.rows.map((r) => ({ label: LOST_LABEL[r.key], size: r.per, text: `${r.per.toFixed(1)} 分`, quiet: ["hard", "unsure"].includes(r.key) }))} />
+      <Bars rows={lost.rows.map((r) => ({ label: QUICK[r.key].label, size: r.per, text: `${r.per.toFixed(1)} 分`, quiet: r.key !== "usGift" }))} />
       <button aria-expanded={more} onClick={() => setMore(!more)} style={{ ...link, width: "100%", minHeight: 44, borderTop: `1px solid ${C.edge}`, borderRadius: 0 }}>{more ? "收起來" : "看最近的變化和每一輪"}</button>
     </div>
     {more && <div style={{ marginTop: 12 }}><TrendPanel sets={all} games={games} heading="全隊比賽趨勢" /></div>}
@@ -37,14 +38,14 @@ function Lost({ recent, all, games }) {
 }
 
 function Worth({ recent, odds, next, onDrill, onSee }) {
-  const { enough, balls, rows, top } = worthOf(recent.sets, odds);
+  const { enough, balls, rows } = worthOf(recent.sets, odds);
   if (!enough) return <div style={flat}><div style={head}>還不夠算</div><div style={note}>最近的比賽記了 {balls} 球，記滿 {WORTH_BALLS} 球就會比哪一項最划算。</div></div>;
   const drill = DRILL[drillFirst({ rows })];
   const done = drill && next && next.drills.includes(drill);
   return (
     <div style={flat}>
-      <div style={head}>{top.length ? `先練${top.map((k) => WORTH_LABEL[k]).join("和")}` : "最近沒有送分"}</div>
-      <div style={{ ...note, marginBottom: 10 }}>假設每一項的失誤都少四分之一，每局會多幾分。{top.length > 1 && "前面幾項差不多，先練哪個都可以。"}</div>
+      <div style={head}>{drill ? `先練${drill}` : "最近發球和接發都沒有失誤"}</div>
+      <div style={{ ...note, marginBottom: 10 }}>假設每一項的失誤都少四分之一，每局會多幾分。</div>
       <Bars rows={rows.map((r) => ({ label: WORTH_LABEL[r.key], size: r.gain, text: `約 ${r.gain.toFixed(1)} 分` }))} />
       {drill && onDrill && next && (
         <div style={{ borderTop: `1px solid ${C.edge}`, paddingTop: 12 }}>
