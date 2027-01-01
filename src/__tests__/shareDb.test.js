@@ -303,6 +303,33 @@ describe.skipIf(!URL_DB)("大家一起更新（真的資料庫）", () => {
     expect(await bodies()).toBe(before);
   });
 
+  it("場邊的人：自己選的大家看得到，改不了別人的；球經可以分配，看不到別人的請假", async () => {
+    const D = "2027-02-02";
+    const team = (d) => d.state.teams.find((t) => t.id === TEAM.id);
+    const put = (d, fn) => d.set({ teams: d.state.teams.map((t) => (t.id === TEAM.id ? { ...t, practice: fn(t.practice || {}) } : t)) });
+    const pick = (id, x) => (p) => ({ ...p, picks: { ...p.picks, [`${id}@${D}`]: x } });
+    const h = device(net);
+    const one = device(net);
+    const person = (await cap.share.invite({ name: "丙", role: "member", playerId: "p9" })).data;
+    const link = (await cap.share.invite({ name: "小青", role: "helper" })).data;
+    await one.share.join(person.token);
+    await h.share.join(link.token);
+    expect(h.share.get().me.role).toBe("helper");
+    await put(one, pick("p9", { do: "record", slot: 0, at: 1 }));
+    await put(one, pick("p1", { do: "record", slot: 1, at: 1 }));
+    await put(one, (p) => ({ ...p, leaves: { p9: { dates: { [D]: { name: "丙" } } } } }));
+    await h.share.go();
+    expect(Object.keys(team(h).practice.picks)).toEqual([`p9@${D}`]);
+    expect(team(h).practice.leaves).toBe(undefined);
+    await put(h, pick("p1", { do: "record", slot: 1, at: 2 }));
+    await put(h, (p) => ({ ...p, leaves: { [link.id]: { dates: { [D]: { name: "小青" } } } } }));
+    await cap.share.go();
+    await one.share.go();
+    expect(team(cap).practice.picks[`p1@${D}`]).toEqual({ do: "record", slot: 1, at: 2 });
+    expect(team(cap).practice.leaves[link.id].dates[D].name).toBe("小青");
+    expect(team(one).practice.leaves[link.id]).toBe(undefined);
+  });
+
   it("管理員換手機，用開通碼找回來", async () => {
     const phone = device(net);
     expect((await phone.share.teams("nope-nope-nope-nope")).ok).toBe(false);

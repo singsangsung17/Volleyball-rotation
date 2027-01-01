@@ -49,7 +49,7 @@ export const openPart = (x, serverAt) => ({
   ...replay({
     name: x.name, gameId: x.gameId, setNo: x.setNo, input: "part", part: x.part, ...(x.follow ? { follow: x.follow } : {}), target: x.target, teamId: x.teamId, startedAt: x.startedAt,
     ...(x.video ? { video: x.video } : {}), court: x.court, setters: x.setters, ...(x.subs ? { subs: x.subs } : {}), ...(x.libs ? { libs: x.libs, liberoId: x.liberoId } : {}),
-    ...(x.squad ? { squad: x.squad, practice: x.practice, worn: x.worn } : {}), serving: x.serving,
+    ...(x.squad ? { squad: x.squad, practice: x.practice, worn: x.worn } : {}), ...(x.vs ? { vs: x.vs, round: x.round } : {}), serving: x.serving,
   }, x.balls.map((b) => ({ rot: 0, serving: null, serverId: null, serveCount: 0, marks: [], won: b.won, end: b.won ? "usUnsure" : "themUnsure", at: b.at, touched: 0, touchers: [], blockBy: null, atkSkip: 0, notes: b.list })), serverAt, x.serving),
   notes: [],
 });

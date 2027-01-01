@@ -4,7 +4,7 @@ import { WEEK, practiceOf, awayOn, comingDates, countLeft, dayText, daysTo, last
 import { drillsOf, FOCUS, lostOn, readyOn, showManagers, pubState, pubText, publish, squadName, squadsOn } from "../../domain/practice/squads.js";
 import { holdTeams, isArranged, powerAt } from "../../domain/practice/arrange.js";
 import { isWaiting, setJob } from "../../domain/practice/jobs.js";
-import { chooseRecord, comesOn, dropPick, flipLeave, openSlots, picksOn, setPick, sideOf, withHelpers, withPicks } from "../../domain/practice/picks.js";
+import { chooseRecord, comesOn, dropPick, flipLeave, openSlots, picksOn, recordersOf, setPick, sideOf, withHelpers, withPicks } from "../../domain/practice/picks.js";
 import { POSITIONS } from "../../domain/team/ability.js";
 import { TALLY_ITEMS, countOn } from "../../domain/practice/tally.js";
 import { teamOn } from "../../domain/practice/rank.js";
@@ -13,6 +13,7 @@ import { Row } from "../components/Row.jsx";
 import { SendButton } from "../components/SendButton.jsx";
 import { Count, Drills, PlanEditor, TallyForm, WeekPick, WhoComes } from "./PracticeParts.jsx";
 import { JobPanel } from "./JobPanel.jsx";
+import { PairPick } from "./PairPick.jsx";
 import { PubPanel } from "./PubPanel.jsx";
 import { AssignRecord, HelperAsk, SideList } from "./SidePick.jsx";
 import { SquadPanel } from "./SquadPanel.jsx";
@@ -85,7 +86,7 @@ function Publish({ practice, roster, date, me, onPractice, onManagers, onDrills 
 
 const TITLES = { who: "誰會來", drills: "練什麼", squads: "分隊和站位", tally: "記顆數", side: "場邊的人" };
 
-export function PracticePage({ team, games, me, start = null, at = null, lineup, levelOf, serving, values, missOf, worth = null, onPractice, onGames, onLineup, onOpen, onRecord = () => {}, onTally, onBalls, onAnalysis, whoDid = () => null, newsOf, helpers = [] }) {
+export function PracticePage({ team, games, me, start = null, at = null, lineup, levelOf, serving, values, missOf, worth = null, onPractice, onGames, onLineup, onOpen, onRecord = () => {}, onTally, onBalls, onAnalysis, whoDid = () => null, newsOf, helpers = [], roundOn = () => null }) {
   const [today] = useState(() => dateOf());
   const practice = practiceOf(team);
   const { plan } = practice;
@@ -138,7 +139,9 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
   const isHelper = (id) => !team.roster.some((e) => e.id === id);
   const choosePick = (id, pick) => onPractice((p) => setPick(p, date, id, { ...pick, ...(isHelper(id) ? { name: nameOf(id) === "？" && me ? me.name : nameOf(id) } : {}) }));
   const powerOf = (id, spot) => (POSITIONS[spot] && levelOf ? powerAt({ id }, spot, levelOf) : 0);
-  const startRecord = (i, what, r) => onRecord(date, i, what, r);
+  const myRecord = recordersOf(full).find((r) => me && r.id === (helper ? me.id : me.playerId));
+  const startRecord = (i, what) => { if (i === null) go("pair"); else onRecord(date, i, what); };
+  if (view === "pair" && sentPub && sentPub.teams.length > 2) return <div style={flat}><BackHead text={`${dayText(date)}記錄`} onBack={() => go(null)} /><PairPick teams={sentPub.teams} r={myRecord || { side: 0, what: "all" }} round={roundOn(date)} onGo={(i, more) => onRecord(date, i, (myRecord || { what: "all" }).what, more)} /></div>;
   const pubbed = (id) => <PubPanel key={date} pub={practice.pubs[date]} roster={team.roster} picks={picks} powerOf={powerOf} onPick={id && date >= today ? (x) => choosePick(id, x) : null} playerId={id} away={!!(id && leaveOf(practice, id, date))} onOpen={(i, k) => onOpen(date, i, k)} onRecord={startRecord} />;
   if (peek) return <div style={flat}><BackHead text="大家看到的樣子" onBack={() => setPeek(false)} />{top}{strip(() => "")}{pubbed(me && me.playerId)}</div>;
   if (helper && view === "assign" && sentPub) return <div style={flat}><BackHead text="誰來記錄" onBack={() => go(null)} /><AssignRecord pub={full} me={me} nameOf={nameOf} onPick={choosePick} /></div>;
