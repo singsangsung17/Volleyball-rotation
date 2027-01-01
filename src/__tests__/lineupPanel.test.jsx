@@ -43,7 +43,7 @@ describe("比賽的陣容", () => {
     const t = firstLineup(team(true), MODE, () => 0);
     render(<Box start={{ ...t, roster: t.roster.map((e) => (e.id === "甲" ? { ...e, back: "L" } : e)) }} />);
     const bench = within(screen.getByRole("group", { name: "還沒上場" })).getAllByRole("button").map((b) => b.textContent);
-    expect(bench).toEqual(["辛"]);
+    expect(bench).toEqual(["辛大砲"]);
     press("戊"); press("辛");
     expect(now.court).toContain("辛");
     expect(now.court).not.toContain("戊");

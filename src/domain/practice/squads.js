@@ -107,13 +107,15 @@ export const helperLines = (pub, roster) => {
     ...line("還沒上場", pub.record.filter(isWaiting), () => ""),
   ];
 };
+export const sameNote = (teams) => (teams.length > 1 && teams.every((t) => t.note === teams[0].note) ? teams[0].note || "" : "");
 export const pubText = (pub, date, roster) => {
   const nameOf = (id) => (roster.find((e) => e.id === id) || {}).name || "？";
   return [
     `${dayText(date)}練習`,
     ...((pub.drills || []).some((d) => d.name !== FOCUS) ? [`\n這次練：${pub.drills.filter((d) => d.name !== FOCUS).map((d) => d.name + (d.note ? `（${d.note}）` : "")).join("、")}`] : []),
     ...(pub.drills || []).filter((d) => d.name === FOCUS).map((d) => `\n要注意：${d.note}`),
-    ...pub.teams.map((t, i) => `\n${freeName(i)}${MODE_LABEL[t.lineup.mode] ? `（${MODE_LABEL[t.lineup.mode]}）` : ""}：${t.ids.map(nameOf).join("、") || "還沒排"}${(t.lineup.court || []).length && t.lineup.court.every(Boolean) ? `\n發球順序：${t.lineup.court.map(nameOf).join("、")}\n先接發：開局先退一格，拿到發球權轉一格，一樣由${nameOf(t.lineup.court[0])}先發球` : ""}${t.note ? `\n提醒：${t.note}` : ""}`),
+    ...pub.teams.map((t, i) => `\n${freeName(i)}${MODE_LABEL[t.lineup.mode] ? `（${MODE_LABEL[t.lineup.mode]}）` : ""}：${t.ids.map(nameOf).join("、") || "還沒排"}${(t.lineup.court || []).length && t.lineup.court.every(Boolean) ? `\n發球順序：${t.lineup.court.map(nameOf).join("、")}\n先接發：開局先退一格，拿到發球權轉一格，一樣由${nameOf(t.lineup.court[0])}先發球` : ""}${t.note && !sameNote(pub.teams) ? `\n提醒：${t.note}` : ""}`),
+    ...(sameNote(pub.teams) ? [`\n提醒：${sameNote(pub.teams)}`] : []),
     ...(pub.teams.length ? helperLines(pub, roster).map((l) => `\n${l}`) : []),
   ].join("\n");
 };
