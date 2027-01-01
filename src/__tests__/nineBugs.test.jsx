@@ -66,7 +66,7 @@ describe("9 個 bug", () => {
     await open();
     press("練習");
     press(/^分隊和站位/);
-    press("看第 1 隊的站位和提醒");
+    press("第 1 隊看站位");
     press(/切換隊伍$/);
     press("＋ 新增一隊");
     fireEvent.change(screen.getByLabelText("隊名"), { target: { value: "新隊" } });
@@ -82,7 +82,7 @@ describe("9 個 bug", () => {
     await open();
     press("練習");
     press(/^分隊和站位/);
-    press("看第 1 隊的站位和提醒");
+    press("第 1 隊看站位");
     press("比賽");
     press(/系際盃/);
     expect(screen.getByText("記第 2 局")).toBeTruthy();
@@ -100,7 +100,7 @@ describe("9 個 bug", () => {
     await open(save({ p1: { dates: { [D]: { name: "乙" } } } }));
     press("練習");
     press(/^分隊和站位/);
-    press("排第 1 隊的站位，還空 1 格");
+    press("第 1 隊繼續排");
     press("後排防守、輪轉和清除");
     press("照輪轉");
     await waitFor(() => expect(stored().teams[0].practice.days[D].teams[0].lineup.backMode).not.toBe("def"), { timeout: 3000 });

@@ -30,12 +30,12 @@ describe("分隊畫面", () => {
     press("復原剛剛的分隊");
     expect([count(1), count(2)]).toEqual([3, 3]);
   });
-  it("改成三隊以後可以全部重新平均分", () => {
+  it("改成三隊以後可以重新分", () => {
     render(<Box />);
     press("2 隊");
     press("幫我把 6 人平均分成 2 隊");
     press("3 隊");
-    press("全部重新平均分");
+    press("把大家重新分成 3 隊");
     expect([count(1), count(2), count(3)]).toEqual([2, 2, 2]);
   });
 });

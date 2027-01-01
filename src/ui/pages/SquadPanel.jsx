@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { C, MODE_LABEL } from "../../foundation/constants.js";
 import { dayOf, fillSquads, lastDay, moveSquad, putSquadIds, reuseLast, setCount, setRecord, squadName, squadsOn } from "../../domain/practice/squads.js";
-import { act, btn, card, choose, field, hint, link, note as small, plainBtn, SOFT_EDGE, sub } from "../theme.js";
+import { act, btn, card, choose, field, hint, link, note as small, plainBtn, primary, SOFT_EDGE, sub, tint } from "../theme.js";
 
 const chip = { ...btn, minHeight: 44, fontSize: 16 };
 const tag = { fontSize: 14, fontWeight: 400, color: C.muted };
@@ -18,6 +18,11 @@ export function SquadPanel({ practice, roster, date, lineup, manage, onPractice,
   const teamsOf = (id) => teams.filter((t) => t.ids.includes(id)).length;
   const sel = picked.filter((id) => teamsOf(id) || record.some((r) => r.id === id));
   const some = teams.some((t) => t.ids.length);
+  const gaps = (t) => t.lineup.court.filter((id) => !id).length;
+  const fresh = (t) => !t.lineup.court.some(Boolean);
+  const next = teams.findIndex((t) => t.ids.length && (fresh(t) || gaps(t)));
+  const stateOf = (t) => (fresh(t) ? "還沒排" : gaps(t) ? `還差 ${gaps(t)} 個人` : `排好了，${MODE_LABEL[t.lineup.mode] || ""}`);
+  const goText = (t) => (fresh(t) ? "開始排" : gaps(t) ? "繼續排" : "看站位");
   const clear = () => { setPicked([]); setKeep(false); };
   const change = (fn) => {
     setUndo(dayOf(practice, date).teams.map((t) => t.ids));
@@ -52,7 +57,7 @@ export function SquadPanel({ practice, roster, date, lineup, manage, onPractice,
       {manage && teams.length > 0 && <div style={{ ...small, marginTop: 12 }}>{some ? "要換人：點名字，再選要去哪一隊。可以一次點好幾個。" : "也可以自己分：點名字，再選要去哪一隊。可以一次點好幾個。"}</div>}
       {manage && (
         <div className="flex flex-wrap" style={{ columnGap: 20 }}>
-          {some && teams.length > 1 && <button onClick={() => change((p) => fillSquads(putSquadIds(p, date, teams.map(() => [])), roster, date))} style={{ ...link, minHeight: 44 }}>全部重新平均分</button>}
+          {some && teams.some((t) => !t.ids.length) && <button onClick={() => change((p) => fillSquads(putSquadIds(p, date, teams.map(() => [])), roster, date))} style={{ ...tint, minHeight: 44, marginTop: 8 }}>{`把大家重新分成 ${teams.length} 隊`}</button>}
           {undo && undo.length === teams.length && <button onClick={() => { const back = undo; onPractice((p) => putSquadIds(p, date, back)); setUndo(null); clear(); }} style={{ ...link, minHeight: 44 }}>復原剛剛的分隊</button>}
         </div>
       )}
@@ -86,19 +91,22 @@ export function SquadPanel({ practice, roster, date, lineup, manage, onPractice,
         </div>
       )}
       {some && (
-        <div role="group" aria-label="站位">
-          <div style={sub}>站位</div>
-          {teams.map((t, i) => {
-            const empty = t.lineup.court.filter((id) => !id).length;
-            return (
-              <div key={i} style={{ marginBottom: 12 }}>
-                <div style={small}>{squadName(i)}，{MODE_LABEL[t.lineup.mode] || "還沒選陣形"}</div>
-                {t.away.length > 0 && <div role="alert" style={{ color: C.red, fontSize: 14.5, fontWeight: 700, marginTop: 4 }}>{t.away.map(nameOf).join("、")}請假了，那一格空出來了。</div>}
-                {t.note && <div style={{ ...small, marginTop: 4 }}>提醒：{t.note}</div>}
-                {manage && t.ids.length > 0 && <button onClick={() => onLineup(i)} style={{ ...(empty ? act : plainBtn), marginTop: 6 }}>{empty ? `排${squadName(i)}的站位，還空 ${empty} 格` : `看${squadName(i)}的站位和提醒`}</button>}
+        <div role="group" aria-label="站位" style={{ borderTop: `1px solid ${C.edge}`, marginTop: 18 }}>
+          <div style={sub}>{manage && next >= 0 ? "分好隊以後，排誰站哪裡" : "誰站哪裡"}</div>
+          {manage && next >= 0 && <div style={small}>每一隊選 6 個人上場，排好站的位置。這次不排也可以，回上一頁就能發布。</div>}
+          {teams.map((t, i) => t.ids.length > 0 && (
+            <div key={i} style={{ borderTop: i ? `1px solid ${C.edge}` : "none", padding: "12px 0" }}>
+              <div className="flex items-center" style={{ gap: 10 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <b style={{ fontSize: 16 }}>{squadName(i)}</b>
+                  <div style={small}>{stateOf(t)}</div>
+                </div>
+                {manage && <button aria-label={`${squadName(i)}${goText(t)}`} onClick={() => onLineup(i)} style={{ ...(i === next ? primary : tint), minHeight: 44, minWidth: 104, fontSize: 16 }}>{goText(t)}</button>}
               </div>
-            );
-          })}
+              {t.away.length > 0 && <div role="alert" style={{ color: C.red, fontSize: 14.5, fontWeight: 700, marginTop: 4 }}>{t.away.map(nameOf).join("、")}請假了，要換人補上。</div>}
+              {t.note && <div style={{ ...small, marginTop: 4 }}>提醒：{t.note}</div>}
+            </div>
+          ))}
         </div>
       )}
       {manage && sel.length > 0 && (
