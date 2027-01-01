@@ -176,7 +176,7 @@ export function AnchorPage({ team, teams, anchors, setAnchors, recvMode: asked, 
               <li>這裡改的是每一輪共用的站位，改一次，全圖同一種情況都會跟著變。</li>
               <li>按鈕上寫的是真的會接的人數。不接的人也要注意前面的小球。</li>
               <li>{recvChoices(mode).R5 ? "4 人・壓左：接發的人往左邊站，前排的舉球和另一個不接的人在網前。" : "3 人：舉球和副攻不接，前排的攔中也不接。"}</li>
-              <li>防守的「左、中、右」是後排三格，誰站哪一格看陣容頁的「後排防守」。</li>
+              <li>防守的「左、中、右」是後排三格，誰站哪一格，看「陣容」裡「其他設定」的後排防守。</li>
             </ul>
           </details>
         </div>

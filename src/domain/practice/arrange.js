@@ -1,5 +1,5 @@
 import { MODE_TURN, MODE_B2 } from "../../foundation/constants.js";
-import { PRESETS, EMPTY_COURT, slotRoleAt } from "../team/team.js";
+import { PRESETS, EMPTY_COURT, rotateTeam, slotRoleAt, switchMode } from "../team/team.js";
 import { wearSeats } from "../team/seats.js";
 import { POSITIONS } from "../team/ability.js";
 import { lastNext } from "./review.js";
@@ -11,7 +11,6 @@ const MOST = 3;
 const SIDES = "砲背(雙)";
 const LEFT = "砲中(雙)";
 const MIDS = ["攔中", "副攻"];
-const ROWS = ["舉球", "大砲", "攔中", "副攻", "自由"];
 const ORDER = [1, 0, 2, 3];
 const CAN = 2;
 
@@ -203,11 +202,19 @@ export const placeAt = (teams, id, i, z) => teams.map((t, j) => reseat(t,
   t.lineup.court.map((x, k) => (j === i && k === z ? id : x === id ? null : x)),
   j === i && z === "libero" ? id : t.lineup.liberoId === id ? null : t.lineup.liberoId));
 
-export const rowsOf = (t) => {
+const patchAt = (teams, i, fn) => teams.map((t, j) => (j === i ? fn(t) : t));
+export const turnSquad = (teams, i) => patchAt(teams, i, (t) => ({ ...t, lineup: rotateTeam(t.lineup, 1) }));
+export const changeMode = (teams, i, mode, roster, levelOf) => patchAt(teams, i, (t) => {
   const { lineup } = t;
-  const seq = PRESETS[lineup.mode];
-  const cells = lineup.court.map((id, z) => ({ id, z }));
-  if (!seq || lineup.mode === MODE_TURN) return [{ spot: "", cells }];
-  return ROWS.map((spot) => ({ spot, cells: spot === "自由" ? [{ id: lineup.liberoId || null, z: "libero" }] : cells.filter(({ z }) => slotRoleAt(seq, z, lineup.slotRot) === spot) }))
-    .filter((r) => r.cells.length);
-};
+  if (lineup.mode === mode) return t;
+  const people = [...lineup.court, lineup.liberoId].map((id) => roster.find((e) => e.id === id)).filter(Boolean);
+  if (mode === MODE_TURN || lineup.mode === MODE_TURN || !PRESETS[lineup.mode]) {
+    const next = makeTeam(people, mode, false, levelOf, lineup, t.note);
+    const court = [...next.lineup.court];
+    const out = mode === MODE_TURN ? [] : people.filter((e) => !court.includes(e.id) && e.id !== next.lineup.liberoId);
+    out.forEach((e) => { const z = court.indexOf(null); if (z >= 0) court[z] = e.id; });
+    return reseat({ ...t, lineup: next.lineup }, court, next.lineup.liberoId);
+  }
+  const { court, slotRot } = switchMode({ ...lineup, roster: [] }, mode);
+  return reseat({ ...t, lineup: { ...lineupFor(lineup, mode, court, lineup.liberoId), slotRot: slotRot || 0 } }, court, lineup.liberoId);
+});

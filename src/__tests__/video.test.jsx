@@ -37,7 +37,7 @@ const start = async (video, how = "按兩下") => {
   render(<RotationBoard />);
   await flush();
   if (screen.queryByRole("button", { name: "進入" })) press("進入");
-  press("陣容"); press("看六輪站位"); press("排人");
+  press("陣容");
   fireEvent.change(screen.getByLabelText("陣形"), { target: { value: "砲背(雙)" } });
   press("比賽");
   press("＋ 新增比賽");

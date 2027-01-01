@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { ROLE_LIST, MODE_ORDER, MODE_LABEL, MODE_DESC, ROLE_ABBR, recvOf, recvLabel, FRONT, BACK, ZONE_NAME, C, FONT, MONO, VB_H, BALL_X } from "./foundation/constants.js";
+import { ROLE_ABBR, recvChoices, recvOf, recvLabel, FRONT, BACK, ZONE_NAME, C, FONT, MONO, VB_H, BALL_X } from "./foundation/constants.js";
 import { DEF_MAP, anchorsOf } from "./domain/team/anchors.js";
 import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, KEEP_ZONE_TEXT, backConflicts, fillSlots, occupancy, roleTagsAt, formation, liberoClash, checkLegal, setterPos, SCENES } from "./domain/rotation/rotation.js";
 import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, clock, attackByPlayer, attackOf, labelOf, applyAction, inRally } from "./domain/match/match.js";
@@ -21,7 +21,7 @@ import { AnalysisPage } from "./ui/pages/AnalysisPage.jsx";
 import { BackHead } from "./ui/components/BackHead.jsx";
 import { SettingsList } from "./ui/components/SettingsList.jsx";
 import { putTally, setBalls } from "./domain/practice/tally.js";
-import { EMPTY_COURT, newPlayer, newTeam, untouched, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, rotateTeam, roundsAhead, splitNames, ROSTER_LIMIT, PRESETS, slotRoleAt } from "./domain/team/team.js";
+import { EMPTY_COURT, newPlayer, newTeam, untouched, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, roundsAhead, splitNames, ROSTER_LIMIT, PRESETS, slotRoleAt } from "./domain/team/team.js";
 import { STORAGE_KEY, store, upgradeSave, buildBackup, parseBackup, backupFileName, createSaveGate, keepOld, oldBackup, dropOld } from "./data/storage.js";
 import { share, freshLive } from "./data/share.js";
 import { SYNC_ENABLED } from "./data/remote.js";
@@ -38,7 +38,7 @@ import { AnchorPage } from "./ui/pages/AnchorPage.jsx";
 import { clipNow } from "./ui/youtube.js";
 import { VideoPanel } from "./ui/components/VideoPanel.jsx";
 import { REACH_RADIUS, LIBERO_STEPS } from "./domain/match/skill.js";
-import { ACCENT, SOFT, SOFT_EDGE, act as mainBtn, btn as baseBtn, card as baseCard, lit, tint } from "./ui/theme.js";
+import { ACCENT, SOFT, SOFT_EDGE, btn as baseBtn, card as baseCard, lit, tint } from "./ui/theme.js";
 import { PlayersPage } from "./ui/pages/PlayersPage.jsx";
 import { GamesPage } from "./ui/pages/GamesPage.jsx";
 import { QuickRecord } from "./ui/pages/QuickRecord.jsx";
@@ -89,7 +89,7 @@ export default function RotationBoard() {
   const viewRole = asMember ? "member" : sharedHere ? shared.me.role : "captain";
   const onlyLook = viewRole === "member" && (asMember || !trying);
   const wanted = rawTab || (viewRole === "member" || setupStep(teams.find((t) => t.id === activeId) || { roster: [], court: [] }).at > 0 ? "practice" : "players");
-  const tab = tool ? "tool" : onlyLook && ["setup", "anchor"].includes(wanted) ? "sheet" : viewRole === "member" && wanted === "analysis" ? "players" : wanted;
+  const tab = tool ? "tool" : onlyLook && ["lineup", "setup"].includes(wanted) ? "sheet" : viewRole === "member" && wanted === "analysis" ? "players" : wanted;
   const setTab = (k) => { setRawTab(k); setTool(null); };
   const [selZone, setSelZone] = useState(null);
   const [saveState, setSaveState] = useState("");
@@ -167,12 +167,17 @@ export default function RotationBoard() {
   });
   const [practiceAt, setPracticeAt] = useState({ n: 0, date: null, view: null });
   const toPractice = (date = null, view = null) => { setPracticeAt((x) => ({ n: x.n + 1, date, view })); setTab("practice"); window.scrollTo(0, 0); };
-  const goTab = (k) => { if (squadSel && squadSel.pub && ["setup", "anchor"].includes(k)) setSquadSel(null); setTab(k); };
-  const inLineup = ["lineup", "setup", "sheet", "anchor", "flow"].includes(tab);
+  const goTab = (k) => { if (squadSel && squadSel.pub && ["setup", "lineup"].includes(k)) setSquadSel(null); setTab(k); };
+  const inLineup = ["lineup", "setup", "sheet", "flow"].includes(tab);
   const mainTab = inLineup ? (squad ? "practice" : viewRole === "member" ? "match" : "lineup") : tab;
   const goMain = (k) => { setTrying(false); setSelZone(null); if (k === "lineup") setSquadSel(null); if (k === "match" && tab === "match" && mView !== "live") { setMView("games"); setOpenGame(null); } if (k === "practice") toPractice(); else goTab(k); };
   const leaveTeam = () => { setActiveId(null); setSelZone(null); setTool(null); setAsMember(false); setTrying(false); };
-  const arrange = () => { if (viewRole === "member" && !(squad && squad.pub)) setTrying(true); setTab(viewRole === "member" || (squad && !squad.fixed && !squad.pub) ? "setup" : "lineup"); };
+  const arrange = () => {
+    if (squad && viewRole !== "member") { toPractice(squad.date, "squads"); return; }
+    if (squad) { setTab("sheet"); return; }
+    if (viewRole === "member") setTrying(true);
+    setTab("lineup");
+  };
   const pri = (team && team.pri) || {};
   // 隊伍模式：引擎要靠它判斷砲中背(雙)的舉球這一輪算副攻還是舉球
   const teamMode = (team && team.mode) || null;
@@ -237,7 +242,6 @@ export default function RotationBoard() {
       return { ...t, pri: next };
     });
   const setRoster = (u) => patchTeam((t) => ({ ...t, roster: typeof u === "function" ? u(t.roster) : u }));
-  const setCourt = (u) => patchTeam((t) => ({ ...t, court: typeof u === "function" ? u(t.court) : u }));
 
   const addTeam = ({ name, roster: people, plan, daily }) => {
     const t = newTeam(name);
@@ -423,8 +427,6 @@ export default function RotationBoard() {
     [shownSets, activeId, match, matchHere]);
   // 全圖左欄／輸出 PNG 的位置簡寫：那一輪算一次
   const tagOf = (lu, r, e) => (e ? roleTagsAt(lu, r, teamMode)[e.id] || "？" : "？");
-  // 六個號位都取得到位置（有球員或模式排得出來）就算可以輪轉
-  const lineupReady = lineup.length === 6 && lineup.every(Boolean);
   const zoneEntry = (p) => byId[court[p - 1]];
   const zoneOf = (id) => court.indexOf(id) + 1; // 0 = 板凳
 
@@ -757,7 +759,6 @@ export default function RotationBoard() {
   const levels = () => levelsOf(roster, countedSets(shownSets.filter((x) => x.teamId === activeId)), 30);
   const applyPreset = (key) => patchTeam((t) => switchMode(t, key));
   const [armedSet, setArmedSet] = useState(null);
-  const [moreSet, setMoreSet] = useState(false);
   const [clearArmed, setClearArmed] = useState(false);
   useEffect(() => {
     if (!clearArmed) return;
@@ -777,8 +778,6 @@ export default function RotationBoard() {
   /* 輪轉：場上的人往前挪一格（1→6→5→4→3→2→1），
      沒有指定球員的格子沒有東西可挪，靠 slotRot 帶著位置一起轉。
      court 本身仍然只存球員 id 或 null，不會被塞進虛擬球員。 */
-  const rotateOne = () => patchTeam((t) => rotateTeam(t, 1));
-  const rotateBack = () => patchTeam((t) => rotateTeam(t, -1));
   // 規則寫在人身上；再點一次同一格＝取消
   const clearAllPins = () =>
     setRoster((R) => R.map((e) => (e.libero || e.back ? { ...e, libero: false, back: null } : e)));
@@ -942,26 +941,6 @@ export default function RotationBoard() {
       setPngBusy(false);
     }, 30);
   };
-  // 場上同位置（恰好兩人）的配對，供一鍵互換
-  // 場上同位置（恰好兩格）的配對，供一鍵互換。沒指定球員的格子也算，
-  // 但兩格都沒人時互換看不出差別，所以至少要有一個真人才列出來
-  const sameRolePairs = useMemo(() => {
-    const byRole = {};
-    lineup.forEach((e, i) => {
-      if (!e || !e.role) return;
-      (byRole[e.role] = byRole[e.role] || []).push(i);
-    });
-    return ROLE_LIST
-      .filter((r) => (byRole[r] || []).length === 2 && byRole[r].some((i) => lineup[i] && !lineup[i].placeholder))
-      .map((r) => ({ role: r, idx: byRole[r] }));
-  }, [lineup]);
-  const swapSame = (idx) =>
-    setCourt((cur) => {
-      const n = [...cur];
-      [n[idx[0]], n[idx[1]]] = [n[idx[1]], n[idx[0]]];
-      return n;
-    });
-
   const btn = baseBtn;
   const card = baseCard;
   const SHEET_GAP = 26;
@@ -976,7 +955,7 @@ export default function RotationBoard() {
   const libBlock = selEntry && !selEntry.libero && !libPair
     ? liberoClash(court.map((id) => (id === selEntry.id ? { ...selEntry, libero: true } : byId[id]))) : null;
 
-  const arranging = !!squad && !squad.fixed && !squad.pub && tab === "setup" && isCaptain;
+  const arranging = !!squad && !squad.fixed && !squad.pub && ["setup", "sheet"].includes(tab) && isCaptain;
   const patchPractice = (fn) => patchBase((t) => ({ ...t, practice: fn(practiceOf(t)) }));
   const liberoPick = team && (<>
           <div className="flex items-center gap-1 flex-wrap mt-2">
@@ -999,7 +978,6 @@ export default function RotationBoard() {
   </>);
   const firstRun = making || (loaded && !otherTab && !newerSave && !invite && !shared.on && teams.every((t) => untouched(t, games, sets)));
   const choosing = !!team && !team.mode && !court.some(Boolean) && isCaptain;
-  const fold = moreSet || clashes.length > 0;
   const lockedTeam = (id) => shared.on && shared.me.role === "member" && shared.team.id === id;
   const backupBox = (
     <div style={{ marginTop: 16, paddingTop: 10, borderTop: `1px solid ${C.edge}` }}>
@@ -1098,19 +1076,27 @@ export default function RotationBoard() {
           <button onClick={() => { setAsMember(false); setSquadSel(null); toPractice(); }} style={btn}>回到管理</button>
         </div>
       )}
-      {team && tool && (
+      {team && tool === "anchor" && (
+        <>
+          <BackHead text="每種陣形預設站哪裡" onBack={() => setTool("settings")} />
+          <AnchorPage key={team.id} team={team} teams={teams} anchors={anchors} setAnchors={setAnchors}
+            recvMode={team.recvMode || "R5"} onRecvMode={setRecvMode} onCopy={copyAnchorsFrom} />
+        </>
+      )}
+      {team && tool && tool !== "anchor" && (
         <div style={card}>
           <BackHead text={{ settings: "設定", help: "怎麼用", share: "大家的連結", backup: "資料備份" }[tool]} onBack={() => setTool(tool === "settings" ? null : "settings")} />
           {tool === "settings" ? <SettingsList rows={[
             ...(SYNC_ENABLED ? [] : [["大家的連結", "傳連結給隊友，一起更新", () => setTool("share")]]),
             ["資料備份", "存一份檔案，或從檔案還原", () => setTool("backup")],
             ...(!asMember && viewRole !== "member" ? [["看隊員看到的樣子", "確認學妹看得到什麼", () => { setAsMember(true); setSquadSel(null); setMView("games"); toPractice(); }]] : []),
+            ...(!asMember && viewRole !== "member" ? [["每種陣形預設站哪裡", "整套一起改，平常不用動", () => setTool("anchor")]] : []),
             ["怎麼用", "每件事的步驟", () => setTool("help")],
           ]} /> : tool === "help" ? <Guide list={viewRole === "member" ? MEMBER_GUIDE : GUIDE} onGo={goMain} /> : tool === "share" ? FRESH ? <div style={{ marginTop: 14, fontSize: 14 }}>從頭試用不會連到大家的資料，所以這裡不能共用。</div> : loaded && <SharePanel shared={shared} teams={teams} /> : backupBox}
         </div>
       )}
 
-      {team && inLineup && tab !== "lineup" && !squad && <BackHead text={viewRole === "member" ? "正式陣容" : "比賽陣容的站位"} onBack={() => { setTrying(false); setSelZone(null); setTab(viewRole === "member" ? "match" : "lineup"); }} />}
+      {team && inLineup && tab !== "lineup" && !squad && <BackHead text={tab === "setup" ? "陣容的其他設定" : viewRole === "member" && onlyLook ? "正式陣容" : "六輪全圖"} onBack={() => { setSelZone(null); setTab(onlyLook ? "match" : "lineup"); }} />}
 
       {/* 團隊選擇：沒有選定團隊時就只有這一頁 */}
       {!team && firstRun && <FirstRun key={making ? "more" : "first"} onDone={addTeam} onBack={making ? () => setMaking(false) : null} backup={backupBox} />}
@@ -1180,7 +1166,7 @@ export default function RotationBoard() {
           start={practiceAt.date} at={practiceAt.view} lineup={squadLineup(team)} levelOf={levels()}
           onOpen={(date, i, k) => { setSquadSel({ team: activeId, date, i, pub: true }); setSelZone(null); setTab(k); }}
           onRecord={(date, i, what) => recordSquad({ date, i, what })}
-          onLineup={(date, i) => { setSquadSel({ team: activeId, date, i }); setSelZone(null); setTab("setup"); }}
+          onLineup={(date, i, k) => { setSquadSel({ team: activeId, date, i }); setSelZone(null); setTab(k); }}
           onPractice={patchPractice}
           whoDid={(ids) => {
             const [x] = inShared ? ids.map((id) => shared.meta[`day:${id}`]).filter(Boolean).sort((a, b) => b.at - a.at) : [];
@@ -1197,7 +1183,7 @@ export default function RotationBoard() {
           games={games.filter((g) => g.teamId === activeId)} all={shownSets.filter((x) => x.teamId === activeId)} onRecord={isCaptain && viewRole === "captain" ? () => toPractice(null, "tally") : null} />
       )}
 
-      {arranging && <BackHead text={`${dayText(squad.date)}${squadName(squad.i)}的站位`} onBack={() => toPractice(squad.date, "squads")} />}
+      {arranging && <BackHead text={`${dayText(squad.date)}${squadName(squad.i)}${tab === "setup" ? "的其他設定" : "六輪全圖"}`} onBack={() => toPractice(squad.date, "squads")} />}
       {squad && !squad.fixed && !arranging && (
         <SquadBar i={squad.i} date={dayText(squad.date)} seeOnly={!!squad.pub} onBack={() => toPractice(squad.date, squad.pub ? null : "squads")}
           recording={tab === "match"} onRecord={() => recordSquad()} onFormal={() => setSquadSel(null)}
@@ -1205,8 +1191,8 @@ export default function RotationBoard() {
       )}
       {team && inLineup && (
         <>
-          {!arranging && tab !== "lineup" && <SubTabs label="怎麼看陣容" now={tab} onGo={(k) => { setSelZone(null); setTab(k); }}
-            tabs={onlyLook || (squad && squad.pub) ? [["flow", "一球一球走"], ["sheet", "六輪全圖"]] : [["setup", "排人"], ["sheet", "六輪全圖"], ["anchor", "微調站位"]]} />}
+          {(onlyLook || (squad && squad.pub)) && <SubTabs label="怎麼看陣容" now={tab} onGo={(k) => { setSelZone(null); setTab(k); }}
+            tabs={[["flow", "一球一球走"], ["sheet", "六輪全圖"]]} />}
           {(inShared || asMember) && !squad && (
             <div role="note" className="flex items-center gap-2 flex-wrap no-print" style={{ marginBottom: 8, padding: 10, borderRadius: 10, background: C.panel, border: `1px solid ${C.edge}`, fontSize: 14 }}>
               <span style={{ flex: 1, minWidth: 180 }}>
@@ -1214,7 +1200,7 @@ export default function RotationBoard() {
               </span>
               {!isCaptain && shared.own && <button onClick={() => share.useOfficial()} style={btn}>換回管理員排的</button>}
               {onlyLook && !asMember && <button onClick={arrange} style={btn}>我要試排</button>}
-              {viewRole === "member" && !onlyLook && <button onClick={() => { setTrying(false); setTab("sheet"); }} style={btn}>試排好了</button>}
+              {viewRole === "member" && !onlyLook && <button onClick={() => { setTrying(false); setTab("flow"); }} style={btn}>試排好了</button>}
             </div>
           )}
         </>
@@ -1245,18 +1231,12 @@ export default function RotationBoard() {
       {/* ① 名單 */}
       {team && tab === "lineup" && choosing && <ModePick onPick={(k) => patchTeam((t) => firstLineup(t, k, levels()))} />}
       {team && tab === "lineup" && !choosing && (
-        <LineupPanel key={team.id} team={team} onTeam={patchTeam} onMode={applyPreset} onSee={() => setTab("sheet")} onPlayers={() => goMain("players")}
-          onBack={openGame ? () => setTab("match") : null} />
+        <LineupPanel key={team.id} team={team} onTeam={patchTeam} onMode={applyPreset} onSheet={() => setTab("sheet")} onMore={() => setTab("setup")} onPlayers={() => goMain("players")}
+          onBack={openGame || viewRole === "member" ? () => { setTrying(false); setTab("match"); } : null} />
       )}
       {team && tab === "setup" && (
         <div style={card}>
-          <label className="flex items-center gap-2" style={{ marginBottom: 10, fontSize: 16 }}>陣形
-            <select aria-label="陣形" value={team.mode || ""} onChange={(ev) => applyPreset(ev.target.value)} style={{ flex: 1, fontFamily: FONT, fontSize: 16, minHeight: 44, padding: "0 8px", borderRadius: 10, border: `1px solid ${C.edge}`, background: C.panel, color: C.ink }}>
-              {!team.mode && <option value="" disabled>還沒選，選了以後再看一次位置</option>}
-              {MODE_ORDER.map((k) => <option key={k} value={k}>{MODE_LABEL[k] || k}</option>)}
-            </select>
-          </label>
-          <span style={{ fontSize: 14, color: C.muted }}>點圓圈選人；按住拖到另一格，兩個人就互換</span>
+          <span style={{ fontSize: 14, color: C.muted }}>點一個人，設定輪到後排時誰來替、守哪裡。換人和換陣形在前一頁。</span>
 
           <CourtEditor teamMode={teamMode} zoneEntry={zoneEntry} selZone={selZone} onTap={setSelZone} onSwap={swapZones} zoneRole={zoneRole} />
 
@@ -1375,10 +1355,7 @@ export default function RotationBoard() {
             </div>
           )}
 
-          {MODE_DESC[team.mode] && (
-            <div style={{ fontSize: 14, color: C.muted, marginTop: 4, lineHeight: 1.7 }}>{MODE_DESC[team.mode]}</div>
-          )}
-          {arranging && liberoPick}
+          {liberoPick}
           {libPair && (
             <div role="alert" style={{ fontSize: 14, color: C.red, fontWeight: 700, marginTop: 4, lineHeight: 1.7 }}>
               {libPair.map((e) => e.name || "？").join("和")}都設了「替自由 L」，但是會同時在後排，自由球員只能換其中一位。請取消一位，或讓他們站對角。
@@ -1388,18 +1365,6 @@ export default function RotationBoard() {
             <SquadNote i={squad.i} onRecord={() => recordSquad()} value={(dayOf(practiceOf(baseTeam), squad.date).teams[squad.i] || {}).note || ""}
               onNote={(note) => patchPractice((p) => patchSquad(p, squad.date, squad.i, { note }))} />
           )}
-          {arranging && (
-            <div className="flex gap-2" style={{ marginTop: 10 }}>
-              <button onClick={() => setTab("sheet")} style={{ ...btn, flex: 1, minHeight: 44, fontSize: 15 }}>六輪全圖</button>
-              <button onClick={() => setTab("anchor")} style={{ ...btn, flex: 1, minHeight: 44, fontSize: 15 }}>微調站位</button>
-            </div>
-          )}
-          {!arranging && (setupStep(baseTeam).at === 3
-            ? <button onClick={() => { setTrying(false); setSelZone(null); setTab(viewRole === "member" ? "match" : "lineup"); }} style={{ ...mainBtn, marginTop: 12 }}>排好了</button>
-            : <div style={{ fontSize: 15, marginTop: 10 }}>還有 {court.filter((id) => !id).length} 格沒排人</div>)}
-          <button onClick={() => setMoreSet(!moreSet)} aria-expanded={fold} style={{ ...btn, width: "100%", minHeight: 44, marginTop: 8, fontSize: 15 }}>{arranging ? "後排防守、輪轉和清除" : "其他設定：自由球員、後排防守、轉一格"}</button>
-          {fold && <>
-          {!arranging && liberoPick}
           <div className="flex items-center gap-1 flex-wrap mt-2">
             <span style={{ fontSize: 14, color: C.muted }}>後排防守：</span>
             {[["def", "預設換位"], ["none", "照輪轉"], ["custom", "特殊"]].map(([k, l]) => (
@@ -1449,24 +1414,6 @@ export default function RotationBoard() {
             </div>
           )}
 
-          {sameRolePairs.length > 0 && (
-            <div className="flex items-center gap-1 flex-wrap mt-3">
-              <span style={{ fontSize: 14, color: C.muted }}>同位置互換：</span>
-              {sameRolePairs.map((p) => (
-                <button key={p.role} onClick={() => swapSame(p.idx)} style={btn}>
-                  {p.role}
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="flex gap-2 mt-2 flex-wrap">
-            {/* 六個號位都排得出位置（有人或有模式）就能轉，不必每一格都指定球員 */}
-            <button onClick={rotateBack} disabled={!lineupReady}
-              style={{ ...btn, opacity: lineupReady ? 1 : 0.4 }}>逆轉一格</button>
-            <button onClick={rotateOne} disabled={!lineupReady}
-              style={{ ...btn, marginLeft: "auto", opacity: lineupReady ? 1 : 0.4 }}>整隊輪轉一格 →</button>
-          </div>
-
           <div className="flex items-center justify-between" style={{ borderTop: `1px solid ${C.edge}`, marginTop: 12, paddingTop: 10 }}>
             <button onClick={save} disabled={otherTab || newerSave} style={{ ...btn, opacity: otherTab || newerSave ? 0.4 : 1 }}>
               {saveState === "saving" ? "儲存中…" : saveState === "saved" ? "已儲存 ✓" : saveState === "error" ? "儲存失敗" : "儲存"}
@@ -1477,7 +1424,6 @@ export default function RotationBoard() {
               {clearArmed ? "再按一次確認清除" : "清除場上"}
             </button>
           </div>
-          </>}
         </div>
       )}
 
@@ -1532,7 +1478,7 @@ export default function RotationBoard() {
               }}
               onImport={(next) => setGames((G) => next.map((g) => (may("game", g.id) ? g : G.find((x) => x.id === g.id) || g)))}
               onReopen={(idx) => guardSet(idx, () => reopen(idx))} canReopen={(x) => !!x.court && idsOf(x).every((id) => byId[id])}
-              onStart={startMatch} onResume={() => setMView("live")} onLineup={arrange} formal={{ ...setupStep(baseTeam), mode: baseTeam.mode, own: inShared && shared.own }} onFormal={() => { setSquadSel(null); setSelZone(null); setTab(onlyLook ? "flow" : viewRole === "member" ? "setup" : "lineup"); }} parts={sets.map((x, i) => ({ ...x, _i: i })).filter((x) => isPart(x) && x.teamId === activeId && setId(x) !== heldId)}
+              onStart={startMatch} onResume={() => setMView("live")} onLineup={arrange} formal={{ ...setupStep(baseTeam), mode: baseTeam.mode, own: inShared && shared.own }} onFormal={() => { setSquadSel(null); setSelZone(null); setTab(onlyLook ? "flow" : "lineup"); }} parts={sets.map((x, i) => ({ ...x, _i: i })).filter((x) => isPart(x) && x.teamId === activeId && setId(x) !== heldId)}
               onRepair={(idx, balls) => guardSet(idx, () => setSets((S) => S.map((x, i) => (i === idx ? patchBalls(x, balls) : x))))}
               onRemoveSet={(idx) => guardSet(idx, () => { setSets((S) => S.filter((_, i) => i !== idx)); setPicked([]); })}
               onAlign={(idx, ri, clip, sec, length) => guardSet(idx, () => setSets((S) => alignSets(S, { idx, ri, clip, sec, length },
@@ -2395,6 +2341,16 @@ export default function RotationBoard() {
       {/* ② 全圖 */}
       {team && tab === "sheet" && (
         <>
+        {!lookOnly && (
+          <div className="no-print" style={{ marginBottom: 10 }}>
+            <label className="flex items-center" style={{ gap: 10, fontSize: 16 }}>幾個人接發球
+              <select aria-label="幾個人接發球" value={recvMode} onChange={(ev) => setRecvMode(ev.target.value)} style={{ fontFamily: FONT, fontSize: 16, minHeight: 44, padding: "0 8px", borderRadius: 10, border: `1px solid ${C.edge}`, background: C.panel, color: C.ink }}>
+                {Object.keys(recvChoices(team.mode)).map((k) => <option key={k} value={k}>{recvLabel(team.mode, k)}</option>)}
+              </select>
+            </label>
+            <div style={{ fontSize: 14, color: C.muted, marginTop: 6 }}>哪一張站得不對，就點那一張，按住名字拖過去。</div>
+          </div>
+        )}
         <div className="flex items-center gap-1 mb-2 no-print">
           <span style={{ fontSize: 14, color: C.muted }}>顯示：</span>
           {[["名字", "name"], ["背號", "number"], ["位置", "role"]].map(([l, v]) => (
@@ -2494,12 +2450,6 @@ export default function RotationBoard() {
         </>
       )}
 
-      {/* 定點 */}
-      {team && tab === "anchor" && (
-        <AnchorPage key={team.id} team={team} teams={teams} anchors={anchors} setAnchors={setAnchors}
-          recvMode={team.recvMode || "R5"} onRecvMode={setRecvMode} onCopy={copyAnchorsFrom} />
-      )}
-
       {/* 輸出圖片 */}
       {pngUrl && (
         <div onClick={() => setPngUrl(null)} className="fixed inset-0 flex items-center justify-center no-print"
@@ -2570,7 +2520,7 @@ export default function RotationBoard() {
               )}
               <div className="flex items-center gap-2" style={{ marginTop: 6 }}>
                 {!lookOnly && <span style={{ fontSize: 14, color: C.muted }}>
-                  拖動球員可微調這一格的站位，只影響這一輪這一張圖
+                  按住名字拖到對的地方，只會改這一張
                 </span>}
                 {!lookOnly && hasTweak(zoom.r, zoom.scene.id) && (
                   <button onClick={() => clearTweaks(zoom.r, zoom.scene.id)}

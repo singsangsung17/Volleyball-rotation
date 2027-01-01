@@ -1,3 +1,4 @@
+import { MODE_TURN, ROLE_LIST } from "../../foundation/constants.js";
 import { syncCourtRoles, PRESETS, slotRoleAt } from "./team.js";
 
 const MIDS = ["攔中", "副攻"];
@@ -26,4 +27,11 @@ export const putSeat = (t, id, z) => {
 export const wearSeats = (t, mode, court, liberoId) => {
   const next = { ...t, mode, slotRot: 0 };
   return reseat(next, court, liberoId, liberoId ? midsIn(next) : []);
+};
+
+export const roleOfSeat = ({ mode, slotRot }, z) => (PRESETS[mode] && mode !== MODE_TURN ? slotRoleAt(PRESETS[mode], z, slotRot) : "");
+export const samePairs = (t) => {
+  const by = {};
+  t.court.forEach((id, z) => { const role = roleOfSeat(t, z); if (id && role) (by[role] = by[role] || []).push(id); });
+  return ROLE_LIST.filter((role) => (by[role] || []).length === 2).map((role) => ({ role, ids: by[role] }));
 };

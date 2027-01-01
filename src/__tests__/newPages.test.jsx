@@ -53,8 +53,8 @@ const mode42 = () => {
   const pick = screen.queryByLabelText("陣形");
   if (pick) fireEvent.change(pick, { target: { value: "砲背(雙)" } }); else press("4-2 兩邊");
 };
-const others = () => { const b = button(/^其他設定/); if (b.getAttribute("aria-expanded") === "false") fireEvent.click(b); };
-const toLineup = () => { press("陣容"); if (screen.queryByRole("button", { name: "看六輪站位" })) { press("看六輪站位"); press("排人"); } };
+const toLineup = () => { press("陣容"); if (screen.queryByRole("button", { name: "其他設定" })) press("其他設定"); };
+const toSheet = () => { press("陣容"); press("看六輪全圖"); };
 
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
@@ -229,7 +229,7 @@ describe("看人、看項目、看位置", () => {
   it("名字列平常收起來，顯示第幾位，防守範圍存得起來也畫在防守圖上", async () => {
     await makeTeam();
     await fillCourt();
-    toLineup();
+    press("陣容");
     mode42();
     press("球員"); press("看甲");
     expect(screen.queryByRole("group", { name: "選一個人" })).toBe(null);
@@ -238,7 +238,7 @@ describe("看人、看項目、看位置", () => {
     press("下一位");
     expect(screen.getByText("2/7")).toBeTruthy();
     press("兩步");
-    toLineup(); press("六輪全圖");
+    toSheet();
     expect(document.querySelectorAll("circle.reach").length).toBeGreaterThan(0);
     expect(document.querySelector("circle.reach").getAttribute("r")).toBe("22");
     await flush(900);
@@ -246,7 +246,7 @@ describe("看人、看項目、看位置", () => {
     press("球員"); press("看甲");
     press("下一位");
     press("三步");
-    toLineup(); press("六輪全圖");
+    toSheet();
     expect([...document.querySelectorAll("circle.reach")].map((x) => x.getAttribute("r"))).toContain("27");
   });
 });
@@ -256,24 +256,24 @@ describe("排陣容", () => {
     await makeTeam();
     toLineup();
     await fillCourt();
-    toLineup();
+    press("陣容");
     mode42();
+    toLineup();
     expect(screen.queryByText(/產生輪轉/)).toBe(null);
     fireEvent.pointerDown(document.querySelectorAll('button[style*="absolute"]')[0]);
     fireEvent.pointerUp(document.querySelectorAll('button[style*="absolute"]')[0]);
     press("替自由 L");
     const radii = () => [...new Set([...document.querySelectorAll("circle.reach")].map((x) => x.getAttribute("r")))];
-    toLineup(); press("六輪全圖");
+    toSheet();
     expect(radii()).toEqual(["22"]);
     toLineup();
-    others();
     const box = screen.getAllByRole("combobox").find((x) => x.textContent.includes("未指定"));
     fireEvent.change(box, { target: { value: box.options[1].value } });
     press("球員"); press("看甲");
     press(/^換人/);
     press("庚");
     press("三步");
-    toLineup(); press("六輪全圖");
+    toSheet();
     expect(radii()).toEqual(["27"]);
   });
 
@@ -288,7 +288,6 @@ describe("排陣容", () => {
     await flush(900);
     await fillCourt();
     toLineup();
-    others();
     const box = screen.getAllByRole("combobox").find((x) => x.textContent.includes("未指定"));
     expect([...box.options].map((o) => o.textContent)).toEqual(["未指定（圖上顯示 L）", "庚"]);
     fireEvent.change(box, { target: { value: box.options[1].value } });
@@ -312,7 +311,6 @@ describe("排陣容", () => {
     press("甲");
     expect(listed()).toEqual(NAMES.slice(1));
     expect(screen.queryByRole("button", { name: "大砲" })).toBe(null);
-    others();
     ["預設換位", "照輪轉", "特殊"].forEach((l) => expect(button(l)).toBeTruthy());
   });
 

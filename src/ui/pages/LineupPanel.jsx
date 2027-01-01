@@ -1,19 +1,21 @@
 import { useState } from "react";
-import { C, MODE_LABEL, MODE_ORDER } from "../../foundation/constants.js";
-import { rowsOf } from "../../domain/practice/arrange.js";
+import { C } from "../../foundation/constants.js";
+import { rotateTeam } from "../../domain/team/team.js";
 import { putSeat, swapSeats } from "../../domain/team/seats.js";
 import { BackHead } from "../components/BackHead.jsx";
-import { ACCENT, act, field, flat, link, note, SOFT } from "../theme.js";
+import { CourtBox, CourtTools, ModeSelect } from "../components/CourtBox.jsx";
+import { act, flat, link, note, SOFT } from "../theme.js";
 
 const plain = { border: "none", background: "none", fontFamily: "inherit", color: C.ink, cursor: "pointer", minHeight: 44, padding: "4px 8px", margin: "0 -8px", borderRadius: 8, textAlign: "left", fontSize: 20, lineHeight: 1.25 };
 const grey = { fontSize: 17, color: C.muted };
 
-export function LineupPanel({ team, onTeam, onMode, onSee, onPlayers, onBack = null }) {
+export function LineupPanel({ team, onTeam, onMode, onSheet, onMore, onPlayers, onBack = null }) {
   const [sel, setSel] = useState(null);
   const { court, liberoId } = team;
   const people = team.roster.filter((e) => e.name);
   const nameOf = (id) => (team.roster.find((e) => e.id === id) || {}).name || "？";
   const off = people.map((e) => e.id).filter((id) => !court.includes(id) && id !== liberoId);
+  const who = Object.fromEntries(team.roster.map((e) => [e.id, { libero: e.libero }]));
   const empty = court.filter((id) => !id).length;
   const seat = sel && sel.z !== undefined;
   const save = (fn) => { onTeam(fn); setSel(null); };
@@ -24,33 +26,15 @@ export function LineupPanel({ team, onTeam, onMode, onSee, onPlayers, onBack = n
   };
   const on = { background: SOFT, fontWeight: 700 };
   const person = (id) => <button key={id} aria-pressed={!!sel && sel.id === id} onClick={() => tap(id)} style={{ ...plain, ...(sel && sel.id === id ? on : {}) }}>{nameOf(id)}</button>;
-  const cell = (spot) => ({ id, z }) => {
-    if (id) return person(id);
-    const here = seat && sel.z === z;
-    return (
-      <button key={`gap${z}`} aria-label={`${spot}空位`} aria-pressed={here} onClick={() => (sel && !seat ? save((t) => putSeat(t, sel.id, z)) : setSel(here ? null : { z, spot }))}
-        style={{ ...plain, fontSize: 17, color: here || (sel && !seat) ? ACCENT : z === "libero" ? C.muted : C.red, ...(here ? on : {}) }}>{sel && !seat ? "放這裡" : z === "libero" ? "沒有" : "缺人"}</button>
-    );
-  };
-  const say = seat ? `點一個名字，排進${sel.spot || "這一格"}。` : sel ? `再點一個${off.includes(sel.id) ? "場上的" : ""}人，就跟${nameOf(sel.id)}對調。`
+  const say = seat ? `點一個名字，就排進這一格。` : sel ? `再點一個${off.includes(sel.id) ? "場上的" : ""}人，就跟${nameOf(sel.id)}對調。`
     : empty ? `還缺 ${empty} 個人。點「缺人」，再點下面的名字。` : "想換人，點兩個名字就對調。";
   return (
     <div style={flat}>
       {onBack ? <BackHead text="比賽的陣容" onBack={onBack} /> : <h1 style={{ fontSize: 22, fontWeight: 800, margin: 0 }}>比賽的陣容</h1>}
-      <label className="flex items-center" style={{ gap: 10, margin: "10px 0 6px", fontSize: 17, color: C.muted }}>陣形
-        <select aria-label="陣形" value={team.mode || ""} onChange={(ev) => { setSel(null); onMode(ev.target.value); }} style={{ ...field, flex: 1, maxWidth: 260, fontSize: 17, minHeight: 44 }}>
-          {!team.mode && <option value="" disabled>還沒選</option>}
-          {MODE_ORDER.map((k) => <option key={k} value={k}>{MODE_LABEL[k] || k}</option>)}
-        </select>
-      </label>
-      <div role="group" aria-label="先上場的人">
-        {rowsOf({ lineup: team }).map(({ spot, cells }) => (
-          <div key={spot} style={{ display: "grid", gridTemplateColumns: spot ? "68px 1fr 1fr" : "1fr 1fr 1fr", alignItems: "center", justifyItems: "start", padding: "5px 0", maxWidth: 360 }}>
-            {spot && <span style={grey}>{spot}</span>}{cells.map(cell(spot))}
-          </div>
-        ))}
-      </div>
-      <button onClick={onSee} style={{ ...link, minHeight: 44 }}>看六輪站位</button>
+      <div style={{ marginTop: 10 }}><ModeSelect mode={team.mode} onMode={(k) => { setSel(null); onMode(k); }} /></div>
+      <CourtBox lineup={{ ...team, who }} nameOf={nameOf} picked={sel && !seat ? sel.id : null} gap={seat ? sel.z : null}
+        onTap={tap} onGap={(z) => (sel && !seat ? save((t) => putSeat(t, sel.id, z)) : setSel(seat && sel.z === z ? null : { z }))} />
+      <CourtTools lineup={team} onTurn={() => save((t) => rotateTeam(t, 1))} onSwap={(a, b) => save((t) => swapSeats(t, a, b))} onSheet={onSheet} onMore={onMore} />
       <div style={{ borderTop: `1px solid ${C.edge}`, marginTop: 8, paddingTop: 8 }} role="group" aria-label="還沒上場">
         <div style={{ ...grey, fontSize: 16, minHeight: 36 }}>還沒上場</div>
         {off.length > 0 ? <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(76px, 1fr))", justifyItems: "start", rowGap: 4 }}>{off.map(person)}</div>

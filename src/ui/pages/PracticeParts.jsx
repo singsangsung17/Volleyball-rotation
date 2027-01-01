@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { C } from "../../foundation/constants.js";
 import { WEEK, dayText, flipDate, isPractice, leaveOf, toggleWeek, weekdayOf } from "../../domain/practice/practice.js";
-import { addDrill, drillsOf, dropDrill, patchDrill } from "../../domain/practice/squads.js";
+import { addDrill, drillsOf, dropDrill, FOCUS, focusOf, patchDrill, setFocus } from "../../domain/practice/squads.js";
 import { lastNext } from "../../domain/practice/review.js";
-import { BALLS, TALLY_ITEMS, ballsOn, mostOn, tallyOf } from "../../domain/practice/tally.js";
+import { BALLS, TALLY_ITEMS, ballsOn, mostOn, tallyOf, tallyTrend } from "../../domain/practice/tally.js";
 import { act, btn, choose, field, note, sub } from "../theme.js";
 
 const line = { borderBottom: `1px solid ${C.edge}`, padding: "10px 0" };
@@ -66,15 +66,36 @@ export function WhoComes({ practice, people, date, manage, mayFlip, onLeave }) {
   );
 }
 
-export function Drills({ practice, date, manage, onPractice }) {
+function Lately({ people }) {
+  const last = (e, key) => tallyTrend(e, key).dots.at(-1);
+  const rows = people.map((e) => [e, last(e, "serve"), last(e, "receive")]);
+  const some = rows.filter(([, a, b]) => a || b);
+  const show = (x) => (x ? `${x.ok}／${x.n}` : "—");
+  return (
+    <div role="group" aria-label="今天來的人最近的狀況" style={{ marginBottom: 18 }}>
+      <div style={{ ...sub, marginTop: 0 }}>會來的人，上次練得怎樣</div>
+      {!some.length ? <div style={note}>還沒有紀錄。練完記顆數，下次這裡就看得到。</div> : (
+        <>
+          <div className="flex" style={{ ...note, padding: "4px 0" }}><span style={{ flex: 1 }} /><span style={{ width: 84, textAlign: "right" }}>發球進</span><span style={{ width: 84, textAlign: "right" }}>接發到位</span></div>
+          {rows.map(([e, a, b]) => (
+            <div key={e.id} className="flex" style={{ fontSize: 16, padding: "4px 0" }}><span style={{ flex: 1 }}>{e.name}</span><span style={{ width: 84, textAlign: "right" }}>{show(a)}</span><span style={{ width: 84, textAlign: "right" }}>{show(b)}</span></div>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+
+export function Drills({ practice, people = [], date, manage, onPractice }) {
   const [own, setOwn] = useState("");
-  const list = drillsOf(practice, date);
+  const list = drillsOf(practice, date).filter((d) => d.name !== FOCUS);
   const next = lastNext(practice);
   const add = (name) => onPractice((p) => addDrill(p, date, name));
   const left = DRILLS.filter((n) => !list.some((d) => d.name === n));
   return (
     <>
       {next && <div style={{ marginBottom: 14 }}><div style={note}>上次檢討寫的</div><b style={{ fontSize: 16 }}>{next}</b></div>}
+      {manage && <Lately people={people} />}
       <div style={{ ...sub, marginTop: 0 }}>這次要練</div>
       {!list.length && <div style={note}>{manage ? "點下面的項目加進來。" : "還沒寫。"}</div>}
       {list.map((d) => (
@@ -93,6 +114,8 @@ export function Drills({ practice, date, manage, onPractice }) {
           </div>
         </>
       )}
+      <div style={sub}>要注意什麼</div>
+      {manage ? <textarea rows={2} aria-label="要注意什麼" maxLength={200} placeholder="例如：接發先喊再動" value={focusOf(practice, date)} onChange={(ev) => { const { value } = ev.target; onPractice((p) => setFocus(p, date, value)); }} style={field} /> : <div style={{ fontSize: 16 }}>{focusOf(practice, date) || "沒有寫。"}</div>}
     </>
   );
 }

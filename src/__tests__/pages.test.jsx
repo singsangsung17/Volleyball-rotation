@@ -23,20 +23,21 @@ afterEach(cleanup);
 describe("頁數整理", () => {
   it("管理層五頁，陣容在球員和比賽中間", () => {
     expect(nav()).toEqual(["練習", "球員", "陣容", "比賽", "分析"]);
-    press("陣容"); press("看六輪站位");
-    ["排人", "六輪全圖", "微調站位"].forEach((n) => expect(has(n)).toBe(true));
-    press("微調站位");
+    press("陣容");
+    ["輪轉一格", "舉球互換", "看六輪全圖", "其他設定"].forEach((n) => expect(has(n)).toBe(true));
+    press("看六輪全圖");
     expect(screen.getByText(/幾個人接/)).toBeTruthy();
-    press("六輪全圖");
     expect(screen.getByText("顯示：")).toBeTruthy();
+    press("隊伍設定"); press(/^每種陣形預設站哪裡/);
+    expect(screen.getByText(/按住圓圈拖動/)).toBeTruthy();
   });
   it("隊員三頁，只能看陣容，不能改", () => {
     press("隊伍設定");
     press(/^看隊員看到的樣子/);
     expect(nav()).toEqual(["練習", "比賽", "我的"]);
     press("比賽"); press(/^正式陣容/); press("六輪全圖");
-    expect(has("排人")).toBe(false);
-    expect(has("微調站位")).toBe(false);
+    expect(has("輪轉一格")).toBe(false);
+    expect(screen.queryByLabelText("幾個人接發球")).toBe(null);
     expect(has("一球一球走")).toBe(true);
     press("比賽");
     expect(has("比賽的更多功能")).toBe(false);

@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useEffect, useState } from "react";
 import { SquadPanel } from "../ui/pages/SquadPanel.jsx";
+import { PubPanel } from "../ui/pages/PubPanel.jsx";
+import { focusOf, pubText, setFocus } from "../domain/practice/squads.js";
 import { practiceOf, setLeave } from "../domain/practice/practice.js";
 
 const D = "2027-01-05";
@@ -16,8 +18,7 @@ function Box({ start, people = roster }) {
   return <SquadPanel practice={practice} roster={people} date={D} lineup={{ court: [] }} manage onPractice={(fn) => set(fn)} onLineup={() => {}} />;
 }
 const press = (name) => fireEvent.click(screen.getByRole("button", { name }));
-const inside = (name) => within(screen.getByRole("group", { name })).getAllByRole("button").map((b) => b.textContent);
-const seats = (name) => inside(name).filter((x) => spots[x]);
+const seats = (name) => within(screen.getByRole("group", { name })).getAllByRole("button").map((b) => b.getAttribute("aria-label") || b.textContent).filter((x) => spots[x]);
 afterEach(cleanup);
 
 describe("分隊只有一個畫面", () => {
@@ -69,9 +70,30 @@ describe("分隊只有一個畫面", () => {
     render(<Box start={p} />);
     expect(screen.getByRole("alert").textContent).toContain("小琪請假了");
     press("小夏");
-    press("第 1 隊大砲空位");
+    press("大砲空位");
     expect(seats("第 1 隊")).toContain("小夏");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+  it("陣形、輪轉、同位置互換都在名字下面，按了就存", () => {
+    render(<Box />);
+    const mode = () => now.days[D].teams[0].lineup;
+    press("輪轉一格");
+    const turned = mode().court;
+    press("大砲互換");
+    const spotOf = (id) => turned.indexOf(id);
+    expect(mode().court[spotOf("小琪")]).toBe("小葵");
+    expect(mode().court[spotOf("小葵")]).toBe("小琪");
+    expect(mode().court.filter((x, z) => x !== turned[z])).toHaveLength(2);
+    fireEvent.change(screen.getByLabelText("陣形"), { target: { value: "砲中(雙)" } });
+    expect(mode().mode).toBe("砲中(雙)");
+    expect(mode().recvMode).toBe("R3");
+    expect([...mode().court].sort()).toEqual([...turned].sort());
+    fireEvent.change(screen.getByLabelText("陣形"), { target: { value: "輪舉" } });
+    expect(mode().court.filter(Boolean)).toHaveLength(6);
+    expect(screen.queryByRole("button", { name: "大砲互換" })).toBe(null);
+    fireEvent.change(screen.getByLabelText("陣形"), { target: { value: "砲背(雙)" } });
+    expect(new Set(mode().court).size).toBe(6);
+    expect(mode().who[mode().court[0]].role).toBe("舉球");
   });
   it("只有名字、沒有人來，都不會壞", () => {
     render(<Box people={roster.map(({ id, name }) => ({ id, name }))} />);
@@ -79,5 +101,19 @@ describe("分隊只有一個畫面", () => {
     cleanup();
     render(<Box people={[]} />);
     expect(screen.getByText("先到「球員」加名字。")).toBeTruthy();
+  });
+  it("發給大家以後，學妹看得到陣形和自己站哪裡；沒上場的人看得到每一隊", () => {
+    render(<Box start={setFocus(practiceOf({}), D, "先喊再動")} />);
+    press("發給大家");
+    const pub = now.pubs[D];
+    const text = pubText(pub, D, roster);
+    expect(focusOf(now, D)).toBe("先喊再動");
+    ["4-2 兩邊", "發球順序：", "要注意：先喊再動"].forEach((x) => expect(text).toContain(x));
+    cleanup();
+    const { rerender } = render(<PubPanel pub={pub} roster={roster} playerId="小琪" onOpen={() => {}} />);
+    expect(screen.getAllByText("4-2 兩邊").length).toBeGreaterThan(0);
+    expect(within(screen.getByRole("group", { name: "場上的位置" })).getByText("小琪").style.fontWeight).toBe("700");
+    rerender(<PubPanel pub={pub} roster={roster} playerId="小夏" onOpen={() => {}} />);
+    expect(within(screen.getByRole("group", { name: "場上的位置" })).getByText("小琪").style.fontWeight).toBe("400");
   });
 });

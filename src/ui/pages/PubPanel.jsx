@@ -1,8 +1,8 @@
 import { C, MODE_LABEL, MODE_DESC, ZONE_NAME } from "../../foundation/constants.js";
 import { isWaiting, jobTrouble, spotsOf, whatText } from "../../domain/practice/jobs.js";
-import { helperLines, squadName } from "../../domain/practice/squads.js";
+import { FOCUS, helperLines, squadName } from "../../domain/practice/squads.js";
 import { PARTS } from "../../domain/match/parts.js";
-import { MiniCourt } from "../components/MiniCourt.jsx";
+import { CourtBox } from "../components/CourtBox.jsx";
 import { act, btn, note, plainBtn, sub } from "../theme.js";
 
 const clock = (ms) => new Date(ms).toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false });
@@ -81,8 +81,8 @@ export function PubPanel({ pub, roster, playerId, onOpen, onRecord = () => {} })
           <div style={big}>你在{squadName(x.i)}</div>
           <div style={{ fontSize: 16 }}>{spot(x)}</div>
           {x.t.note && <div style={{ fontSize: 16, marginTop: 4 }}><b>要注意</b>{" "}{x.t.note}</div>}
-          <MiniCourt lineup={x.t.lineup} nameOf={nameOf} me={playerId} />
-          {x.t.lineup.mode && <div style={{ ...note, marginTop: 8 }}><b style={{ color: C.ink }}>{MODE_LABEL[x.t.lineup.mode]}</b>{" "}{MODE_DESC[x.t.lineup.mode]}</div>}
+          {x.t.lineup.mode && <div style={{ marginTop: 14 }}><b style={{ fontSize: 20 }}>{MODE_LABEL[x.t.lineup.mode]}</b><div style={note}>{MODE_DESC[x.t.lineup.mode]}</div></div>}
+          <div style={{ marginTop: 10 }}><CourtBox lineup={x.t.lineup} nameOf={nameOf} me={playerId} /></div>
           <button onClick={() => onOpen(x.i, "flow")} style={{ ...act, marginTop: 12 }}>先發球、先接發怎麼走</button>
           <button onClick={() => onOpen(x.i, "sheet")} style={{ ...plainBtn, marginTop: 8 }}>六輪全圖</button>
         </div>
@@ -93,17 +93,24 @@ export function PubPanel({ pub, roster, playerId, onOpen, onRecord = () => {} })
       {pub.drills && (
         <div role="group" aria-label="這次練什麼">
           <div style={sub}>這次練什麼</div>
-          {pub.drills.map((d) => <div key={d.name} style={{ fontSize: 16, lineHeight: 1.8 }}>{d.name}{d.note && <span style={note}>{" "}{d.note}</span>}</div>)}
+          {pub.drills.map((d) => <div key={d.name} style={{ fontSize: 16, lineHeight: 1.8, fontWeight: d.name === FOCUS ? 700 : 400 }}>{d.name}{d.note && <span style={note}>{" "}{d.note}</span>}</div>)}
         </div>
       )}
       <div style={sub}>這次的隊伍</div>
       {!pub.teams.length && <div style={note}>還沒分隊。</div>}
-      {pub.teams.map((t, i) => (
-        <div key={i} className="flex items-center gap-2" style={{ borderBottom: `1px solid ${C.edge}`, padding: "10px 0" }}>
-          <div style={{ flex: 1 }}><b style={{ fontSize: 16 }}>{squadName(i)}</b><div style={note}>{t.ids.map((id) => nameOf(id) || "？").join("、")}</div></div>
-          <button aria-label={`看${squadName(i)}怎麼站`} onClick={() => onOpen(i, "flow")} style={{ ...btn, minHeight: 44 }}>看怎麼站</button>
-        </div>
-      ))}
+      {pub.teams.map((t, i) => {
+        const open = !mine.length && t.lineup.court.some(Boolean);
+        const names = open ? t.ids.filter((id) => !t.lineup.court.includes(id) && id !== t.lineup.liberoId) : t.ids;
+        return (
+          <div key={i} style={{ borderBottom: `1px solid ${C.edge}`, padding: "10px 0" }}>
+            <div className="flex items-center gap-2">
+              <div style={{ flex: 1 }}><b style={{ fontSize: 16 }}>{squadName(i)}</b>{MODE_LABEL[t.lineup.mode] && <span style={{ marginLeft: 8, fontSize: 15 }}>{MODE_LABEL[t.lineup.mode]}</span>}{names.length > 0 && <div style={note}>{open ? "替補：" : ""}{names.map((id) => nameOf(id) || "？").join("、")}</div>}</div>
+              <button aria-label={`看${squadName(i)}怎麼站`} onClick={() => onOpen(i, "flow")} style={{ ...btn, minHeight: 44 }}>看怎麼站</button>
+            </div>
+            {open && <div style={{ marginTop: 8 }}><CourtBox lineup={t.lineup} nameOf={nameOf} /></div>}
+          </div>
+        );
+      })}
       {pub.teams.length > 0 && helperLines(pub, roster).map((l) => <div key={l} style={{ ...note, marginTop: 10 }}>{l}</div>)}
     </>
   );

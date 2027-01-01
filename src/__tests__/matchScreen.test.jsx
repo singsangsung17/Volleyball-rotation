@@ -98,7 +98,7 @@ afterEach(() => {
 describe("開始一場比賽", () => {
   it.each([["先發球", 0], ["先接發球", 1]])("%s：記錄畫面的站位和全圖第一輪一樣", async (start, scene) => {
     await openMatch();
-    press("陣容"); press("看六輪站位");
+    press("陣容"); press("看六輪全圖");
     const want = spotsOf(courts()[scene]);
     expect(Object.keys(want).sort()).toEqual([...NAMES].sort());
     press("比賽");

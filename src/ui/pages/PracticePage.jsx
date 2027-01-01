@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { dateOf } from "../../domain/match/game.js";
 import { WEEK, practiceOf, awayOn, comingDates, countLeft, dayText, daysTo, lastLeave, leaveOf, nextGameOf, pastDates, setLeave, weekdayOf } from "../../domain/practice/practice.js";
-import { drillsOf, readyOn, showManagers, pubState, pubText, publish, squadName, squadsOn } from "../../domain/practice/squads.js";
+import { drillsOf, FOCUS, readyOn, showManagers, pubState, pubText, publish, squadName, squadsOn } from "../../domain/practice/squads.js";
 import { holdTeams, isArranged } from "../../domain/practice/arrange.js";
 import { isWaiting, setJob } from "../../domain/practice/jobs.js";
 import { TALLY_ITEMS, countOn } from "../../domain/practice/tally.js";
@@ -54,7 +54,7 @@ function Publish({ practice, roster, date, me, onPractice, onManagers }) {
   return (
     <div style={{ marginTop: 14 }}>
       {ready && !done && <b style={{ display: "block", fontSize: 16 }}>{who}排好了，學妹{state === "none" ? "還看不到" : "看到的還是舊的"}</b>}
-      <div style={note}>{ready && !done ? "已經給管理層看了。沒問題就發給大家。" : state === "none" ? "學妹還看不到。" : done ? (me ? "已經發給大家了。" : "排好了。還沒有開「大家的連結」，先複製文字貼到群組。") : "發出去以後又改過，大家看到的還是舊的。"}</div>
+      <div style={note}>{ready && !done ? "已經給管理層看了。沒問題就發給大家。" : state === "none" ? "學妹還看不到。" : done ? (me ? "已經發給大家了。" : "還沒有開「大家的連結」，學妹看不到。先複製文字貼到群組。") : "發出去以後又改過，大家看到的還是舊的。"}</div>
       {!done && <button onClick={() => { setCopied(null); onPractice((p) => publish(p, roster, date)); }} style={{ ...act, marginTop: 8 }}>{state === "none" ? "發給大家" : "再發一次給大家"}</button>}
       {!done && !ready && <button onClick={onManagers} style={{ ...link, minHeight: 44 }}>先給管理層看</button>}
       {practice.pubs[date] && <button onClick={copy} style={{ ...plainBtn, marginTop: 8 }}>{copied === "ok" ? "✓ 複製好了" : "複製文字貼到群組"}</button>}
@@ -63,7 +63,6 @@ function Publish({ practice, roster, date, me, onPractice, onManagers }) {
   );
 }
 
-const NEXT = { who: ["drills", "下一步：練什麼"], drills: ["squads", "下一步：分隊"] };
 const TITLES = { who: "誰會來", drills: "練什麼", squads: "分隊和站位", tally: "記顆數" };
 
 export function PracticePage({ team, games, me, start = null, at = null, lineup, levelOf, onPractice, onGames, onLineup, onOpen, onRecord = () => {}, onTally, onBalls, onAnalysis, whoDid = () => null }) {
@@ -148,31 +147,35 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
       <div style={flat}>
         <BackHead text={`${dayText(date)}${TITLES[view]}`} onBack={() => { if (view === "squads" && manage && people.length && !isArranged(practice, date)) onPractice((p) => holdTeams(p, team.roster, date, lineup, levelOf)); go(null); }} />
         {view === "who" && <WhoComes practice={practice} people={people} date={date} manage={manage} mayFlip={(id) => manage || me.playerId === id} onLeave={onLeave} />}
-        {view === "drills" && <Drills practice={practice} date={date} manage={manage} onPractice={onPractice} />}
-        {view === "squads" && <SquadPanel key={date} practice={practice} roster={team.roster} date={date} lineup={lineup} levelOf={levelOf} manage={manage} stampOf={(i) => stampText(whoDid([`squad${i + 1}@${date}`]), today)} onPractice={onPractice} onSent={() => go(null)} onLineup={(i) => onLineup(date, i)} onJob={(kind, ids) => { setFrom(window.scrollY); setJobAt({ kind, ids }); window.scrollTo(0, 0); }} />}
+        {view === "drills" && <Drills practice={practice} people={people.filter((e) => !leaveOf(practice, e.id, date))} date={date} manage={manage} onPractice={onPractice} />}
+        {view === "squads" && <SquadPanel key={date} practice={practice} roster={team.roster} date={date} lineup={lineup} levelOf={levelOf} manage={manage} stampOf={(i) => stampText(whoDid([`squad${i + 1}@${date}`]), today)} onPractice={onPractice} onSent={() => go(null)} onLineup={(i, k) => onLineup(date, i, k)} onJob={(kind, ids) => { setFrom(window.scrollY); setJobAt({ kind, ids }); window.scrollTo(0, 0); }} />}
         {view === "tally" && <TallyForm people={roster} date={date} manage={manage} onTally={onTally} onBalls={onBalls} onSee={onAnalysis} />}
-        {manage && date >= today && NEXT[view] && <button onClick={() => go(NEXT[view][0])} style={{ ...act, marginTop: 24 }}>{NEXT[view][1]}</button>}
+        {manage && date >= today && view === "who" && <button onClick={() => go("drills")} style={{ ...act, marginTop: 24 }}>下一步：練什麼</button>}
+        {manage && date >= today && view === "drills" && <button disabled={!drillsOf(practice, date).length} onClick={() => { onPractice((p) => publish(p, team.roster, date)); go(null); }} style={{ ...act, marginTop: 24, opacity: drillsOf(practice, date).length ? 1 : 0.4 }}>{practice.pubs[date] ? "再發一次給大家" : "發給大家"}</button>}
       </div>
     );
   }
 
   const away = awayOn(practice, people, date);
-  const drills = drillsOf(practice, date);
+  const drills = drillsOf(practice, date).filter((d) => d.name !== FOCUS);
+  const written = drillsOf(practice, date).length > 0;
   const { teams, record, learn, help } = squadsOn(practice, team.roster, date);
   const waiting = record.filter(isWaiting).length;
   const others = [["學習", learn.length], ["練球", help.filter((x) => x.do === "ball").length], ["幫忙練陣型", help.filter((x) => x.do === "form").length], ["記錄", record.length - waiting], ["還沒上場", waiting]].filter(([, n]) => n);
   const counted = TALLY_ITEMS.map(([k, l]) => [l, countOn(people, date, k)]).filter(([, n]) => n);
-  const main = date < today ? (counted.length ? null : ["tally", "記這次的顆數"]) : !drills.length && !teams.length && !practice.pubs[date] ? ["who", "開始排這次練習"] : null;
+  const main = date < today ? (counted.length ? null : ["tally", "記這次的顆數"]) : !written && !teams.length && !practice.pubs[date] ? ["who", "開始排這次練習"] : null;
+  const sent = !main && date >= today && !teams.length && pubState(practice, team.roster, date) === "same";
   const empty = teams.reduce((n, t) => n + t.lineup.court.filter((id) => !id).length, 0);
   return (
     <div style={flat}>
       {top}{strip(() => "")}
       <Row name="誰會來" text={away.length ? `${away.map((e) => e.name).join("、")}請假` : "沒有人請假"} right={`${people.length - away.length} 人`} stamp={stampText(lastLeave(practice, people, date), today)} onClick={() => go("who")} />
-      <Row name="練什麼" text={drills.length ? drills.map((d) => d.name).join("、") : "還沒寫"} right={drills.length ? `${drills.length} 項` : ""} stamp={drills.length ? stampText(whoDid([`drills@${date}`]), today) : null} onClick={() => go("drills")} />
+      <Row name="練什麼" text={drills.length ? drills.map((d) => d.name).join("、") : written ? "只寫了要注意什麼" : "還沒寫"} right={drills.length ? `${drills.length} 項` : ""} stamp={drills.length ? stampText(whoDid([`drills@${date}`]), today) : null} onClick={() => go("drills")} />
       <Row name="分隊和站位" text={teams.length ? `${teams.map((t, i) => `${squadName(i)} ${t.ids.length} 人`).join("，")}${others.map(([l, n]) => `，${l} ${n} 人`).join("")}${empty ? "，還缺人" : ""}` : "還沒分隊"} right={teams.length ? `${teams.length} 隊` : ""} stamp={teams.length ? stampText(whoDid([1, 2, 3].map((n) => `squad${n}@${date}`).concat(date)), today) : null} onClick={() => go("squads")} />
       <Row name="記顆數" text={counted.length ? counted.map(([l, n]) => `${l} ${n} 人`).join("，") : "練完再記發球和接發"} right="" onClick={() => go("tally")} />
       {manage && (main ? <button onClick={() => go(main[0])} style={{ ...act, marginTop: 18 }}>{main[1]}</button>
         : <Publish key={date} practice={practice} roster={team.roster} date={date} me={me} onPractice={onPractice} onManagers={() => onPractice((p) => showManagers(p, date, by))} />)}
+      {manage && sent && <button onClick={() => go("squads")} style={{ ...act, marginTop: 14 }}>練到最後：分隊和站位</button>}
       <div className="flex flex-wrap" style={{ columnGap: 20, marginTop: 6 }}>
         {manage && <button onClick={() => go("plan")} style={link}>改練習日</button>}
         {manage && !game && <button onClick={onGames} style={link}>新增下一場比賽</button>}

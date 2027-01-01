@@ -14,7 +14,7 @@ let host;
 const button = (text) => [...host.querySelectorAll("button")].find((b) => b.textContent.trim() === text);
 const click = (text) => act(async () => { button(text).click(); });
 const starts = (text) => act(async () => { [...host.querySelectorAll("button")].find((b) => b.textContent.startsWith(text)).click(); });
-const openLineup = async () => { await starts("4-2 兩邊"); await starts("看六輪站位"); await starts("排人"); await starts("其他設定"); };
+const openLineup = async () => { await starts("4-2 兩邊"); await starts("其他設定"); };
 const type = (sel, value) => act(async () => {
   const el = host.querySelector(sel);
   Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value").set.call(el, value);

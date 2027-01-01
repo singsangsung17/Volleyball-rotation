@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { C, MODE_LABEL, MODE_TURN } from "../../foundation/constants.js";
-import { arrange, fitOf, goalOf, holdTeams, isArranged, keepTeams, placeAt, rowsOf, secondTeam, setGoal, swapPeople } from "../../domain/practice/arrange.js";
+import { C, MODE_TURN } from "../../foundation/constants.js";
+import { arrange, changeMode, fitOf, goalOf, holdTeams, isArranged, keepTeams, placeAt, secondTeam, setGoal, swapPeople, turnSquad } from "../../domain/practice/arrange.js";
 import { dayOf, publish, pubState, squadName, squadsOn } from "../../domain/practice/squads.js";
 import { helpText, isWaiting, jobTrouble, setJob, spotsOf, whatText } from "../../domain/practice/jobs.js";
+import { CourtBox, CourtTools, ModeSelect } from "../components/CourtBox.jsx";
 import { ACCENT, act, btn, card, field, hint, link, note as small, plainBtn, SOFT, sub } from "../theme.js";
 
 const FULL = 6;
@@ -34,6 +35,7 @@ export function SquadPanel({ practice: stored, roster, date, lineup, manage, lev
   const off = [...new Set([...teams.flatMap((t) => t.ids.filter((id) => !seated.includes(id))), ...record.filter(isWaiting).map((r) => r.id), ...Object.keys(jobs)])];
   const waiting = off.filter((id) => !jobs[id]);
   const picked = [...seated, ...off].includes(sel) ? sel : null;
+  const gap = sel && sel.z !== undefined ? sel : null;
   const away = teams.flatMap((t) => t.away);
   const gaps = teams.some((t) => t.lineup.court.some((id) => !id));
   const people = seated.length + off.length;
@@ -42,20 +44,20 @@ export function SquadPanel({ practice: stored, roster, date, lineup, manage, lev
   const save = (fn) => { onPractice((p) => fn(hold(p))); setSel(null); };
   const edit = (ids, fn) => save((p) => ids.reduce((q, id) => setJob(q, date, id, null), keepTeams(p, date, fn(dayOf(p, date).teams), goal)));
   const tap = (id) => {
+    if (gap) { edit([id].filter((x) => off.includes(x)), (ts) => placeAt(ts, id, gap.i, gap.z)); return; }
     if (!picked || (off.includes(picked) && off.includes(id)) || picked === id) { setSel(picked === id ? null : id); return; }
     edit([id, picked].filter((x) => off.includes(x)), (ts) => swapPeople(ts, picked, id));
   };
-  const person = (id, tag) => {
+  const person = (id) => {
     const bad = jobs[id] && jobTrouble(jobs[id].x, teams, nameOf);
     return (
       <button key={id} disabled={!manage} aria-pressed={picked === id} onClick={() => tap(id)} style={{ ...plain, ...(picked === id ? { background: SOFT, fontWeight: 700 } : {}) }}>
-        {nameOf(id)}{(tag || jobs[id]) && <span style={{ ...grey, ...(tag ? { marginLeft: 6 } : { display: "block" }), ...(bad ? { color: C.red } : {}) }}>{bad ? "要重選" : tag || jobs[id].tag}</span>}
+        {nameOf(id)}{jobs[id] && <span style={{ ...grey, display: "block", ...(bad ? { color: C.red } : {}) }}>{bad ? "要重選" : jobs[id].tag}</span>}
       </button>
     );
   };
-  const cell = (i, spot) => ({ id, z }) => (id ? person(id, goal === "fun" ? spot : "") : (
-    <button key={`gap${z}`} disabled={!manage || !picked} aria-label={`${squadName(i)}${spot}空位`} onClick={() => edit([picked], (ts) => placeAt(ts, picked, i, z))} style={{ ...plain, fontSize: 16, color: picked ? ACCENT : z === "libero" ? C.muted : C.red }}>{picked ? "放這裡" : z === "libero" ? "沒有" : "缺人"}</button>
-  ));
+  const shape = (fn) => save((p) => keepTeams(p, date, fn(dayOf(p, date).teams), goal));
+  const open = (i, k) => { onPractice(hold); onLineup(i, k); };
   const job = picked && jobs[picked];
   const assist = () => (teams.length === 1 ? save((p) => setJob(p, date, picked, { do: "form", team: 0 })) : toJob("form"));
   const toJob = (kind) => { onPractice(hold); onJob(kind, [picked]); };
@@ -68,25 +70,19 @@ export function SquadPanel({ practice: stored, roster, date, lineup, manage, lev
             style={{ ...plain, margin: 0, padding: "4px 0", fontSize: 24, borderRadius: 0, borderBottom: `3px solid ${goal === k ? ACCENT : "transparent"}`, ...(goal === k ? { fontWeight: 700 } : { color: C.muted }) }}>{l}</button>
         ))}
       </div>
-      <div style={goal === "fun" ? { display: "grid", gridTemplateColumns: `repeat(${teams.length}, minmax(0, 1fr))`, gap: 12 } : {}}>
-        {teams.map((t, i) => (
-          <div key={i} role="group" aria-label={squadName(i)}>
-            {teams.length > 1 && <div style={{ ...grey, fontSize: 16, marginTop: i && goal === "game" ? 14 : 4 }}>{squadName(i)}</div>}
-            {rowsOf(t).map(({ spot, cells }) => (goal === "fun" ? (
-              <div key={spot} style={{ display: "grid", justifyItems: "start", gap: 2 }}>{cells.filter((c) => c.id || c.z !== "libero").map(cell(i, spot))}</div>
-            ) : (
-              <div key={spot} style={{ display: "grid", gridTemplateColumns: spot ? "68px 1fr 1fr" : "1fr 1fr 1fr", alignItems: "center", justifyItems: "start", padding: "5px 0", maxWidth: 360 }}>
-                {spot && <span style={{ ...grey, fontSize: 17 }}>{spot}</span>}{cells.map(cell(i, spot))}
-              </div>
-            )))}
-            {t.note && <div style={small}>提醒：{t.note}</div>}
-            <button onClick={() => { onPractice(hold); onLineup(i); }} disabled={!manage} aria-label={`${squadName(i)}看站位`} style={{ ...link, minHeight: 44, lineHeight: 1.35 }}>{MODE_LABEL[t.lineup.mode] || "還沒選陣形"}，看站位</button>
-            {stampOf(i) && <div style={{ color: C.muted, fontSize: 12 }}>{stampOf(i)}</div>}
-          </div>
-        ))}
-      </div>
+      {teams.map((t, i) => (
+        <div key={i} role="group" aria-label={squadName(i)} style={i ? { borderTop: `1px solid ${C.edge}`, marginTop: 10, paddingTop: 12 } : {}}>
+          {teams.length > 1 && <b style={{ display: "block", fontSize: 18 }}>{squadName(i)}</b>}
+          <ModeSelect mode={t.lineup.mode} disabled={!manage} onMode={(k) => shape((ts) => changeMode(ts, i, k, roster, levelOf))} />
+          <CourtBox lineup={t.lineup} nameOf={nameOf} picked={picked} gap={gap && gap.i === i ? gap.z : null}
+            onTap={manage ? tap : null} onGap={manage ? (z) => (picked ? edit([picked].filter((x) => off.includes(x)), (ts) => placeAt(ts, picked, i, z)) : setSel(gap && gap.i === i && gap.z === z ? null : { i, z })) : null} />
+          {manage && <CourtTools lineup={t.lineup} onTurn={() => shape((ts) => turnSquad(ts, i))} onSwap={(a, b) => shape((ts) => swapPeople(ts, a, b))} onSheet={() => open(i, "sheet")} onMore={() => open(i, "setup")} />}
+          {t.note && <div style={small}>提醒：{t.note}</div>}
+          {stampOf(i) && <div style={{ color: C.muted, fontSize: 12 }}>{stampOf(i)}</div>}
+        </div>
+      ))}
       {turns && <div style={small}>{roster.some((e) => fitOf(e, "舉球") >= 1) ? "會舉球的不到兩個人，先排輪舉。" : "還不知道誰會舉球，先排輪舉。到「球員」點人，勾會打的位置，就會照位置排。"}</div>}
-      {away.length > 0 && <div role="alert" style={{ color: C.red, fontSize: 15, fontWeight: 700 }}>{away.map(nameOf).join("、")}請假了。點要補的人，再點「放這裡」。</div>}
+      {away.length > 0 && <div role="alert" style={{ color: C.red, fontSize: 15, fontWeight: 700 }}>{away.map(nameOf).join("、")}請假了。點「缺人」，再點要補的人。</div>}
       {manage && saved && (gaps || away.length > 0) && waiting.length > 0 && <button onClick={() => save((p) => keepTeams(p, date, arrange(p, roster, date, lineup, goal, levelOf), goal))} style={quick}>重新排一次</button>}
       {off.length > 0 && (
         <div role="group" aria-label="還沒上場" style={{ borderTop: `1px solid ${C.edge}`, marginTop: 12, paddingTop: 8 }}>
@@ -99,7 +95,7 @@ export function SquadPanel({ practice: stored, roster, date, lineup, manage, lev
       )}
       {manage && goal === "game" && teams.length > 1 && !picked && <button onClick={() => save((p) => keepTeams(p, date, dayOf(p, date).teams.slice(0, -1), goal))} style={link}>不要第 {teams.length} 隊了</button>}
       {manage && (
-        <div role="group" aria-label="下一步" style={{ position: "sticky", bottom: "calc(66px + env(safe-area-inset-bottom))", zIndex: 30, background: picked ? "#F3F6F9" : C.panel, borderTop: picked ? `1px solid ${C.edge}` : "none", margin: "14px -16px -16px", padding: picked ? "12px 16px" : "8px 16px 16px", borderRadius: "0 0 14px 14px" }}>
+        <div role="group" aria-label="下一步" style={{ position: sel ? "sticky" : "static", bottom: "calc(66px + env(safe-area-inset-bottom))", zIndex: 30, background: sel ? "#F3F6F9" : C.panel, borderTop: sel ? `1px solid ${C.edge}` : "none", margin: "14px -16px -16px", padding: sel ? "12px 16px" : "8px 16px 16px", borderRadius: "0 0 14px 14px" }}>
           {picked ? (
             <>
               {job && <div style={{ fontSize: 16 }}>{nameOf(picked)}：{jobTrouble(job.x, teams, nameOf) || job.text}</div>}
@@ -113,7 +109,7 @@ export function SquadPanel({ practice: stored, roster, date, lineup, manage, lev
                 </div>
               )}
             </>
-          ) : (
+          ) : gap ? <div style={{ fontSize: 17 }}>點一個名字，就排進這一格。</div> : (
             <button disabled={state === "same"} onClick={() => { save((p) => publish(p, roster, date)); onSent(); }} style={{ ...act, opacity: state === "same" ? 0.5 : 1 }}>{state === "same" ? "發給大家了" : state === "changed" ? "再發一次給大家" : "發給大家"}</button>
           )}
         </div>

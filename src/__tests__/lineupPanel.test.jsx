@@ -15,7 +15,7 @@ const see = (t) => { now = t; };
 function Box({ start, ...rest }) {
   const [t, setT] = useState(start);
   useEffect(() => see(t), [t]);
-  return <LineupPanel team={t} onTeam={setT} onMode={() => {}} onSee={() => {}} onPlayers={() => {}} {...rest} />;
+  return <LineupPanel team={t} onTeam={setT} onMode={() => {}} onSheet={() => {}} onMore={() => {}} onPlayers={() => {}} {...rest} />;
 }
 const press = (name) => fireEvent.click(screen.getByRole("button", { name }));
 const seated = () => [...now.court].filter(Boolean).sort();
