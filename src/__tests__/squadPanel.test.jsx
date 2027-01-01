@@ -27,13 +27,13 @@ describe("分隊只有一個畫面", () => {
     expect(seats("第 1 隊").sort()).toEqual(["小安", "小晴", "小琪", "小葵", "小雨", "小恩", "小柔"].sort());
     expect(seats("還沒上場")).toEqual(["小沐", "小荷", "小栗", "小芸", "小寧", "小夏"]);
     expect(now.days[D]).toBe(undefined);
-    press("發給大家");
+    press("發給大家"); press("不寫，直接發給大家");
     expect(now.pubs[D].teams[0].ids).toHaveLength(7);
     expect(screen.getByRole("button", { name: "發給大家了" }).disabled).toBe(true);
   });
   it("點兩個名字就對調，發過的要再發一次", () => {
     render(<Box />);
-    press("發給大家");
+    press("發給大家"); press("不寫，直接發給大家");
     press("小荷");
     press("小葵");
     expect(seats("第 1 隊")).toContain("小荷");
@@ -64,7 +64,7 @@ describe("分隊只有一個畫面", () => {
   });
   it("排好才請假：空出來，點一個人補上去", () => {
     render(<Box />);
-    press("發給大家");
+    press("發給大家"); press("不寫，直接發給大家");
     const p = setLeave(now, "小琪", D, { id: "m" });
     cleanup();
     render(<Box start={p} />);

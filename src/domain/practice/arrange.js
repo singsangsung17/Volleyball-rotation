@@ -253,12 +253,17 @@ export const secondTeam = (roster, teams, off, levelOf, scoreOf = () => 0, value
   return makeTeam(byPower(people, levelOf), planFor(people, base.mode).mode, false, levelOf, base, teams[0].note, scoreOf, valueOf);
 };
 
+const lackText = (lack) => [...new Set(lack.map((x) => (x === LEARN ? "舉球" : x)))]
+  .map((pos) => `${lack.filter((x) => (x === LEARN ? "舉球" : x) === pos).length} 個${pos}`).join("、");
+export const secondSay = (people, usual, lineup) => {
+  const { mode, lack } = planFor(people, usual);
+  return lineup.mode === mode && mode !== usual && lack.length ? `這幾個人打 ${MODE_LABEL[usual]}少 ${lackText(lack)}，先排${mode === MODE_TURN ? "" : " "}${MODE_LABEL[mode]}。` : null;
+};
+
 const QUICK = [LEFT, "中砲(雙)", "砲中背(雙)", "單舉"];
 const ENOUGH = 30;
 const SHAKY = 0.3;
 const STEADY = 0.15;
-const lackText = (lack) => [...new Set(lack.map((x) => (x === LEARN ? "舉球" : x)))]
-  .map((pos) => `${lack.filter((x) => (x === LEARN ? "舉球" : x) === pos).length} 個${pos}`).join("、");
 export const adviceOf = ({ people, usual, mode, lack }, lineup, missOf) => {
   const name = (m) => MODE_LABEL[m];
   if (lineup.mode === mode && usual !== mode) {

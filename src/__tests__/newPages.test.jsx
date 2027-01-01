@@ -143,15 +143,19 @@ describe("看人、看項目、看位置", () => {
     expect(items).toEqual(["發球", "接發球", "攻擊", "舉球", "比賽穩定度", "防守", "觀念與跑位", "處理球", "後排攻擊", "攔網", "腳步"]);
     press("接發球");
     const rows = () => [...screen.getByRole("list").children].map((x) => x.textContent);
-    expect(rows().slice(0, 2)).toEqual(["1乙100%（1／1）・PR 83強", "2丙0%（0／1）・PR 33普通"]);
-    expect(rows()[3]).toContain("還沒有比賽數據");
+    expect(rows()).toEqual(["1乙100%", "2丙0%", "2丁0%"]);
+    expect(screen.getByText(/^其他 \d+ 個人還沒有比賽數據。$/)).toBeTruthy();
+    press("怎麼算強和弱");
+    expect(document.body.textContent).toContain("現在只有 3 個人，所以先不標");
     expect(screen.queryByRole("button", { name: "強" })).toBe(null);
     press("攔網");
-    expect(screen.getByText("這一項還沒有算法，先當作不確定。")).toBeTruthy();
+    expect(screen.getByText("這一項還沒有算法，之後再放。")).toBeTruthy();
     press("看位置");
     press(/^自由/);
     expect(rowNames()[0]).toBe("乙");
-    expect(screen.getByText(/接發球還有 1 個人沒有比賽數據/)).toBeTruthy();
+    expect(screen.getByRole("table").textContent).toContain("100%");
+    expect(screen.getByRole("table").textContent).toContain("沒資料");
+    expect(screen.getByText(/還沒有資料，先不放。/)).toBeTruthy();
   });
 
   it("改名字，不能重複，以前的比賽結果也跟著改", async () => {

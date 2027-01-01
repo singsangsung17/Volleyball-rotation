@@ -1,16 +1,27 @@
 import { useState } from "react";
 import { C } from "../../foundation/constants.js";
-import { adviceOf, arrange, changeMode, goalOf, holdTeams, isArranged, keepTeams, placeAt, planOn, secondTeam, setGoal, swapPeople, turnSquad } from "../../domain/practice/arrange.js";
-import { dayOf, publish, pubState, squadName, squadsOn } from "../../domain/practice/squads.js";
+import { adviceOf, arrange, changeMode, goalOf, holdTeams, isArranged, keepTeams, placeAt, planOn, secondSay, secondTeam, setGoal, swapPeople, turnSquad } from "../../domain/practice/arrange.js";
+import { dayOf, drillsOf, publish, pubState, sameNote, squadName, squadsOn } from "../../domain/practice/squads.js";
 import { helpText, isWaiting, jobTrouble, setJob, spotsOf, whatText } from "../../domain/practice/jobs.js";
 import { reasonOf } from "../../domain/practice/reason.js";
 import { byFit, canFill, canPlay, tagOf } from "../../domain/practice/positions.js";
 import { roleOfSeat } from "../../domain/team/seats.js";
 import { CourtBox, CourtTools, ModeSelect } from "../components/CourtBox.jsx";
 import { DragArea } from "../components/DragArea.jsx";
-import { ACCENT, act, btn, card, field, GRAB, held, hint, link, note as small, plainBtn, SOFT, sub, target } from "../theme.js";
+import { SendButton } from "../components/SendButton.jsx";
+import { ACCENT, btn, card, field, GRAB, held, hint, link, note as small, plainBtn, SOFT, sub, target } from "../theme.js";
 
 const FULL = 6;
+const Why = ({ lines }) => {
+  const [open, setOpen] = useState(false);
+  const list = lines.filter(Boolean);
+  return list.length > 0 && (
+    <div>
+      <button aria-expanded={open} onClick={() => setOpen(!open)} style={{ ...link, minHeight: 44 }}>為什麼這樣排</button>
+      {open && list.map((x) => <div key={x} style={small}>{x}</div>)}
+    </div>
+  );
+};
 const NO_SERVING = { scoreOf: () => 0, sayOf: () => null };
 const GOALS = [["game", "練比賽"], ["fun", "打開心"]];
 const plain = { border: "none", background: "none", fontFamily: "inherit", color: C.ink, cursor: "pointer", minHeight: 44, padding: "4px 8px", margin: "0 -8px", borderRadius: 8, textAlign: "left", fontSize: 20, lineHeight: 1.25 };
@@ -20,7 +31,7 @@ const lookOf = (id, drag) => (!drag ? {} : drag.key === `id:${id}` ? held : drag
 const idIn = (key) => (key.startsWith("id:") ? key.slice(3) : null);
 const quick = { ...link, fontSize: 16, fontWeight: 700, minHeight: 44 };
 
-export function SquadPanel({ practice: stored, roster, date, lineup, manage, levelOf = () => 0, serving = NO_SERVING, values = null, missOf = () => ({ part: 0, total: 0 }), onPractice, onLineup, onJob = () => {}, onSent = () => {}, stampOf = () => null, newsOf = () => "" }) {
+export function SquadPanel({ practice: stored, roster, date, lineup, manage, levelOf = () => 0, serving = NO_SERVING, values = null, missOf = () => ({ part: 0, total: 0 }), onPractice, onLineup, onJob = () => {}, onSent = () => {}, onDrills = () => {}, stampOf = () => null, newsOf = () => "" }) {
   const [sel, setSel] = useState(null);
   const [more, setMore] = useState([]);
   const { scoreOf, sayOf } = serving;
@@ -61,6 +72,8 @@ export function SquadPanel({ practice: stored, roster, date, lineup, manage, lev
   const advice = manage && goal === "game" && teams[0] ? adviceOf(planOn(practice, roster, date, lineup), teams[0].lineup, missOf) : null;
   const opener = ({ court }) => (manage && court[0] && sayOf(court[0]) && court.every((id) => !id || scoreOf(id) <= scoreOf(court[0])) ? `${nameOf(court[0])}先發球：${sayOf(court[0])}。` : null);
   const reason = manage && goal === "game" && values && teams[0] ? reasonOf(teams[0], [...off, ...teams.slice(1).flatMap((t) => seated.filter((id) => t.ids.includes(id)))].map(who), roster, values) : null;
+  const together = sameNote(teams);
+  const sayOfMode = (t) => (manage && goal === "game" ? secondSay([...t.ids.filter((id) => seated.includes(id)), ...waiting].map(who), teams[0].lineup.mode, t.lineup) : null);
   const state = saved ? pubState(practice, roster, date) : "none";
   const save = (fn) => { onPractice((p) => fn(hold(p))); setSel(null); setMore([]); };
   const edit = (ids, fn) => save((p) => ids.reduce((q, id) => setJob(q, date, id, null), keepTeams(p, date, fn(dayOf(p, date).teams), goal)));
@@ -108,17 +121,17 @@ export function SquadPanel({ practice: stored, roster, date, lineup, manage, lev
         <div key={i} role="group" aria-label={squadName(i)} style={i ? { borderTop: `1px solid ${C.edge}`, marginTop: 10, paddingTop: 12 } : {}}>
           {teams.length > 1 && <b style={{ display: "block", fontSize: 18 }}>{squadName(i)}</b>}
           <ModeSelect mode={t.lineup.mode} disabled={!manage} onMode={(k) => shape((ts) => changeMode(ts, i, k, roster, levelOf, scoreOf, goal === "game" ? valueOf : null))} />
-          {i === 0 && advice && <div role="note" style={{ ...small, margin: "-4px 0 10px" }}>{advice}</div>}
-          <CourtBox lineup={t.lineup} nameOf={nameOf} picked={picked} gap={gap && gap.i === i ? gap.z : null} keyOf={manage ? keyOf(i) : null} drag={drag}
+          {(i === 0 ? advice : sayOfMode(t)) && <div role="note" style={{ ...small, margin: "-4px 0 10px" }}>{i === 0 ? advice : sayOfMode(t)}</div>}
+          <CourtBox lineup={t.lineup} nameOf={nameOf} picked={picked} gap={gap && gap.i === i ? gap.z : null} keyOf={manage ? keyOf(i) : null} drag={drag} tagFor={(id) => tagOf(who(id))}
             onTap={manage ? tap : null} onGap={manage ? (z) => (picked ? edit([picked].filter((x) => off.includes(x)), (ts) => placeAt(ts, picked, i, z)) : setSel(gap && gap.i === i && gap.z === z ? null : { i, z })) : null} />
           {i === 0 && manage && <div style={small}>按住名字拖到另一格，兩個人就交換。</div>}
-          {i === 0 && reason && <div style={small}>{reason}</div>}
-          {opener(t.lineup) && <div style={small}>{opener(t.lineup)}</div>}
+          <Why lines={[i === 0 && reason, opener(t.lineup)]} />
           {manage && <CourtTools lineup={t.lineup} onTurn={() => shape((ts) => turnSquad(ts, i))} onSwap={(a, b) => shape((ts) => swapPeople(ts, a, b))} onSheet={() => open(i, "sheet")} onMore={() => open(i, "setup")} news={saved ? newsOf(t.lineup, i) : ""} onNews={() => open(i, "moves")} />}
-          {t.note && <div style={small}>提醒：{t.note}</div>}
+          {t.note && !together && <div style={small}>提醒：{t.note}</div>}
           {stampOf(i) && <div style={{ color: C.muted, fontSize: 12 }}>{stampOf(i)}</div>}
         </div>
       ))}
+      {together && <div style={{ ...small, borderTop: `1px solid ${C.edge}`, marginTop: 10, paddingTop: 10 }}>每一隊的提醒：{together}</div>}
       {away.length > 0 && <div role="alert" style={{ color: C.red, fontSize: 15, fontWeight: 700 }}>{away.map(nameOf).join("、")}請假了。點「缺人」，再點要補的人。</div>}
       {manage && saved && (gaps || away.length > 0) && waiting.length > 0 && <button onClick={() => save((p) => keepTeams(p, date, arrange(p, roster, date, lineup, goal, levelOf, scoreOf, valueOf), goal))} style={quick}>重新排一次</button>}
       {off.length > 0 && (
@@ -148,7 +161,7 @@ export function SquadPanel({ practice: stored, roster, date, lineup, manage, lev
               )}
             </>
           ) : gap ? <div style={{ fontSize: 17 }}>點一個名字，就排進這一格。</div> : (
-            <button disabled={state === "same"} onClick={() => { save((p) => publish(p, roster, date)); onSent(); }} style={{ ...act, opacity: state === "same" ? 0.5 : 1 }}>{state === "same" ? "發給大家了" : state === "changed" ? "再發一次給大家" : "發給大家"}</button>
+            <SendButton done={state === "same"} ask={!practice.pubs[date] && !drillsOf(practice, date).length} onDrills={() => { onPractice(hold); onDrills(); }} onSend={() => { save((p) => publish(p, roster, date)); onSent(); }}>{state === "same" ? "發給大家了" : state === "changed" ? "再發一次給大家" : "發給大家"}</SendButton>
           )}
         </div>
       )}
