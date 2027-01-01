@@ -110,9 +110,10 @@ export const valuesOf = (roster, sets, workOf = noWork) => {
   };
   const blank = { ace: team.ace, err: team.err, brk: team.brk, good: 0, miss: 0, attack: 0, gift: 0, setting: 0 };
   return {
-    partsOf,
+    odds, partsOf,
     chanceOf: (seats) => chanceOf(seats, (id) => (by[id] ? by[id].rate : blank), odds),
     valueOf: (id, pos) => Object.values(partsOf(id, pos)).reduce((n, v) => n + v, 0),
+    ballsOf: (id) => (by[id] ? by[id].court : 0),
     seen: (id) => !!by[id] && by[id].court > 0,
   };
 };

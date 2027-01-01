@@ -81,7 +81,7 @@ function Publish({ practice, roster, date, me, onPractice, onManagers }) {
 
 const TITLES = { who: "誰會來", drills: "練什麼", squads: "分隊和站位", tally: "記顆數" };
 
-export function PracticePage({ team, games, me, start = null, at = null, lineup, levelOf, serving, values, missOf, onPractice, onGames, onLineup, onOpen, onRecord = () => {}, onTally, onBalls, onAnalysis, whoDid = () => null, newsOf }) {
+export function PracticePage({ team, games, me, start = null, at = null, lineup, levelOf, serving, values, missOf, worth = null, onPractice, onGames, onLineup, onOpen, onRecord = () => {}, onTally, onBalls, onAnalysis, whoDid = () => null, newsOf }) {
   const [today] = useState(() => dateOf());
   const practice = practiceOf(team);
   const { plan } = practice;
@@ -163,7 +163,7 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
       <div style={flat}>
         <BackHead text={`${dayText(date)}${TITLES[view]}`} onBack={() => { if (view === "squads" && manage && people.length && !isArranged(practice, date)) onPractice((p) => holdTeams(p, team.roster, date, lineup, levelOf, serving && serving.scoreOf, values)); go(null); }} />
         {view === "who" && <WhoComes practice={practice} people={people} date={date} lineup={lineup} manage={manage} mayFlip={(id) => manage || me.playerId === id} onLeave={onLeave} />}
-        {view === "drills" && <Drills practice={practice} people={people.filter((e) => !leaveOf(practice, e.id, date))} date={date} manage={manage} onPractice={onPractice} />}
+        {view === "drills" && <Drills worth={worth} practice={practice} people={people.filter((e) => !leaveOf(practice, e.id, date))} date={date} manage={manage} onPractice={onPractice} />}
         {view === "squads" && <SquadPanel key={date} newsOf={newsOf} practice={practice} roster={team.roster} date={date} lineup={lineup} levelOf={levelOf} serving={serving} values={values} missOf={missOf} manage={manage} stampOf={(i) => stampText(whoDid([`squad${i + 1}@${date}`]), today)} onPractice={onPractice} onSent={() => go(null)} onLineup={(i, k) => onLineup(date, i, k)} onJob={(kind, ids) => { setFrom(window.scrollY); setJobAt({ kind, ids }); window.scrollTo(0, 0); }} />}
         {view === "tally" && <TallyForm people={roster} date={date} manage={manage} onTally={onTally} onBalls={onBalls} onSee={onAnalysis} />}
         {manage && date >= today && view === "who" && <button onClick={() => go("drills")} style={{ ...act, marginTop: 24 }}>下一步：練什麼</button>}

@@ -4,13 +4,13 @@ import { LATELY, TALLY_ITEMS, tallyTrend } from "../../domain/practice/tally.js"
 import { receiveOf, serveOf } from "../../domain/match/skill.js";
 import { dayText } from "../../domain/practice/practice.js";
 import { Spark } from "../components/Spark.jsx";
-import { TrendPanel } from "./TrendPanel.jsx";
+import { GameAnalysis } from "./GameAnalysis.jsx";
 import { act, btn, choose, flat, note } from "../theme.js";
 
 const inGame = { serve: ["發球成功率", (id, sets) => serveOf(id, sets).ok], receive: ["接發到位率", (id, sets) => receiveOf(id, sets).good] };
 
-export function AnalysisPage({ roster, sets, games, all, onRecord }) {
-  const [view, setView] = useState("practice");
+export function AnalysisPage({ roster, sets, games, all, mode, values, next, onDrill, onSee, onRecord, start = "game" }) {
+  const [view, setView] = useState(start);
   const [key, setKey] = useState("serve");
   const [open, setOpen] = useState(null);
   const [, label, good] = TALLY_ITEMS.find(([k]) => k === key);
@@ -19,10 +19,10 @@ export function AnalysisPage({ roster, sets, games, all, onRecord }) {
   const [name, calc] = inGame[key];
   const tabs = (
     <div role="group" aria-label="看什麼變化" className="flex" style={{ gap: 6, marginBottom: 12 }}>
-      {[["practice", "練習的變化"], ["game", "全隊比賽趨勢"]].map(([k, l]) => <button key={k} aria-pressed={view === k} onClick={() => setView(k)} style={{ ...choose(view === k), flex: 1, minHeight: 46, fontSize: 16 }}>{l}</button>)}
+      {[["game", "從比賽看"], ["practice", "練習的變化"]].map(([k, l]) => <button key={k} aria-pressed={view === k} onClick={() => setView(k)} style={{ ...choose(view === k), flex: 1, minHeight: 46, fontSize: 16 }}>{l}</button>)}
     </div>
   );
-  if (view === "game") return <>{tabs}<TrendPanel sets={all} games={games} heading="全隊比賽趨勢" /></>;
+  if (view === "game") return <>{tabs}<GameAnalysis roster={people} all={all} games={games} mode={mode} values={values} next={next} onDrill={onDrill} onSee={onSee} /></>;
   return (<>
     {tabs}
     <div style={flat}>
