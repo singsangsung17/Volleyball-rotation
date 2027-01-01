@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { SquadPanel } from "../ui/pages/SquadPanel.jsx";
 import { arrange, changeMode, firstLineup } from "../domain/practice/arrange.js";
 import { practiceOf } from "../domain/practice/practice.js";
@@ -106,10 +106,12 @@ describe("排人的原因", () => {
     const practice = { ...practiceOf({}), days: { [D]: { teams: go(people, values), record: {}, goal: "game" } } };
     const show = (manage) => render(<SquadPanel practice={practice} roster={people} date={D} lineup={{ court: [] }} manage={manage} values={values} onPractice={() => {}} onLineup={() => {}} />);
     show(true);
+    expect(screen.queryByText(/大砲先上x3/)).toBe(null);
+    fireEvent.click(screen.getByRole("button", { name: "為什麼這樣排" }));
     expect(screen.getByText(/大砲先上x3/)).toBeTruthy();
     cleanup();
     show(false);
-    expect(screen.queryByText(/先上/)).toBe(null);
+    expect(screen.queryByText(/先上|為什麼這樣排/)).toBe(null);
     expect(JSON.stringify(publish(practice, people, D).pubs)).not.toMatch(/先上|比賽資料/);
   });
 });

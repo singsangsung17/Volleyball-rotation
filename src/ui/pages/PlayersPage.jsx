@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { C } from "../../foundation/constants.js";
-import { levelsOf } from "../../domain/match/rating.js";
+import { FEW, levelsOf } from "../../domain/match/rating.js";
 import { ROSTER_LIMIT, splitNames } from "../../domain/team/team.js";
 import { learnsOf, playsOf } from "../../domain/practice/positions.js";
 import { btn, tint, card, field, title, hint, pick } from "../theme.js";
@@ -27,7 +27,7 @@ export function PlayersPage({ roster, sets, games, keepWhy, locked = false, seeO
   const [view, setView] = useState("person");
   const [who, setWho] = useState(null);
   const [item, setItem] = useState("srv");
-  const levelOf = levelsOf(roster, sets);
+  const levelOf = levelsOf(roster, sets, 0, FEW);
   const full = roster.length >= ROSTER_LIMIT;
   const [added, setAdded] = useState(null);
   const addNames = () => {
@@ -103,7 +103,7 @@ export function PlayersPage({ roster, sets, games, keepWhy, locked = false, seeO
                 onPatch={onPatch} onRemove={onRemove} onItem={seeOnly ? null : openItem} />
             </>)}
             {view === "ability" && <AbilityView roster={roster} sets={sets} item={item} setItem={setItem} onPerson={openPerson} />}
-            {view === "position" && <PositionView roster={roster} levelOf={levelOf} onItem={openItem} onPerson={openPerson} />}
+            {view === "position" && <PositionView roster={roster} sets={sets} levelOf={levelOf} onPerson={openPerson} />}
           </>
         )}
       </div>

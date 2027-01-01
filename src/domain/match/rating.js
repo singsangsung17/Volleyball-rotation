@@ -2,7 +2,8 @@ import { serveOf, receiveOf, spikeRateOf, settingOf, steadyRank } from "./skill.
 
 export const STRONG_PR = 80;
 export const WEAK_PR = 20;
-const share = (r) => (r.total ? { score: r.part / r.total, n: r.total, text: `${r.pct}%（${r.part}／${r.total}）` } : null);
+export const FEW = 5;
+const share = (r) => (r.total ? { score: r.part / r.total, n: r.total, short: `${r.pct}%`, text: `${r.pct}%（${r.part}／${r.total}）` } : null);
 
 export const RATED = {
   srv: { by: "有效發球率", of: (id, sets) => share(serveOf(id, sets).good) },
@@ -13,7 +14,7 @@ export const RATED = {
 };
 
 const scoresOf = (k, roster, sets) => {
-  if (k === "std") return steadyRank(roster, sets).map((x) => ({ id: x.id, score: -x.gift, text: `能改 ${x.gift} 顆` }));
+  if (k === "std") return steadyRank(roster, sets).map((x) => ({ id: x.id, score: -x.gift, short: `${x.gift} 顆`, text: `能改 ${x.gift} 顆` }));
   return roster.map((e) => ({ id: e.id, ...RATED[k].of(e.id, sets) })).filter((x) => x.score !== undefined);
 };
 
@@ -28,8 +29,12 @@ export const rankItem = (k, roster, sets) => {
   }).sort((a, b) => a.rank - b.rank);
 };
 
-export const levelsOf = (roster, sets, least = 0) => {
+export const levelsOf = (roster, sets, least = 0, people = 1) => {
   const out = {};
-  Object.keys(RATED).forEach((k) => rankItem(k, roster, sets).filter((x) => x.n === undefined || x.n >= least).forEach((x) => { (out[x.id] = out[x.id] || {})[k] = x.level; }));
+  Object.keys(RATED).forEach((k) => {
+    const list = rankItem(k, roster, sets);
+    if (list.length < people) return;
+    list.filter((x) => x.n === undefined || x.n >= least).forEach((x) => { (out[x.id] = out[x.id] || {})[k] = x.level; });
+  });
   return (id, k) => (out[id] && out[id][k]) || 0;
 };

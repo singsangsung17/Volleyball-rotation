@@ -1,6 +1,6 @@
 import { C } from "../../foundation/constants.js";
 import { ABILITIES, abilityOf } from "../../domain/team/ability.js";
-import { RATED, rankItem, STRONG_PR, WEAK_PR } from "../../domain/match/rating.js";
+import { FEW, RATED, rankItem, STRONG_PR, WEAK_PR } from "../../domain/match/rating.js";
 import { serveOf, receiveOf, spikeOf, spikeRateOf, settingOf, steadyRank } from "../../domain/match/skill.js";
 import { btn, title, hint, pick } from "../theme.js";
 import { Level } from "../components/Level.jsx";
@@ -43,7 +43,8 @@ function Lines({ label, list, nameOf, tail }) {
 
 export function PersonSkills({ e, roster, sets, levelOf, alone = false, onPatch, onItem }) {
   const nameOf = (id) => (roster.find((x) => x.id === id) || {}).name || "已刪除的球員";
-  const level = (k) => (alone ? null : !onItem ? <Level v={levelOf(e.id, k)} /> : (
+  const few = (k) => !!RATED[k] && rankItem(k, roster, sets).length < FEW;
+  const level = (k) => (alone || few(k) ? null : !onItem ? <Level v={levelOf(e.id, k)} /> : (
     <button onClick={() => onItem(k)} aria-label={`看${abilityOf(k).name}排名`} style={{ ...btn, border: "none", background: "none", padding: 0 }}>
       <Level v={levelOf(e.id, k)} />
     </button>
@@ -95,11 +96,11 @@ export function PersonSkills({ e, roster, sets, levelOf, alone = false, onPatch,
   const why = (k) => {
     const list = alone || !RATED[k] ? [] : rankItem(k, roster, sets);
     const at = list.find((x) => x.id === e.id);
-    return at && <div style={{ ...hint, marginBottom: 8 }}>照{RATED[k].by.split("（")[0]}排，有數據的 {list.length} 個人裡第 {at.rank}。</div>;
+    return at && <div style={{ ...hint, marginBottom: 8 }}>照{RATED[k].by.split("（")[0]}排，有數據的 {list.length} 個人裡第 {at.rank}。{list.length < FEW ? "人太少，先不標強弱。" : ""}</div>;
   };
   return (
     <div style={{ marginTop: 16 }}>
-      {!alone && shown.some((k) => RATED[k]) && <div style={{ ...hint, marginBottom: 10 }}>強弱是跟隊上有數據的人比：前 {100 - STRONG_PR}% 左右是強，後 {WEAK_PR}% 左右是弱，中間是普通。</div>}
+      {!alone && shown.some((k) => RATED[k] && !few(k)) && <div style={{ ...hint, marginBottom: 10 }}>強弱是跟隊上有數據的人比：前 {100 - STRONG_PR}% 左右是強，後 {WEAK_PR}% 左右是弱，中間是普通。</div>}
       {shown.map((k) => (["iq", "std"].includes(k) ? (
         <details key={k} style={{ borderTop: `1px solid ${C.edge}`, padding: "12px 0" }}>
           <summary style={{ ...title, fontSize: 15, cursor: "pointer" }}>{abilityOf(k).name}</summary>

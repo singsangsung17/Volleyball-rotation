@@ -6,9 +6,9 @@ const SEATS = [3, 2, 1, 4, 5, 0];
 const cellStyle = { border: "none", background: "none", fontFamily: "inherit", color: C.ink, minHeight: 64, padding: "6px 2px", borderRadius: 8, textAlign: "center", width: "100%" };
 const small = { display: "block", fontSize: 14, color: C.muted, fontWeight: 400, minHeight: 19 };
 
-export function CourtBox({ lineup, nameOf, me = null, picked = null, gap = null, onTap = null, onGap = null, keyOf = null, drag = null }) {
+export function CourtBox({ lineup, nameOf, me = null, picked = null, gap = null, onTap = null, onGap = null, keyOf = null, drag = null, tagFor = null }) {
   const { court, liberoId } = lineup;
-  const tag = (z) => [roleOfSeat(lineup, z), z === 0 ? "先發球" : ""].filter(Boolean).join("・");
+  const tag = (z) => [roleOfSeat(lineup, z) || (tagFor && court[z] ? tagFor(court[z]) : ""), z === 0 ? "先發球" : ""].filter(Boolean).join("・");
   const guards = court.filter((id) => id && ((lineup.who || {})[id] || {}).libero);
   const cell = (z, label, text) => {
     const id = z === "libero" ? liberoId : court[z];

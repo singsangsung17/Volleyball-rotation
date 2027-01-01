@@ -25,7 +25,7 @@ describe("一個人的強弱", () => {
     const sets = [{ input: "quick", court: ["a", "b", null, null, null, null], rallies: [rally("a", "good"), rally("a", "good"), rally("b", "plain")] }];
     const roster = [{ id: "a", name: "甲" }, { id: "b", name: "乙" }];
     render(<PersonSkills e={roster[0]} roster={roster} sets={sets} levelOf={() => 0} onItem={() => {}} onPatch={() => {}} />);
-    expect(within(screen.getByRole("region", { name: "發球" })).getByText("照有效發球率排，有數據的 2 個人裡第 1。")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "發球" })).getByText("照有效發球率排，有數據的 2 個人裡第 1。人太少，先不標強弱。")).toBeTruthy();
     expect(screen.getByText(/^還沒有資料：.*接發球/)).toBeTruthy();
     expect(document.body.textContent).not.toContain("目前沒有記");
   });
