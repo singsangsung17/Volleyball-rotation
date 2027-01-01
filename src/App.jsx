@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { ROLE_ABBR, recvChoices, recvOf, recvLabel, FRONT, BACK, ZONE_NAME, C, FONT, MONO, VB_H, BALL_X } from "./foundation/constants.js";
+import { ROLE_ABBR, recvOf, recvLabel, FRONT, BACK, ZONE_NAME, C, FONT, MONO, BALL_X } from "./foundation/constants.js";
 import { DEF_MAP, anchorsOf } from "./domain/team/anchors.js";
 import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, KEEP_ZONE_TEXT, backConflicts, fillSlots, occupancy, roleTagsAt, formation, liberoClash, checkLegal, setterPos, SCENES } from "./domain/rotation/rotation.js";
 import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, clock, attackByPlayer, attackOf, labelOf, applyAction, inRally } from "./domain/match/match.js";
@@ -40,6 +40,8 @@ import { clipNow } from "./ui/youtube.js";
 import { VideoPanel } from "./ui/components/VideoPanel.jsx";
 import { REACH_RADIUS, LIBERO_STEPS, receiveOf, serveOf } from "./domain/match/skill.js";
 import { ACCENT, SOFT, SOFT_EDGE, btn as baseBtn, card as baseCard, lit, tint } from "./ui/theme.js";
+import { SheetPage } from "./ui/pages/SheetPage.jsx";
+import { nameOfSpot, placeNames } from "./ui/spots.js";
 import { PlayersPage } from "./ui/pages/PlayersPage.jsx";
 import { GamesPage } from "./ui/pages/GamesPage.jsx";
 import { QuickRecord } from "./ui/pages/QuickRecord.jsx";
@@ -101,7 +103,6 @@ export default function RotationBoard() {
   const [pendingImport, setPendingImport] = useState(null);
   const [saveGate] = useState(() => createSaveGate());
   const importRef = useRef(null);
-  const [zoom, setZoom] = useState(null);
   const [pngUrl, setPngUrl] = useState(null);
   const [pngBusy, setPngBusy] = useState(false);
   const [show, setShow] = useState("name");
@@ -142,8 +143,6 @@ export default function RotationBoard() {
   const [pending, setPending] = useState(null); // 已辨識、正在顯示確認的記號
   const [note, setNote] = useState("");
 
-  const [zDrag, setZDrag] = useState(null);
-  const zRef = useRef(null);
 
   // 目前團隊的名單／場上陣容；setRoster / setCourt 只改到這一隊
   const [squadSel, setSquadSel] = useState(null);
@@ -802,15 +801,15 @@ export default function RotationBoard() {
     setTimeout(() => {
       try {
         const S = 2.6; // 解析度倍率
-        const PAD = 18, LABEL_W = 92, CW = 100, CH = 148, GAP = 26, ROWGAP = 10, HEAD = 52;
-        const W = PAD * 2 + LABEL_W + CW * SCENES.length + GAP;
+        const PAD = 18, LABEL_W = 92, CW = 100, CH = 124, GAP = 26, ROWGAP = 10, HEAD = 52, SEP = 10;
+        const W = PAD * 2 + LABEL_W + (CW + SEP) * SCENES.length + GAP;
         const H = PAD * 2 + HEAD + (CH + ROWGAP) * 6;
         const cv = document.createElement("canvas");
         cv.width = Math.round(W * S);
         cv.height = Math.round(H * S);
         const ctx = cv.getContext("2d");
         ctx.scale(S, S);
-        ctx.fillStyle = C.paper;
+        ctx.fillStyle = C.panel;
         ctx.fillRect(0, 0, W, H);
         ctx.textBaseline = "alphabetic";
 
@@ -838,88 +837,72 @@ export default function RotationBoard() {
           ctx.restore();
         };
 
-        const drawCourt = (ox, oy, spots, ball, flag, rowColor, reach) => {
-          ctx.fillStyle = C.court;
-          rr(ox, oy, CW, 130, 4);
-          ctx.fill();
-          ctx.save();
-          ctx.globalAlpha = 0.45;
-          ctx.fillStyle = C.courtDeep;
-          ctx.fillRect(ox, oy, CW, 30);
-          ctx.restore();
-          hline(ox, oy + 30, ox + CW, C.line, 1.6);
-          hline(ox, oy + 63, ox + CW, C.line, 0.9, 0.8);
-          ctx.save();
-          ctx.globalAlpha = flag ? 1 : 0.7;
-          ctx.strokeStyle = flag ? C.warn : C.line;
-          ctx.lineWidth = flag ? 2.2 : 0.9;
-          rr(ox + 1, oy + 1, CW - 2, 128, 3);
-          ctx.stroke();
-          ctx.restore();
+        const drawCourt = (ox, top, spots, ball, reach) => {
+          const oy = top + 10;
+          ctx.fillStyle = "#FAFBFC";
+          ctx.fillRect(ox, oy, CW, CW);
+          ctx.strokeStyle = C.edge;
+          ctx.lineWidth = 0.6;
+          ctx.strokeRect(ox, oy, CW, CW);
           if (reach) {
             ctx.save();
-            rr(ox, oy, CW, VB_H, 4);
+            ctx.beginPath();
+            ctx.rect(ox, oy, CW, CW);
             ctx.clip();
-            ctx.globalAlpha = 0.45;
-            ctx.fillStyle = C.back;
+            ctx.globalAlpha = 0.2;
+            ctx.fillStyle = SOFT_EDGE;
             spots.filter((sp) => sp.xy[1] > NET_TOUCH && reach(sp)).forEach((sp) => {
               ctx.beginPath();
-              ctx.arc(ox + sp.xy[0] * 100, oy + 30 + sp.xy[1] * 100, reach(sp), 0, Math.PI * 2);
+              ctx.arc(ox + sp.xy[0] * 100, oy + sp.xy[1] * 100, reach(sp), 0, Math.PI * 2);
               ctx.fill();
             });
             ctx.restore();
           }
+          ctx.save();
+          ctx.setLineDash([2, 1.6]);
+          hline(ox, oy + 33.3, ox + CW, C.edge, 0.7);
+          ctx.restore();
+          ctx.fillStyle = C.ink;
+          ctx.fillRect(ox, oy, CW, 2.2);
           if (ball) {
-            ctx.fillStyle = C.blue;
+            const bx = ox + BALL_X[ball] * 100;
+            ctx.fillStyle = ACCENT;
             ctx.beginPath();
-            ctx.arc(ox + BALL_X[ball] * 100, oy + 14, 4.5, 0, Math.PI * 2);
+            ctx.moveTo(bx - 4, oy - 7.5);
+            ctx.lineTo(bx + 4, oy - 7.5);
+            ctx.lineTo(bx, oy - 1.5);
             ctx.fill();
           }
-          const setterAt = setterPos(Object.fromEntries(spots.map((sp) => [sp.pos, sp.e])), teamMode);
-          spots.forEach((sp) => {
-            const cx = ox + sp.xy[0] * 100;
-            const cy = oy + 30 + sp.xy[1] * 100;
-            ctx.beginPath();
-            ctx.arc(cx, cy, 9, 0, Math.PI * 2);
-            ctx.fillStyle = sp.lib ? C.ink : rowColor && BACK.includes(sp.pos) ? C.back : C.court;
-            ctx.fill();
-            if (sp.pos === setterAt) {
-              ctx.strokeStyle = C.red;
-              ctx.lineWidth = 1.4;
-              ctx.stroke();
-            }
-            const ghost = !showRole && !!(sp.e && sp.e.placeholder);
-            const lab = showRole
-              ? (sp.lib ? "L" : sp.tag || ROLE_ABBR[sp.e.role] || "？")
-              : sp.lib ? (sp.libName || "L") : sp.e.name || sp.tag || ROLE_ABBR[sp.e.role] || "？";
-            txt(lab, cx, cy + 3.4, {
-              size: String(lab).length > 1 ? 8 : 10,
-              weight: sp.lib ? 800 : 600, color: sp.lib ? C.paper : ghost ? C.muted : C.ink,
+          placeNames(spots.map((sp) => ({ s: sp, xy: sp.xy, text: nameOfSpot(sp, showRole, ROLE_ABBR) })), 9.3).forEach((q) => {
+            txt(q.text, ox + q.x, oy + q.y + q.font * 0.36, {
+              size: q.font, weight: q.s.lib ? 700 : 400,
+              color: q.s.lib ? ACCENT : !showRole && q.s.e && q.s.e.placeholder ? C.muted : C.ink,
             });
           });
         };
 
-        const colX = (i) => PAD + LABEL_W + CW * i + (i >= 2 ? GAP : 0);
+        const colX = (i) => PAD + LABEL_W + (CW + SEP) * i + (i >= 2 ? GAP : 0);
 
         txt("排球輪轉表", PAD, PAD + 15, { size: 15, weight: 800, align: "left" });
         const gy = PAD + HEAD - 20;
-        txt("發球權", colX(0) + CW, gy, { size: 9.5, color: C.muted });
-        txt("對方進攻（我方發球時）", colX(2) + CW * 1.5, gy, { size: 9.5, color: C.muted });
-        hline(colX(0), gy + 4, colX(0) + CW * 2, C.edge, 1);
-        hline(colX(2), gy + 4, colX(2) + CW * 3, C.edge, 1);
+        txt("發球權", colX(0) + CW + SEP / 2, gy, { size: 9.5, color: C.muted });
+        txt("防守（我們發球之後）", colX(2) + CW * 1.5 + SEP, gy, { size: 9.5, color: C.muted });
+        hline(colX(0), gy + 4, colX(1) + CW, C.edge, 1);
+        hline(colX(2), gy + 4, colX(4) + CW, C.edge, 1);
         SCENES.forEach((sc, i) => {
-          const lb = sc.id === "recv" ? `接發（${recvLabel(team && team.mode, recvMode)}）` : sc.label;
+          const lb = sc.id === "recv" ? `接發（${recvLabel(team && team.mode, recvMode)}）` 
+            : { d3: "對方左邊打", d2: "對方中間打", d1: "對方右邊打" }[sc.id] || sc.label;
           txt(lb, colX(i) + CW / 2, PAD + HEAD - 4, { size: 10.5, weight: 700, color: C.muted });
         });
 
         for (let r = 0; r < 6; r++) {
           const oy = PAD + HEAD + (CH + ROWGAP) * r;
-          txt(`R${r + 1}`, PAD, oy + 12, { size: 11, weight: 700, color: C.muted, align: "left" });
+          txt(`第 ${r + 1} 輪`, PAD, oy + 20, { size: 11, weight: 700, color: C.muted, align: "left" });
           const occ = occupancy(chart, r);
           [...FRONT, ...BACK].forEach((pz, n) => {
             const e = occ[pz];
             const lb = e ? (showRole || !e.name ? tagOf(chart, r, e) : e.name) : "？";
-            txt(lb, PAD + 14 + (n % 3) * 26, oy + 32 + Math.floor(n / 3) * 20,
+            txt(lb, PAD + 14 + (n % 3) * 26, oy + 42 + Math.floor(n / 3) * 20,
               { size: String(lb).length > 1 ? 12 : 14, weight: 800, color: e && e.placeholder && !showRole ? C.muted : C.ink });
           });
           SCENES.forEach((sc, i) => {
@@ -930,14 +913,14 @@ export default function RotationBoard() {
               ctx.strokeStyle = C.warn;
               ctx.setLineDash([3, 3]);
               ctx.lineWidth = 1.5;
-              rr(ox + 2, oy, CW - 4, 130, 6);
+              rr(ox, oy + 10, CW, CW, 2);
               ctx.stroke();
               ctx.restore();
               txt("無法解析", ox + CW / 2, oy + 62, { size: 10, color: C.warn });
               txt(fm.reason, ox + CW / 2, oy + 76, { size: 10, color: C.warn });
               return;
             }
-            drawCourt(ox, oy, fm.spots, sc.ball && DEF_MAP[sc.id], false, sc.id !== "serve", sc.ball ? reachOf : null);
+            drawCourt(ox, oy, fm.spots, sc.ball && DEF_MAP[sc.id], sc.ball ? reachOf : null);
           });
         }
 
@@ -950,11 +933,6 @@ export default function RotationBoard() {
   };
   const btn = baseBtn;
   const card = baseCard;
-  const SHEET_GAP = 26;
-  const groupHead = {
-    fontSize: 10, color: C.muted, textAlign: "center", letterSpacing: "0.12em",
-    borderBottom: `1px solid ${C.edge}`, paddingBottom: 3,
-  };
 
   const selEntry = selZone ? zoneEntry(selZone) : null;
   const selOpen = !!selZone;
@@ -1028,6 +1006,8 @@ export default function RotationBoard() {
       <div style={{ maxWidth: 1080, margin: "0 auto" }}>
       <style>{`
         .print-title { display: none; }
+        .sheet-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        @media (min-width: 760px) { .sheet-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
         @media print {
           .no-print { display: none !important; }
           .print-title { display: block !important; }
@@ -2347,114 +2327,8 @@ export default function RotationBoard() {
 
       {/* ② 全圖 */}
       {team && tab === "sheet" && (
-        <>
-        {!lookOnly && (
-          <div className="no-print" style={{ marginBottom: 10 }}>
-            <label className="flex items-center" style={{ gap: 10, fontSize: 16 }}>幾個人接發球
-              <select aria-label="幾個人接發球" value={recvMode} onChange={(ev) => setRecvMode(ev.target.value)} style={{ fontFamily: FONT, fontSize: 16, minHeight: 44, padding: "0 8px", borderRadius: 10, border: `1px solid ${C.edge}`, background: C.panel, color: C.ink }}>
-                {Object.keys(recvChoices(team.mode)).map((k) => <option key={k} value={k}>{recvLabel(team.mode, k)}</option>)}
-              </select>
-            </label>
-            <div style={{ fontSize: 14, color: C.muted, marginTop: 6 }}>哪一張站得不對，就點那一張，按住名字拖過去。</div>
-          </div>
-        )}
-        <div className="flex items-center gap-1 mb-2 no-print">
-          <span style={{ fontSize: 14, color: C.muted }}>顯示：</span>
-          {[["名字", "name"], ["背號", "number"], ["位置", "role"]].map(([l, v]) => (
-            <button key={l} onClick={() => setShow(v)}
-              style={{ ...btn, ...lit(show === v) }}>
-              {l}
-            </button>
-          ))}
-        </div>
-        <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
-          <div className="print-title" style={{ fontSize: 16, fontWeight: 800, marginBottom: 6 }}>排球輪轉表</div>
-          <div style={{ minWidth: 632 }}>
-            <div className="flex" style={{ paddingLeft: 92, marginBottom: 2 }}>
-              <div style={{ width: 200, ...groupHead }}>發球權</div>
-              <div style={{ width: 300, marginLeft: SHEET_GAP, ...groupHead }}>對方進攻（我方發球時）</div>
-            </div>
-            <div className="flex" style={{ paddingLeft: 92 }}>
-              {SCENES.map((s, i) => (
-                <div key={s.id} style={{
-                  width: 100, marginLeft: i === 2 ? SHEET_GAP : 0,
-                  fontSize: 11, fontWeight: 700, color: C.muted, textAlign: "center",
-                }}>
-                  {s.id === "recv" ? `接發（${recvLabel(team && team.mode, recvMode)}）` : s.label}
-                </div>
-              ))}
-            </div>
-            {[0, 1, 2, 3, 4, 5].map((r) => (
-              <div key={r} className="flex items-center sheet-row" style={{ marginBottom: 6 }}>
-                <div style={{ width: 92, flexShrink: 0, paddingRight: 6 }}>
-                  <div style={{ fontFamily: MONO, fontSize: 11, fontWeight: 700, color: C.muted }}>R{r + 1}</div>
-                  <div className="flex flex-wrap" style={{ marginTop: 2 }}>
-                    {[...FRONT, ...BACK].map((p) => {
-                      const e = occupancy(chart, r)[p];
-                      const txt = e ? (showRole || !e.name ? tagOf(chart, r, e) : e.name) : "？";
-                      return (
-                        <span key={p} style={{
-                          width: "33.3%", fontSize: String(txt).length > 1 ? 12 : 14, fontWeight: 800,
-                          lineHeight: 1.45, textAlign: "center",
-                          color: e && e.placeholder && !showRole ? C.muted : C.ink,
-                        }}>
-                          {txt}
-                        </span>
-                      );
-                    })}
-                  </div>
-                </div>
-                {SCENES.map((s, i) => {
-                  const gap = i === 2 ? SHEET_GAP : 0;
-                  const fm = form(chart, r, s.id);
-                  if (!fm.ok)
-                    return (
-                      <div key={s.id} style={{ width: 100, marginLeft: gap, padding: "0 2px" }}>
-                        <div style={{
-                          height: 142, border: `1.5px dashed ${C.warn}`, borderRadius: 6,
-                          display: "flex", alignItems: "center", justifyContent: "center",
-                          fontSize: 10, color: C.warn, textAlign: "center", padding: 4, lineHeight: 1.5,
-                        }}>
-                          無法解析<br />{fm.reason}
-                        </div>
-                      </div>
-                    );
-                  const viol = s.id === "recv" ? checkLegal(fm.spots) : [];
-                  return (
-                    <button key={s.id} onClick={() => setZoom({ r, scene: s })}
-                      style={{ width: 100, marginLeft: gap, background: "none", border: "none", padding: "0 2px" }}>
-                      <div style={{ position: "relative" }}>
-                        <Court teamMode={teamMode} spots={fm.spots} byRole={showRole} ball={s.ball && DEF_MAP[s.id]} size={96} reachOf={s.ball ? reachOf : null}
-                          flag={viol.length > 0} rowColor={s.id !== "serve"} />
-                        {hasTweak(r, s.id) && (
-                          <span style={{
-                            position: "absolute", top: 3, right: 5, fontSize: 9, fontWeight: 800,
-                            color: C.paper, background: C.blue, borderRadius: 4, padding: "0 4px",
-                          }}>調</span>
-                        )}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-          <div className="no-print" style={{ marginTop: 8 }}>
-            <div style={{ fontSize: 14, color: C.muted, marginBottom: 6 }}>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 4, marginRight: 10 }}>
-              <span style={{ width: 11, height: 11, borderRadius: "50%", background: C.back, display: "inline-block" }} />＝後排
-            </span>
-            淺色大圓＝防守範圍，在球員頁設定；自由球員還沒設定時先畫兩步。
-            對方進攻的三張圖是我方發球時的站位，所以 1 號位的人發完球留在場上，自由球員不會換他。
-            紅框＝接發在擊球瞬間有位置錯誤。點小圖放大看細節。
-            </div>
-            <button onClick={exportPng} disabled={pngBusy}
-              style={{ ...btn, background: ACCENT, color: "#fff", fontWeight: 700, opacity: pngBusy ? 0.5 : 1 }}>
-              {pngBusy ? "產生中…" : "輸出圖片"}
-            </button>
-          </div>
-        </div>
-        </>
+        <SheetPage mode={team.mode} form={(r, scene) => form(chart, r, scene)} changed={hasTweak} reachOf={reachOf} show={show} onShow={setShow}
+          recvMode={recvMode} onRecv={setRecvMode} lookOnly={lookOnly} onMove={setTweak} onUndo={clearTweaks} onExport={exportPng} busy={pngBusy} />
       )}
 
       {/* 輸出圖片 */}
@@ -2487,62 +2361,6 @@ export default function RotationBoard() {
         </div>
       )}
 
-      {/* 放大 */}
-      {zoom && (() => {
-        const fm = form(chart, zoom.r, zoom.scene.id);
-        const viol = fm.ok && zoom.scene.id === "recv" ? checkLegal(fm.spots) : [];
-        return (
-          <div onClick={() => setZoom(null)} className="fixed inset-0 flex items-center justify-center"
-            style={{ background: "rgba(34,29,23,0.72)", zIndex: 50, padding: 20 }}>
-            <div style={{ ...card, padding: 16 }} onClick={(e) => e.stopPropagation()}>
-              <div className="flex justify-between items-baseline mb-2">
-                <div style={{ fontWeight: 700 }}>
-                  {zoom.scene.label}
-                  <span style={{ fontFamily: MONO, fontSize: 14, color: C.muted, marginLeft: 8 }}>R{zoom.r + 1}</span>
-                </div>
-                <button onClick={() => setZoom(null)} style={btn}>關閉</button>
-              </div>
-              {fm.ok && (
-                <div onPointerMove={(ev) => {
-                    if (!zDrag || !zRef.current) return;
-                    const rect = zRef.current.getBoundingClientRect();
-                    const x = ((ev.clientX - rect.left) / rect.width);
-                    const y = ((((ev.clientY - rect.top) / rect.height) * VB_H) - 30) / 100;
-                    setTweak(zoom.r, zoom.scene.id, zDrag, [
-                      +Math.max(0.04, Math.min(0.96, x)).toFixed(3),
-                      +Math.max(-0.2, Math.min(1.15, y)).toFixed(3),
-                    ]);
-                  }}
-                  onPointerUp={() => setZDrag(null)} onPointerLeave={() => setZDrag(null)}>
-                  <Court teamMode={teamMode} spots={fm.spots} byRole={showRole} svgRef={zRef}
-                    ball={zoom.scene.ball && DEF_MAP[zoom.scene.id]} reachOf={zoom.scene.ball ? reachOf : null} size={250} flag={viol.length > 0}
-                    rowColor={zoom.scene.id !== "serve"}
-                    onDown={lookOnly ? undefined : (ev, k) => { ev.preventDefault(); setZDrag(k); }} />
-                </div>
-              )}
-              {viol.length > 0 && (
-                <div style={{ fontSize: 14, color: C.warn, marginTop: 8, lineHeight: 1.7 }}>
-                  位置錯誤：{viol.join("；")}
-                </div>
-              )}
-              <div className="flex items-center gap-2" style={{ marginTop: 6 }}>
-                {!lookOnly && <span style={{ fontSize: 14, color: C.muted }}>
-                  按住名字拖到對的地方，只會改這一張
-                </span>}
-                {!lookOnly && hasTweak(zoom.r, zoom.scene.id) && (
-                  <button onClick={() => clearTweaks(zoom.r, zoom.scene.id)}
-                    style={{ ...btn, padding: "3px 8px", fontSize: 14, marginLeft: "auto", color: C.warn }}>
-                    還原這張
-                  </button>
-                )}
-              </div>
-              <div style={{ fontSize: 14, color: C.muted, marginTop: 4 }}>
-                紅圈＝這一輪的舉球{"　"}深色底＝自由球員
-              </div>
-            </div>
-          </div>
-        );
-      })()}
       {team && (
         <TabBar now={mainTab} onGo={goMain}
           tabs={viewRole === "member" ? [["practice", "練習"], ["match", "比賽"], ["players", "我的"]] : [["practice", "練習"], ["players", "球員"], ["lineup", "陣容"], ["match", "比賽"], ["analysis", "分析"]]} />

@@ -54,7 +54,7 @@ const mode42 = () => {
   if (pick) fireEvent.change(pick, { target: { value: "砲背(雙)" } }); else press("4-2 兩邊");
 };
 const toLineup = () => { press("陣容"); if (screen.queryByRole("button", { name: "其他設定" })) press("其他設定"); };
-const toSheet = () => { press("陣容"); press("看六輪全圖"); };
+const toSheet = () => { press("陣容"); press("看六輪全圖"); press("防守"); };
 
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
