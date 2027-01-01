@@ -29,6 +29,16 @@ function Learn({ x, pub, roster, nameOf, onOpen }) {
   );
 }
 
+const Help = ({ x, pub }) => (x.do === "ball" ? (
+  <div><div style={big}>你這次在場邊練球</div><div style={{ fontSize: 17 }}>{x.note ? <>練<b>{x.note}</b></> : "練什麼，問一下管理員。"}</div></div>
+) : (
+  <div>
+    <div style={big}>你這次幫忙練陣型</div>
+    <div style={{ fontSize: 17 }}>{jobTrouble(x, pub.teams, () => "") ? "幫哪一隊還在改，問一下管理員。" : <>幫<b>{squadName(x.team)}</b>練</>}</div>
+    <div style={box}><b>站在對面</b><div style={note}>發球或把球打過去，讓她們練接發和防守的站位。</div></div>
+  </div>
+));
+
 const HOW = {
   all: "先按怎麼得分或失分，再點是誰。按錯可以退回上一步。",
   score: "只按怎麼得分或失分，不用點是誰。按錯可以退回上一步。",
@@ -55,6 +65,7 @@ export function PubPanel({ pub, roster, playerId, onOpen, onRecord = () => {} })
   const nameOf = (id) => (roster.find((e) => e.id === id) || {}).name || "";
   const mine = pub.teams.map((t, i) => ({ t, i })).filter(({ t }) => t.ids.includes(playerId));
   const rec = pub.record.find((r) => r.id === playerId);
+  const help = (pub.help || []).find((x) => x.id === playerId);
   const learn = (pub.learn || []).find((x) => x.id === playerId);
   const spot = ({ t }) => {
     const slot = t.lineup.court.indexOf(playerId);
@@ -76,6 +87,7 @@ export function PubPanel({ pub, roster, playerId, onOpen, onRecord = () => {} })
           <button onClick={() => onOpen(x.i, "sheet")} style={{ ...plainBtn, marginTop: 8 }}>六輪全圖</button>
         </div>
       ))}
+      {help && <Help x={help} pub={pub} />}
       {learn && <Learn x={learn} pub={pub} roster={roster} nameOf={nameOf} onOpen={onOpen} />}
       {rec && pub.teams.length > 0 && <Writer r={rec} pub={pub} nameOf={nameOf} onRecord={onRecord} />}
       {pub.drills && (

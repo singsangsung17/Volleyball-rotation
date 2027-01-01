@@ -11,6 +11,8 @@ export const setJob = (practice, date, id, job) => {
   return { ...practice, days: { ...practice.days, [date]: { ...day, record, jobs } } };
 };
 
+export const helpText = (x) => (x.do === "form" ? `幫第 ${x.team + 1} 隊練陣型` : `在場邊練球${x.note ? `，${x.note}` : ""}`);
+
 export const isWaiting = (r) => !r.what && !r.note;
 
 export const spotOf = (e, lineup = {}) => (e.id && lineup.liberoId === e.id ? "自由" : ((lineup.who || {})[e.id] || {}).role || e.role || e.wish1 || "");
@@ -30,8 +32,9 @@ export const partnerOf = (t, roster, id) => {
 };
 
 export const jobTrouble = (job, teams, nameOf) => {
+  if (job.team === undefined) return "";
   const t = teams[job.team];
-  if (!t) return `第 ${job.team + 1} 隊沒有了，要重選。`;
+  if (!t || !t.ids.length) return `第 ${job.team + 1} 隊沒有了，要重選。`;
   if (!job.who) return "";
   const gone = [job.who, job.sub].find((id) => id && !t.ids.includes(id));
   return gone ? `${nameOf(gone) || "這個人"}不在第 ${job.team + 1} 隊了，要重選。` : "";

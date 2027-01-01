@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { fillSquads, moveSquad, putSquadIds, publish, pubState, pubText, reuseLast, setCount, squadsOn, toggleSquad, patchSquad } from "../domain/practice/squads.js";
+import { fillSquads, leaveSquad, moveSquad, publish, putInSquad, pubState, pubText, reuseLast, setCount, squadsOn, toggleSquad, patchSquad } from "../domain/practice/squads.js";
 import { practiceOf, setLeave } from "../domain/practice/practice.js";
 import { countedSets, gameScore } from "../domain/match/game.js";
 import { squadLineup, wearLineup } from "../data/shareItems.js";
@@ -76,11 +76,19 @@ describe("分隊一次分好", () => {
     expect(got[1].slice(0, 3)).toEqual(["q0", "q1", "q2"]);
     expect(got.map((l) => l.length)).toEqual([7, 7]);
   });
-  it("換隊、兩隊都留、改成記錄、復原", () => {
+  it("換隊、兩隊都留、拿出來", () => {
     const p = moveSquad(base(2), D, ["q0", "q1"], 0);
     expect(ids(moveSquad(p, D, ["q0"], 1))).toEqual([["q1"], ["q0"]]);
     expect(ids(moveSquad(p, D, ["q0"], 1, true))).toEqual([["q0", "q1"], ["q0"]]);
     expect(ids(moveSquad(p, D, ["q0"], null))).toEqual([["q1"], []]);
-    expect(ids(putSquadIds(moveSquad(p, D, ["q0"], 1), D, [["q0", "q1"], []]))).toEqual([["q0", "q1"], []]);
+    expect(ids(leaveSquad(p, D, ["q0"]))).toEqual([["q1"]]);
+    expect(ids(leaveSquad(p, D, ["q0", "q1"]))).toEqual([]);
+  });
+  it("直接放進第 1 隊、第 2 隊，以前收起來的人不會跑回來", () => {
+    const one = putInSquad(practiceOf({}), D, ["q0", "q1"], 0, { court: [] });
+    expect(ids(one)).toEqual([["q0", "q1"]]);
+    const two = putInSquad(one, D, ["q2"], 1, { court: [] });
+    expect(ids(two)).toEqual([["q0", "q1"], ["q2"]]);
+    expect(ids(putInSquad(setCount(two, D, 1, {}), D, ["q3"], 1, {}))).toEqual([["q0", "q1"], ["q3"]]);
   });
 });

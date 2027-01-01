@@ -63,6 +63,7 @@ describe("沒分到隊的人：學習或記錄", () => {
     press(/^分隊和站位/);
     press(/^小荷/);
     press("學習", within(screen.getByRole("group", { name: "要去哪裡" })));
+    press(/學觀念跑位/);
     press(/小琪/);
     expect(screen.getByText("小葵", { selector: "b" }).closest("span").textContent).toBe("換誰下來：小葵");
     press("好了");
@@ -73,8 +74,25 @@ describe("沒分到隊的人：學習或記錄", () => {
     press("好了");
     expect(screen.getByText("記第 1 隊，只記接發")).toBeTruthy();
     press(/^小寧/);
-    press("先不安排");
-    expect(screen.getByText("還沒安排").textContent).toContain("1 人");
+    press("拿出來");
+    expect(screen.getByText("剩下 1 人")).toBeTruthy();
+    press(/^小寧/);
+    press("學習");
+    press(/^練球/);
+    fireEvent.change(screen.getByLabelText("練什麼"), { target: { value: "對牆" } });
+    press("好了");
+    expect(screen.getByText("在場邊練球，對牆")).toBeTruthy();
+  });
+  it("練球和幫忙練陣型：不算還沒安排，學妹看得到", () => {
+    const p = setJob(setJob(base, D, "h", { do: "ball", note: "對牆" }), D, "i", { do: "form", team: 0 });
+    const x = squadsOn(p, roster, D);
+    expect([x.record, x.learn, x.help.length]).toEqual([[], [], 2]);
+    const pub = publish(p, roster, D, 1).pubs[D];
+    expect(pubText(pub, D, roster)).toContain("練球：小荷（對牆）\n\n幫忙練陣型：小寧（第 1 隊）");
+    const { rerender } = render(<PubPanel pub={pub} roster={roster} playerId="h" onOpen={() => {}} />);
+    expect(screen.getByText("你這次在場邊練球")).toBeTruthy();
+    rerender(<PubPanel pub={pub} roster={roster} playerId="i" onOpen={() => {}} />);
+    expect(screen.getByText("你這次幫忙練陣型")).toBeTruthy();
   });
   it("學妹看到自己學什麼、記什麼，記錄可以直接開始", () => {
     const onRecord = vi.fn();

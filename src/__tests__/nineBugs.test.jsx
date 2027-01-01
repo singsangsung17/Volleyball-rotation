@@ -100,7 +100,7 @@ describe("9 個 bug", () => {
     await open(save({ p1: { dates: { [D]: { name: "乙" } } } }));
     press("練習");
     press(/^分隊和站位/);
-    press("第 1 隊繼續排");
+    press("第 1 隊繼續排站位");
     press("後排防守、輪轉和清除");
     press("照輪轉");
     await waitFor(() => expect(stored().teams[0].practice.days[D].teams[0].lineup.backMode).not.toBe("def"), { timeout: 3000 });

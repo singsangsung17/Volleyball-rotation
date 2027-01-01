@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { dateOf } from "../../domain/match/game.js";
 import { WEEK, practiceOf, awayOn, comingDates, countLeft, dayText, daysTo, lastLeave, leaveOf, nextGameOf, pastDates, setLeave, weekdayOf } from "../../domain/practice/practice.js";
-import { drillsOf, moveSquad, readyOn, showManagers, pubState, pubText, publish, squadName, squadsOn } from "../../domain/practice/squads.js";
+import { drillsOf, readyOn, showManagers, pubState, pubText, publish, squadName, squadsOn } from "../../domain/practice/squads.js";
 import { isWaiting, setJob } from "../../domain/practice/jobs.js";
 import { TALLY_ITEMS, countOn } from "../../domain/practice/tally.js";
 import { BackHead } from "../components/BackHead.jsx";
@@ -151,12 +151,15 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
     );
   }
   if (view === "squads" && manage && job) {
-    const [id, ...rest] = job.ids;
     return (
       <div style={flat}>
-        <BackHead text={`${(people.find((e) => e.id === id) || {}).name || "？"}${job.kind === "learn" ? "學什麼" : "記什麼"}`} onBack={() => setJobAt(null)} />
-        <JobPanel key={id} practice={practice} roster={team.roster} date={date} id={id} kind={job.kind} left={rest.length}
-          onDone={(x) => { onPractice((p) => setJob(moveSquad(p, date, [id], null), date, id, x)); setJobAt(rest.length ? { ...job, ids: rest } : null); window.scrollTo(0, 0); }} />
+        <JobPanel key={job.ids[0]} practice={practice} roster={team.roster} date={date} ids={job.ids} kind={job.kind} start={job.way} onBack={() => setJobAt(null)}
+          onDone={(x, ids, way) => {
+            const rest = job.ids.filter((id) => !ids.includes(id));
+            onPractice((p) => ids.reduce((q, id) => setJob(q, date, id, x), p));
+            setJobAt(rest.length ? { ...job, ids: rest, way } : null);
+            window.scrollTo(0, 0);
+          }} />
       </div>
     );
   }
@@ -175,9 +178,9 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
 
   const away = awayOn(practice, people, date);
   const drills = drillsOf(practice, date);
-  const { teams, record, learn } = squadsOn(practice, team.roster, date);
+  const { teams, record, learn, help } = squadsOn(practice, team.roster, date);
   const waiting = record.filter(isWaiting).length;
-  const others = [["學習", learn.length], ["記錄", record.length - waiting], ["還沒安排", waiting]].filter(([, n]) => n);
+  const others = [["學習", learn.length], ["練球", help.filter((x) => x.do === "ball").length], ["幫忙練陣型", help.filter((x) => x.do === "form").length], ["記錄", record.length - waiting], ["還沒安排", waiting]].filter(([, n]) => n);
   const counted = TALLY_ITEMS.map(([k, l]) => [l, countOn(people, date, k)]).filter(([, n]) => n);
   const empty = teams.reduce((n, t) => n + t.lineup.court.filter((id) => !id).length, 0);
   return (
