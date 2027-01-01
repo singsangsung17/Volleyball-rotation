@@ -21,6 +21,34 @@ export const toggleSquad = (practice, date, i, id) => {
   const day = dayOf(practice, date);
   return putDay(practice, date, { ...day, teams: day.teams.map((t, j) => (j !== i ? t : { ...t, ids: t.ids.includes(id) ? t.ids.filter((x) => x !== id) : [...t.ids, id] })) });
 };
+export const moveSquad = (practice, date, ids, to, keep = false) => {
+  const day = dayOf(practice, date);
+  return putDay(practice, date, { ...day, teams: day.teams.map((t, j) => {
+    const rest = keep ? t.ids : t.ids.filter((id) => !ids.includes(id));
+    return { ...t, ids: j === to ? [...rest, ...ids.filter((id) => !rest.includes(id))] : rest };
+  }) });
+};
+export const fillSquads = (practice, roster, date) => {
+  const { teams, record } = squadsOn(practice, roster, date);
+  if (!teams.length) return practice;
+  const spotOf = (id) => { const e = roster.find((x) => x.id === id) || {}; return e.libero ? "自由" : e.role || e.wish1 || ""; };
+  const now = teams.map((t) => t.ids.map(spotOf));
+  const added = teams.map(() => []);
+  const spots = [...new Set(record.map((r) => spotOf(r.id)))];
+  for (const { id } of spots.flatMap((s) => record.filter((r) => spotOf(r.id) === s))) {
+    const spot = spotOf(id);
+    const few = Math.min(...now.map((l) => l.length));
+    const best = now.map((l, i) => [l.length - few > 1 ? 1 : 0, spot ? l.filter((x) => x === spot).length : 0, l.length, i]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3])[0][3];
+    now[best].push(spot);
+    added[best].push(id);
+  }
+  const day = dayOf(practice, date);
+  return putDay(practice, date, { ...day, teams: day.teams.map((t, i) => ({ ...t, ids: [...t.ids, ...added[i]] })) });
+};
+export const putSquadIds = (practice, date, lists) => {
+  const day = dayOf(practice, date);
+  return day.teams.length === lists.length ? putDay(practice, date, { ...day, teams: day.teams.map((t, i) => ({ ...t, ids: lists[i] })) }) : practice;
+};
 export const patchSquad = (practice, date, i, patch) => {
   const day = dayOf(practice, date);
   return putDay(practice, date, { ...day, teams: day.teams.map((t, j) => (j === i ? { ...t, ...patch } : t)) });

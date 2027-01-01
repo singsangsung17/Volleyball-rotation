@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { publish, pubState, pubText, reuseLast, setCount, setRecord, squadsOn, toggleSquad, patchSquad } from "../domain/practice/squads.js";
+import { fillSquads, moveSquad, putSquadIds, publish, pubState, pubText, reuseLast, setCount, setRecord, squadsOn, toggleSquad, patchSquad } from "../domain/practice/squads.js";
 import { practiceOf, setLeave } from "../domain/practice/practice.js";
 import { countedSets, gameScore } from "../domain/match/game.js";
 import { squadLineup, wearLineup } from "../data/shareItems.js";
@@ -52,5 +52,34 @@ describe("兩隊各記一份", () => {
     expect(countedSets([rec(1, 23, 25), rec(2, 25, 23)])).toHaveLength(2);
     expect(countedSets([rec(1, 23, 25), rec(1, 20, 25, 10)])).toHaveLength(1);
     expect(gameScore([rec(1, 23, 25), rec(2, 25, 23)], "g")).toEqual({ us: 0, them: 1 });
+  });
+});
+
+describe("分隊一次分好", () => {
+  const spots = ["舉球", "舉球", "大砲", "大砲", "大砲", "攔中", "攔中", "攔中", "攔中", "", "", "", "", ""];
+  const many = spots.map((role, i) => ({ id: `q${i}`, name: `人${i}`, role }));
+  const base = (n) => setCount(practiceOf({}), D, n, { court: [] });
+  const ids = (p) => squadsOn(p, many, D).teams.map((t) => t.ids);
+  it("每個人都分到一隊，人數最多差一個，同位置分開", () => {
+    for (const n of [1, 2, 3]) {
+      const got = ids(fillSquads(base(n), many, D));
+      expect(got.flat().sort()).toEqual(many.map((e) => e.id).sort());
+      const sizes = got.map((l) => l.length);
+      expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThanOrEqual(1);
+    }
+    for (const t of ids(fillSquads(base(2), many, D))) expect(t.filter((id) => id === "q0" || id === "q1")).toHaveLength(1);
+  });
+  it("已經分好的人不會被動到", () => {
+    const p = moveSquad(base(2), D, ["q0", "q1", "q2"], 1);
+    const got = ids(fillSquads(p, many, D));
+    expect(got[1].slice(0, 3)).toEqual(["q0", "q1", "q2"]);
+    expect(got.map((l) => l.length)).toEqual([7, 7]);
+  });
+  it("換隊、兩隊都留、改成記錄、復原", () => {
+    const p = moveSquad(base(2), D, ["q0", "q1"], 0);
+    expect(ids(moveSquad(p, D, ["q0"], 1))).toEqual([["q1"], ["q0"]]);
+    expect(ids(moveSquad(p, D, ["q0"], 1, true))).toEqual([["q0", "q1"], ["q0"]]);
+    expect(ids(moveSquad(p, D, ["q0"], null))).toEqual([["q1"], []]);
+    expect(ids(putSquadIds(moveSquad(p, D, ["q0"], 1), D, [["q0", "q1"], []]))).toEqual([["q0", "q1"], []]);
   });
 });

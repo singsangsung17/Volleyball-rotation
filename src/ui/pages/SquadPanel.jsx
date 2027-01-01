@@ -1,58 +1,121 @@
 import { useState } from "react";
 import { C, MODE_LABEL } from "../../foundation/constants.js";
-import { lastDay, reuseLast, setCount, setRecord, squadName, squadsOn, toggleSquad } from "../../domain/practice/squads.js";
-import { act, btn, card, choose, field, hint, note as small, plainBtn, sub } from "../theme.js";
+import { dayOf, fillSquads, lastDay, moveSquad, putSquadIds, reuseLast, setCount, setRecord, squadName, squadsOn } from "../../domain/practice/squads.js";
+import { act, btn, card, choose, field, hint, link, note as small, plainBtn, SOFT_EDGE, sub } from "../theme.js";
 
 const chip = { ...btn, minHeight: 44, fontSize: 16 };
+const tag = { fontSize: 14, fontWeight: 400, color: C.muted };
 
 export function SquadPanel({ practice, roster, date, lineup, manage, onPractice, onLineup, stampOf = () => null }) {
-  const [open, setOpen] = useState(null);
+  const [picked, setPicked] = useState([]);
+  const [keep, setKeep] = useState(false);
+  const [notes, setNotes] = useState(false);
+  const [undo, setUndo] = useState(null);
   const { teams, record } = squadsOn(practice, roster, date);
-  const nameOf = (id) => (roster.find((e) => e.id === id) || {}).name || "？";
-  const nameChip = (id, key) => <button key={key + id} disabled={!manage} aria-pressed={open === id} onClick={() => setOpen(open === id ? null : id)} style={{ ...chip, ...(open === id ? choose(true) : {}) }}>{nameOf(id)}</button>;
-  const mover = open && roster.some((e) => e.id === open) && (
-    <div role="group" aria-label={`${nameOf(open)}在哪一隊`} style={{ background: C.paper, borderRadius: 10, padding: 10, marginTop: 8 }}>
-      <b style={{ fontSize: 16 }}>{nameOf(open)}在哪一隊？</b>
-      <div style={small}>人不夠可以選兩隊。都不選就是記錄。</div>
-      <div className="flex gap-1" style={{ marginTop: 6 }}>
-        {teams.map((t, i) => <button key={i} aria-pressed={t.ids.includes(open)} aria-label={`${nameOf(open)}${squadName(i)}`} onClick={() => onPractice((p) => toggleSquad(p, date, i, open))} style={{ ...chip, ...choose(t.ids.includes(open)), flex: 1, fontSize: 16 }}>{squadName(i)}</button>)}
-      </div>
-    </div>
-  );
-  const inTeam = teams.findIndex((t) => t.ids.includes(open));
+  const of = (id) => roster.find((e) => e.id === id) || {};
+  const nameOf = (id) => of(id).name || "？";
+  const spotOf = (id) => (of(id).libero ? "自由" : of(id).role || of(id).wish1 || "");
+  const teamsOf = (id) => teams.filter((t) => t.ids.includes(id)).length;
+  const sel = picked.filter((id) => teamsOf(id) || record.some((r) => r.id === id));
+  const some = teams.some((t) => t.ids.length);
+  const clear = () => { setPicked([]); setKeep(false); };
+  const change = (fn) => {
+    setUndo(dayOf(practice, date).teams.map((t) => t.ids));
+    onPractice(fn);
+    clear();
+  };
+  const person = (id, wide) => {
+    const on = sel.includes(id);
+    return (
+      <button key={id} disabled={!manage} aria-pressed={on} onClick={() => setPicked(on ? sel.filter((x) => x !== id) : [...sel, id])}
+        style={{ ...chip, ...(on ? choose(true) : {}), minHeight: 44, fontSize: 16, ...(wide ? { width: "100%", padding: "4px 8px", textAlign: "left", display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 6 } : {}) }}>
+        <span>{nameOf(id)}</span> <span style={tag}>{spotOf(id)}{teamsOf(id) > 1 ? " 兩邊都有" : ""}</span>
+      </button>
+    );
+  };
+  const poolName = some ? "沒有分到隊的，負責記錄" : "還沒分隊的人";
   return (
     <>
       {manage && (
         <div className="flex" style={{ gap: 6 }}>
-          {[1, 2, 3].map((n) => <button key={n} aria-pressed={teams.length === n} onClick={() => onPractice((p) => setCount(p, date, n, lineup))} style={{ ...choose(teams.length === n), flex: 1, minHeight: 46, fontSize: 16 }}>{n} 隊</button>)}
+          {[1, 2, 3].map((n) => <button key={n} aria-pressed={teams.length === n} onClick={() => { clear(); setUndo(null); onPractice((p) => setCount(p, date, n, lineup)); }} style={{ ...choose(teams.length === n), flex: 1, minHeight: 46, fontSize: 16 }}>{n} 隊</button>)}
         </div>
       )}
-      <div style={{ ...small, marginTop: 8 }}>{teams.length === 0 ? (manage ? "先選要分成幾隊。" : "還在排。") : manage ? "點名字，選在哪一隊。" : ""}</div>
-      {manage && teams.length === 0 && lastDay(practice, date) && <button onClick={() => onPractice((p) => reuseLast(p, date))} style={{ ...plainBtn, marginTop: 8 }}>照上次的分隊和陣容</button>}
-      {teams.map((t, i) => {
-        const empty = t.lineup.court.filter((id) => !id).length;
-        return (
-          <div key={i} role="group" aria-label={squadName(i)}>
-            <div style={sub}>{squadName(i)} <span style={{ ...small, fontWeight: 400 }}>{t.ids.length} 人，{MODE_LABEL[t.lineup.mode] || "還沒選陣形"}</span>{stampOf(i) && <span style={{ float: "right", color: C.muted, fontSize: 12, fontWeight: 400, lineHeight: 2 }}>{stampOf(i)}</span>}</div>
-            <div className="flex flex-wrap" style={{ gap: 8 }}>{t.ids.map((id) => nameChip(id, i))}</div>
-            {inTeam === i && mover}
-            {t.away.length > 0 && <div role="alert" style={{ color: C.red, fontSize: 14.5, fontWeight: 700, marginTop: 8 }}>{t.away.map(nameOf).join("、")}請假了，那一格空出來了。</div>}
-            {t.note && <div style={{ ...small, marginTop: 6 }}>提醒：{t.note}</div>}
-            {manage && t.ids.length > 0 && <button onClick={() => onLineup(i)} style={{ ...(empty ? act : plainBtn), marginTop: 10 }}>{empty ? `排${squadName(i)}的站位，還空 ${empty} 格` : `看${squadName(i)}的站位和提醒`}</button>}
-          </div>
-        );
-      })}
+      {teams.length === 0 && <div style={{ ...small, marginTop: 8 }}>{manage ? "先選要分成幾隊。" : "還在排。"}</div>}
+      {manage && teams.length > 0 && !some && record.length > 0 && (
+        <>
+          <button onClick={() => change((p) => fillSquads(p, roster, date))} style={{ ...act, marginTop: 12 }}>{teams.length === 1 ? `${record.length} 人都放進第 1 隊` : `幫我把 ${record.length} 人平均分成 ${teams.length} 隊`}</button>
+          {teams.length > 1 && <div style={{ ...small, marginTop: 6 }}>打同一個位置的人會盡量分到不同隊，分完還可以換人。</div>}
+        </>
+      )}
+      {manage && !some && lastDay(practice, date) && <button onClick={() => { clear(); setUndo(null); onPractice((p) => reuseLast(p, date)); }} style={{ ...plainBtn, marginTop: 8 }}>照上次的分隊和陣容</button>}
+      {manage && teams.length > 0 && <div style={{ ...small, marginTop: 12 }}>{some ? "要換人：點名字，再選要去哪一隊。可以一次點好幾個。" : "也可以自己分：點名字，再選要去哪一隊。可以一次點好幾個。"}</div>}
+      {manage && (
+        <div className="flex flex-wrap" style={{ columnGap: 20 }}>
+          {some && teams.length > 1 && <button onClick={() => change((p) => fillSquads(putSquadIds(p, date, teams.map(() => [])), roster, date))} style={{ ...link, minHeight: 44 }}>全部重新平均分</button>}
+          {undo && undo.length === teams.length && <button onClick={() => { const back = undo; onPractice((p) => putSquadIds(p, date, back)); setUndo(null); clear(); }} style={{ ...link, minHeight: 44 }}>復原剛剛的分隊</button>}
+        </div>
+      )}
       {teams.length > 0 && (
-        <div role="group" aria-label="記錄">
-          <div style={sub}>記錄</div>
-          {record.length === 0 && <div style={small}>每個人都分到隊了。</div>}
-          {record.map((r) => (
-            <div key={r.id} className="flex items-center gap-2" style={{ marginTop: 8 }}>
-              {nameChip(r.id, "r")}
-              <input disabled={!manage} aria-label={`${nameOf(r.id)}記什麼`} value={r.note} maxLength={40} placeholder="記什麼，可以不填" onChange={(ev) => { const { value } = ev.target; onPractice((p) => setRecord(p, date, r.id, value)); }} style={{ ...field, flex: 1 }} />
+        <div style={{ display: "grid", gridTemplateColumns: `repeat(${teams.length}, minmax(0, 1fr))`, gap: 8, marginTop: 8 }}>
+          {teams.map((t, i) => (
+            <div key={i} role="group" aria-label={squadName(i)} style={{ background: C.paper, borderRadius: 10, padding: 8 }}>
+              <div style={{ fontSize: 17, fontWeight: 700 }}>{squadName(i)} <span style={{ ...tag, whiteSpace: "nowrap" }}>{t.ids.length} 人</span></div>
+              {stampOf(i) && <div style={{ color: C.muted, fontSize: 12 }}>{stampOf(i)}</div>}
+              <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
+                {t.ids.map((id) => person(id, true))}
+                {t.ids.length === 0 && <div style={small}>還沒有人</div>}
+              </div>
             </div>
           ))}
-          {inTeam < 0 && mover}
+        </div>
+      )}
+      {teams.length > 0 && (
+        <div role="group" aria-label="記錄">
+          <div style={sub}>{poolName} <span style={tag}>{record.length} 人</span></div>
+          {record.length === 0 && <div style={small}>每個人都分到隊了。</div>}
+          <div className="flex flex-wrap" style={{ gap: 8 }}>{record.map((r) => person(r.id))}</div>
+          {manage && some && record.length > 0 && <button onClick={() => change((p) => fillSquads(p, roster, date))} style={{ ...plainBtn, marginTop: 10 }}>{teams.length === 1 ? `這 ${record.length} 人也放進第 1 隊` : `這 ${record.length} 人也平均分進去`}</button>}
+          {some && record.length > 0 && manage && <button aria-expanded={notes} onClick={() => setNotes(!notes)} style={link}>{notes ? "收起來" : "寫每個人記什麼"}</button>}
+          {some && record.filter((r) => notes || r.note).map((r) => (
+            <div key={r.id} className="flex items-center gap-2" style={{ marginTop: 8 }}>
+              <span style={{ fontSize: 16, minWidth: 56 }}>{nameOf(r.id)}</span>
+              <input disabled={!manage} aria-label={`${nameOf(r.id)}記什麼`} value={r.note} maxLength={40} placeholder="記什麼，可以不填" onChange={(ev) => { const { value } = ev.target; setNotes(true); onPractice((p) => setRecord(p, date, r.id, value)); }} style={{ ...field, flex: 1 }} />
+            </div>
+          ))}
+        </div>
+      )}
+      {some && (
+        <div role="group" aria-label="站位">
+          <div style={sub}>站位</div>
+          {teams.map((t, i) => {
+            const empty = t.lineup.court.filter((id) => !id).length;
+            return (
+              <div key={i} style={{ marginBottom: 12 }}>
+                <div style={small}>{squadName(i)}，{MODE_LABEL[t.lineup.mode] || "還沒選陣形"}</div>
+                {t.away.length > 0 && <div role="alert" style={{ color: C.red, fontSize: 14.5, fontWeight: 700, marginTop: 4 }}>{t.away.map(nameOf).join("、")}請假了，那一格空出來了。</div>}
+                {t.note && <div style={{ ...small, marginTop: 4 }}>提醒：{t.note}</div>}
+                {manage && t.ids.length > 0 && <button onClick={() => onLineup(i)} style={{ ...(empty ? act : plainBtn), marginTop: 6 }}>{empty ? `排${squadName(i)}的站位，還空 ${empty} 格` : `看${squadName(i)}的站位和提醒`}</button>}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {manage && sel.length > 0 && (
+        <div role="group" aria-label="要去哪一隊" style={{ position: "sticky", bottom: "calc(66px + env(safe-area-inset-bottom))", zIndex: 30, background: C.panel, border: `1px solid ${SOFT_EDGE}`, borderRadius: 12, padding: 10, marginTop: 12, boxShadow: "0 2px 10px rgba(0,0,0,.12)" }}>
+          <div className="flex items-center" style={{ gap: 8 }}>
+            <b style={{ flex: 1, fontSize: 16 }}>{sel.length > 3 ? `${sel.slice(0, 3).map(nameOf).join("、")}等 ${sel.length} 人` : sel.map(nameOf).join("、")}要去哪一隊？</b>
+            <button onClick={clear} style={{ ...btn, minHeight: 44 }}>取消</button>
+          </div>
+          <div className="flex" style={{ gap: 6, marginTop: 8 }}>
+            {teams.map((t, i) => !sel.every((id) => t.ids.includes(id) && teamsOf(id) === 1) && <button key={i} onClick={() => change((p) => moveSquad(p, date, sel, i, keep))} style={{ ...act, flex: 1, width: "auto", padding: "8px 4px" }}>{squadName(i)}</button>)}
+            {sel.some(teamsOf) && <button onClick={() => change((p) => moveSquad(p, date, sel, null))} style={{ ...chip, flex: 1, padding: "8px 4px" }}>記錄</button>}
+          </div>
+          {teams.length > 1 && sel.some(teamsOf) && (
+            <label className="flex items-center" style={{ gap: 8, fontSize: 15, minHeight: 44, marginTop: 4 }}>
+              <input type="checkbox" checked={keep} onChange={(ev) => setKeep(ev.target.checked)} style={{ width: 20, height: 20 }} />人不夠，原本的隊也留著
+            </label>
+          )}
         </div>
       )}
     </>
