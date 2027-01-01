@@ -10,7 +10,15 @@ export const patchBall = (r, i, patch) => ({ ...r, balls: r.balls.map((b, j) => 
 export const dropBall = (r, i) => ({ ...r, balls: r.balls.filter((_, j) => j !== i) });
 
 const open = (r) => ({ balls: r.balls.filter((b) => b.show).map(({ set, ri, at, note }) => ({ set, ri, ...(at ? { at } : {}), note })), next: r.next });
-export const publishReview = (practice, gameId, at = Date.now()) => ({ ...practice, pubs: { ...practice.pubs, [keyOf(gameId)]: { ...open(reviewOf(practice, gameId)), at } } });
+const carryNext = (days, next, old, after) => Object.fromEntries(Object.entries(days).map(([date, day]) => [date,
+  next && after && date > after && day.teams ? { ...day, teams: day.teams.map((t) => (!t.note || t.note === old ? { ...t, note: next } : t)) } : day]));
+export const publishReview = (practice, gameId, at = Date.now(), after = null) => {
+  const next = open(reviewOf(practice, gameId));
+  return {
+    ...practice, pubs: { ...practice.pubs, [keyOf(gameId)]: { ...next, at } },
+    days: carryNext(practice.days, next.next, lastNext(practice), after),
+  };
+};
 export const reviewState = (practice, gameId) => {
   const pub = pubReview(practice, gameId);
   if (!pub) return "none";

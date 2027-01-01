@@ -41,7 +41,7 @@ export function SubForm({ match, roster, liberoId, onSwap, onClose }) {
                   style={{ ...btn, minHeight: 46, fontSize: 16, fontWeight: 700, background: inId === e.id ? C.ink : C.panel, color: inId === e.id ? C.paper : C.ink }}>{e.name || "？"}</button>
               ))}
             </div>
-          ) : <div style={hint}>沒有其他人可以上來。先到「① 球員」新增。</div>}
+          ) : <div style={hint}>沒有其他人可以上來。先到「球員」新增。</div>}
         </div>
       )}
       {warn && <div role="note" style={{ fontSize: 13.5, fontWeight: 700, color: C.warn, lineHeight: 1.7 }}>提醒：{warn}。你們的比賽可以的話，還是能換。</div>}

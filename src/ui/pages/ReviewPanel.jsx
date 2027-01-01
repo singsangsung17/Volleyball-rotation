@@ -37,7 +37,7 @@ function Seen({ pub, sets }) {
   );
 }
 
-export function ReviewPanel({ gameId, sets, practice, role, onPractice }) {
+export function ReviewPanel({ gameId, date = null, sets, practice, role, onPractice }) {
   const [view, setView] = useState("edit");
   const pub = pubReview(practice, gameId);
   if (role === "member") {
@@ -81,7 +81,7 @@ export function ReviewPanel({ gameId, sets, practice, role, onPractice }) {
           </>
         )}
       </div>
-      {manage && <button disabled={state === "same"} onClick={() => onPractice((p) => publishReview(p, gameId))} style={{ ...primary, width: "100%", minHeight: 48, marginTop: 14, opacity: state === "same" ? 0.4 : 1 }}>{state === "none" ? "發布檢討" : state === "same" ? "✓ 發布好了" : "再發布一次"}</button>}
+      {manage && <button disabled={state === "same"} onClick={() => onPractice((p) => publishReview(p, gameId, Date.now(), date))} style={{ ...primary, width: "100%", minHeight: 48, marginTop: 14, opacity: state === "same" ? 0.4 : 1 }}>{state === "none" ? "發布檢討" : state === "same" ? "✓ 發布好了" : "再發布一次"}</button>}
     </div>
   );
 }

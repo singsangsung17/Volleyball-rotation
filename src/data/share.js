@@ -93,6 +93,11 @@ export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, so
   };
 
   const take = (res, sent, state) => {
+    if (memo.pulled && (res.me.role !== memo.me.role || (res.me.playerId || null) !== (memo.me.playerId || null))) {
+      memo = { ...memo, me: res.me, team: res.team, people: res.people, seq: 0, pulled: false, base: {} };
+      persist();
+      return;
+    }
     const base = { ...memo.base };
     const meta = { ...memo.meta };
     const live = { ...memo.live };
@@ -128,7 +133,6 @@ export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, so
       host.put(put, { teamId: res.team.id, teamName: res.team.name });
     }
     if (!unsaved) persist();
-    return put.length;
   };
 
   const isOwn = (local) => !!local && !!memo.official && memo.me.role !== "captain" && hashOf(local[LINEUP]) !== hashOf(memo.official);
@@ -143,7 +147,7 @@ export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, so
     const all = local ? changesOf(local) : [];
     const part = all.slice(0, BATCH);
     const token = memo.token;
-    const res = await call("/sync", { body: { seq: memo.seq, changes: part.map(({ key, body }) => ({ ...splitKey(key), body })) } });
+    const res = await call("/sync", { body: { v: 2, seq: memo.seq, changes: part.map(({ key, body }) => ({ ...splitKey(key), body })) } });
     const latest = host && host.read();
     if (token !== memo.token || !latest) return "wait";
     if (!res.ok) {
@@ -154,7 +158,7 @@ export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, so
     take(res.data, new Set(part.map((x) => x.key)), latest);
     own = isOwn(toItems(host.read(), memo.team.id, memo.me));
     status = "ok";
-    return res.data.more || fresh || all.length > part.length ? "more" : "wait";
+    return res.data.more || fresh || !memo.pulled || all.length > part.length ? "more" : "wait";
   };
 
   const loop = async () => {
@@ -245,6 +249,11 @@ export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, so
     async invite(form) {
       const res = await call("/members", { body: form });
       if (res.ok) api.go();
+      return res;
+    },
+    async setMember(id, form) {
+      const res = await call(`/members/${id}`, { method: "PATCH", body: form });
+      if (res.ok) await api.go();
       return res;
     },
     relink: (id) => call(`/members/${id}/link`),

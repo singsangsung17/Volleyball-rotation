@@ -6,17 +6,23 @@ import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, KEEP_ZON
 import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, clock, attackByPlayer, attackOf, labelOf, applyAction, inRally } from "./domain/match/match.js";
 import { recognize } from "./domain/match/gesture.js";
 import { practiceOf, dayText } from "./domain/practice/practice.js";
-import { dayOf, patchSquad, squadsOn } from "./domain/practice/squads.js";
+import { dayOf, patchSquad, squadsOn, squadName, nextSquadDay, fullSquad } from "./domain/practice/squads.js";
 import { FlowPanel } from "./ui/pages/FlowPanel.jsx";
-import { SquadBar } from "./ui/pages/SquadPanel.jsx";
+import { SquadBar, PublishCard } from "./ui/pages/SquadPanel.jsx";
+import { StepStrip, Guide } from "./ui/components/StepStrip.jsx";
+import { setupStep, practiceStep, matchStep, GUIDE, MEMBER_GUIDE } from "./ui/steps.js";
+import { TabBar, SubTabs } from "./ui/components/TabBar.jsx";
 import { PracticePage } from "./ui/pages/PracticePage.jsx";
 import { EMPTY_COURT, newPlayer, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, rotateTeam, roundsAhead, splitNames, ROSTER_LIMIT, PRESETS, slotRoleAt } from "./domain/team/team.js";
 import { STORAGE_KEY, store, upgradeSave, buildBackup, parseBackup, backupFileName, createSaveGate, keepOld, oldBackup, dropOld } from "./data/storage.js";
 import { share, freshLive } from "./data/share.js";
 import { SYNC_ENABLED } from "./data/remote.js";
-import { setId, putTeams, putSets, putGames, wearLineup, squadLineup } from "./data/shareItems.js";
-import { newGame, videoFor, countedSets } from "./domain/match/game.js";
+import { FRESH } from "./data/fresh.js";
+import { setId, isHeld, putTeams, putSets, putGames, wearLineup, squadLineup } from "./data/shareItems.js";
+import { newGame, dateOf, videoFor, countedSets } from "./domain/match/game.js";
 import { QUICK, TEAM, firstChoices, changeRally, starRally, keepStars, dropRally, addRally, flipServe, stepBack, reopenSet, recordQuick, nameLast, markFirst, waitingFor, needsName, rankPlayers, turnText } from "./domain/match/quick.js";
+import { joinParts, isPart, endBall, noteBall, noteLabel, stepBackPart, savePart, partDone, patchBalls, openPart, PARTS } from "./domain/match/parts.js";
+import { PartRecord } from "./ui/pages/PartRecord.jsx";
 import { addSub, dropSub, entriesAt, idsOf, serverOn } from "./domain/match/court.js";
 import { stampClip, resumeAt, alignSets } from "./domain/match/video.js";
 import { AnchorPage } from "./ui/pages/AnchorPage.jsx";
@@ -48,13 +54,15 @@ import { CourtEditor } from "./ui/components/CourtEditor.jsx";
    PART 3 — UI
    ============================================================ */
 
-const wearSquad = (team, squad) => {
+const wearSquad = (team, squad, whole = false) => {
   if (!team || !squad) return team;
   const p = practiceOf(team);
-  const t = squad.lineup ? { lineup: squad.lineup } : (squad.pub ? p.pubs[squad.date] || { teams: [] } : squadsOn(p, team.roster, squad.date)).teams[squad.i];
+  const t = whole ? fullSquad(p, team.roster, squad.date, squad.i) : squad.lineup ? { lineup: squad.lineup } : (squad.pub ? p.pubs[squad.date] || { teams: [] } : squadsOn(p, team.roster, squad.date)).teams[squad.i];
   if (!t) return team;
   return { ...wearLineup(team, { ...t.lineup, name: team.name, anchors: team.anchors }), pickLimit: team.pickLimit, squadNo: squad.i + 1, squadIds: t.ids };
 };
+
+const practiceGame = (teamId, date) => `gm-practice-${teamId}-${date}`;
 
 export default function RotationBoard() {
   const [teams, setTeams] = useState(DEFAULT_TEAMS);
@@ -63,7 +71,19 @@ export default function RotationBoard() {
   const [renaming, setRenaming] = useState(null);
   const [renameSet, setRenameSet] = useState(null);
 
-  const [tab, setTab] = useState("players");
+  const shared = useSyncExternalStore(share.subscribe, share.get, share.get);
+  const [rawTab, setRawTab] = useState(null);
+  const [tool, setTool] = useState(null);
+  const [menu, setMenu] = useState(false);
+  const [asMember, setAsMember] = useState(false);
+  const [trying, setTrying] = useState(false);
+  const [today] = useState(() => dateOf());
+  const sharedHere = shared.on && !!shared.team && shared.team.id === activeId;
+  const viewRole = asMember ? "member" : sharedHere ? shared.me.role : "captain";
+  const onlyLook = viewRole === "member" && (asMember || !trying);
+  const wanted = rawTab || (viewRole === "member" ? "practice" : "players");
+  const tab = tool ? "tool" : onlyLook && ["setup", "anchor"].includes(wanted) ? "sheet" : wanted;
+  const setTab = (k) => { setRawTab(k); setTool(null); setMenu(false); };
   const [selZone, setSelZone] = useState(null);
   const [saveState, setSaveState] = useState("");
   const [saveFailed, setSaveFailed] = useState(false);
@@ -82,6 +102,9 @@ export default function RotationBoard() {
   const [match, setMatch] = useState(null);
   const [sets, setSets] = useState([]);
   const [games, setGames] = useState([]);
+  const heldId = match ? setId(match) : null;
+  const shownSets = useMemo(() => joinParts(heldId ? sets.map((x) => (setId(x) === heldId ? { ...x, gameId: null, teamId: null } : x)) : sets), [sets, heldId]);
+  const revising = !!match && sets.some((x) => isHeld(match, setId(x)));
   const [openGame, setOpenGame] = useState(null);
   const [mView, setMView] = useState("games");
   const [endArmed, setEndArmed] = useState(null);
@@ -118,8 +141,11 @@ export default function RotationBoard() {
   const liveSquad = match && tab === "match" && mView === "live" && (!match.teamId || match.teamId === activeId) ? match : null;
   const squad = useMemo(() => {
     if (liveSquad) return liveSquad.squad ? { i: liveSquad.squad - 1, date: liveSquad.practice, lineup: liveSquad.worn, fixed: true } : null;
-    return squadSel && !["players", "practice"].includes(tab) ? squadSel : null;
-  }, [liveSquad, squadSel, tab]);
+    if (!baseTeam || !squadSel || squadSel.team !== activeId || ["players", "practice", "tool"].includes(tab)) return null;
+    if (tab === "match" && openGame !== practiceGame(activeId, squadSel.date)) return null;
+    const box = practiceOf(baseTeam)[squadSel.pub ? "pubs" : "days"][squadSel.date];
+    return box && box.teams && box.teams[squadSel.i] ? squadSel : null;
+  }, [liveSquad, squadSel, tab, baseTeam, activeId, openGame]);
   const team = useMemo(() => wearSquad(baseTeam, squad), [baseTeam, squad]);
   const roster = useMemo(() => (team ? team.roster : []), [team]);
   const court = team ? team.court : EMPTY_COURT;
@@ -127,10 +153,16 @@ export default function RotationBoard() {
   const patchTeam = (fn) => patchBase((t) => {
     if (!squad) return fn(t);
     if (squad.fixed || squad.pub) return t;
-    const next = fn(wearSquad(t, squad));
+    const next = fn(wearSquad(t, squad, true));
     return { ...t, anchors: next.anchors, practice: patchSquad(practiceOf(t), squad.date, squad.i, { lineup: squadLineup(next) }) };
   });
   const goTab = (k) => { if (squadSel && squadSel.pub && ["setup", "anchor"].includes(k)) setSquadSel(null); setTab(k); };
+  const inLineup = ["setup", "sheet", "anchor", "flow"].includes(tab);
+  const mainTab = inLineup ? (viewRole === "member" || (squad && squad.pub) ? "practice" : "setup") : tab;
+  const goMain = (k) => { setTrying(false); setSelZone(null); goTab(k); };
+  const leaveTeam = () => { setActiveId(null); setSelZone(null); setMenu(false); setTool(null); setAsMember(false); setTrying(false); };
+  const arrange = () => { if (viewRole === "member" && !(squad && squad.pub)) setTrying(true); setTab("setup"); };
+  const squadDay = viewRole === "captain" && baseTeam ? (squadSel && squadSel.team === activeId && !squadSel.pub && squadSel.date) || nextSquadDay(practiceOf(baseTeam), today) : null;
   const pri = (team && team.pri) || {};
   // 隊伍模式：引擎要靠它判斷砲中背(雙)的舉球這一輪算副攻還是舉球
   const teamMode = (team && team.mode) || null;
@@ -204,7 +236,7 @@ export default function RotationBoard() {
     setTeams((T) => [...T, t]);
     setActiveId(t.id);
     setNewName("");
-    setTab("players");
+    setTab(null);
   };
   const renameTeam = (id, name) => setTeams((T) => T.map((t) => (t.id === id ? { ...t, name } : t)));
   const removeTeam = (id) => {
@@ -217,16 +249,15 @@ export default function RotationBoard() {
     if (match && match.teamId === id) { setMatch(null); setHist([]); }
     if (activeId === id) setActiveId(null);
   };
-  const shared = useSyncExternalStore(share.subscribe, share.get, share.get);
   const [loaded, setLoaded] = useState(false);
   const [invite, setInvite] = useState(readInvite);
   const [refused, setRefused] = useState(null);
   const latestRef = useRef(null);
   useLayoutEffect(() => { latestRef.current = { teams, activeId, match, sets, games }; });
   const inShared = shared.on && !!team && !!shared.team && team.id === shared.team.id;
-  const isCaptain = !inShared || shared.me.role === "captain";
+  const isCaptain = viewRole === "captain";
   const nameBy = (id) => (shared.people.find((p) => p.id === id) || {}).name || "隊友";
-  const may = (kind, id) => !inShared || share.mayEdit(kind, id);
+  const may = (kind, id) => (asMember ? inShared && (shared.meta[`${kind}:${id}`] || {}).by === shared.me.id : !inShared || share.mayEdit(kind, id));
   const refuse = (kind, id) => setRefused(`這${kind === "set" ? "一局" : "場比賽"}是${nameBy((shared.meta[`${kind}:${id}`] || {}).by)}記的，只有記的人和管理員能改。`);
   const guard = (kind, id, run) => { if (may(kind, id)) { setRefused(null); run(); } else refuse(kind, id); };
   const guardSet = (idx, run) => guard("set", setId(sets[idx]), run);
@@ -245,7 +276,7 @@ export default function RotationBoard() {
           if (d.activeId) setActiveId(d.activeId);
           if (d.match) {
             setMatch(d.match);
-            if (d.activeId && (!d.match.teamId || d.match.teamId === d.activeId)) { setTab("match"); setMView("live"); }
+            if (d.activeId && (!d.match.teamId || d.match.teamId === d.activeId)) { setRawTab("match"); setMView("live"); }
           }
           if (Array.isArray(d.sets)) setSets(d.sets);
           if (Array.isArray(d.games)) setGames(d.games);
@@ -373,12 +404,12 @@ export default function RotationBoard() {
   const myId = inShared ? shared.me.playerId : null;
   const inSquad = (id) => !team || !team.squadIds || team.squadIds.includes(id);
   const chart = lineup.map((e) => (e ? { ...e, name: faceOf(e) } : e));
-  const bench = rankPlayers(roster.filter((e) => !court.includes(e.id) && e.id !== liberoId && inSquad(e.id)), countedSets(sets.filter((x) => x.teamId === activeId)));
+  const bench = rankPlayers(roster.filter((e) => !court.includes(e.id) && e.id !== liberoId && inSquad(e.id)), countedSets(shownSets.filter((x) => x.teamId === activeId)));
   const matchHere = !!match && (!match.teamId || match.teamId === activeId);
   const drawnCount = useMemo(
-    () => sets.filter((x) => x.teamId === activeId && x.input !== "quick").length
-      + (match && matchHere && match.input !== "quick" && match.rallies.length ? 1 : 0),
-    [sets, activeId, match, matchHere]);
+    () => shownSets.filter((x) => x.teamId === activeId && x.input !== "quick").length
+      + (match && matchHere && match.input !== "quick" && !isPart(match) && match.rallies.length ? 1 : 0),
+    [shownSets, activeId, match, matchHere]);
   // 全圖左欄／輸出 PNG 的位置簡寫：那一輪算一次
   const tagOf = (lu, r, e) => (e ? roleTagsAt(lu, r, teamMode)[e.id] || "？" : "？");
   // 六個號位都取得到位置（有球員或模式排得出來）就算可以輪轉
@@ -397,10 +428,11 @@ export default function RotationBoard() {
     return out;
   })();
 
+  const lookOnly = onlyLook || !!(squad && squad.pub);
   const clashes = backConflicts(lineup, backMode, teamMode); // 六輪 × 三人，直接算就好
 
   /* ---- 比賽追蹤 ---- */
-  const mLineup = match ? entriesAt(match, Infinity, byId) : [];
+  const mLineup = match ? entriesAt(match, isPart(match) ? match.rallies.length : Infinity, byId) : [];
   const mReady = mLineup.length === 6 && mLineup.every(Boolean);
   const mAhead = match ? roundsAhead(court, match.court) : 0;
   const mLiberoId = match && match.libs ? match.liberoId || null : liberoId;
@@ -421,7 +453,7 @@ export default function RotationBoard() {
   });
 
   const [handing, setHanding] = useState(false);
-  const canHand = inShared && shared.status === "ok" && !!match && (!match.teamId || match.teamId === activeId) && !shared.hand && !shared.meta[`set:${setId(match)}`];
+  const canHand = inShared && !!match && !isPart(match) && shared.status === "ok" && !!match && (!match.teamId || match.teamId === activeId) && !shared.hand && !shared.meta[`set:${setId(match)}`];
   const handOver = async () => {
     setHanding(true);
     setRefused(null);
@@ -460,13 +492,13 @@ export default function RotationBoard() {
   };
 
   const recordSquad = () => {
-    const id = `gm-practice-${activeId}-${squad.date}`;
+    const id = practiceGame(activeId, squad.date);
     setGames((G) => (G.some((g) => g.id === id) ? G : [...G, { ...newGame(activeId, { name: `${dayText(squad.date)}練習`, date: squad.date, kind: "練習賽", bestOf: 5 }), id }]));
     setOpenGame(id);
     setMView("games");
     setTab("match");
   };
-  const startMatch = ({ game, setNo, input, weServe, target }) => {
+  const startMatch = ({ game, setNo, input, part, split, weServe, target, main }) => {
     setHist([]);
     setSaid(null);
     setSkipAt(null);
@@ -478,7 +510,12 @@ export default function RotationBoard() {
       name: game.name, gameId: game.id, setNo, input, target, teamId: activeId, ...(videoFor(game, setNo) ? { video: videoFor(game, setNo) } : {}),
       startedAt: Date.now(), ...(squad ? { squad: squad.i + 1, practice: squad.date, worn: squadLineup(team) } : {}),
       court: [...court], libs: court.flatMap((id, i) => (byId[id] && byId[id].libero ? [i] : [])), liberoId, setters: settersNow(), us: 0, them: 0, rot: 0, serving: weServe, serveCount: 0,
-      serverId: null, page: input === "quick" ? "quick" : weServe ? "serve" : "recv", marks: [], rallies: [], winner: null,
+      ...(part ? { part, notes: [] } : {}), ...(split ? { split: true } : {}),
+      ...(main ? {
+        follow: main.rallies.map((ra) => ra.won), libs: main.libs, court: main.court, setters: main.setters, liberoId: main.liberoId || null, serving: main.rallies[0].serving, target: main.target || target,
+        ...(main.subs ? { subs: main.subs } : {}), ...(main.squad ? { squad: main.squad, practice: main.practice, worn: main.worn } : {}),
+      } : {}),
+      serverId: null, page: input !== "draw" ? "quick" : weServe ? "serve" : "recv", marks: [], rallies: [], winner: null,
     });
     setMView("live");
   };
@@ -520,7 +557,21 @@ export default function RotationBoard() {
     setSkipAt(match.rallies.length);
     tell(match, turnText(match, serverName(match)));
   };
-  const skipped = !!match && skipAt === match.rallies.length;
+  const skipped = !!match && (!!match.split || skipAt === match.rallies.length);
+  const partNote = (n) => {
+    remember(`${personName(n.who)} ${noteLabel(match.part, n)}`);
+    const next = noteBall(match, n, server ? server.id : null);
+    setMatch(next);
+    setEndArmed(null);
+    if (next.rallies.length > match.rallies.length) tell(next, turnText(next, serverName(next))); else setSaid(null);
+  };
+  const partEnd = (won) => {
+    remember(won ? "我們得分" : "對方得分");
+    const next = endBall(match, won, server ? server.id : null);
+    setMatch(next);
+    setEndArmed(null);
+    tell(next, turnText(next, serverName(next)));
+  };
   const swapIn = (slot, id) => {
     const out = mLineup[slot];
     remember("換人");
@@ -565,19 +616,19 @@ export default function RotationBoard() {
   const finishMatch = () => {
     undoAll();
     if (match && match.rallies.length) {
-      setSets((S) => [...S, {
+      setSets((S) => [...S.filter((x) => !isHeld(match, setId(x))), {
         at: Date.now(), teamId: match.teamId || activeId, teamName: team ? team.name : "",
         gameId: match.gameId, setNo: match.setNo, input: match.input, target: match.target,
         ...(match.video ? { video: match.video } : {}), ...(match.squad ? { squad: match.squad, practice: match.practice, worn: match.worn } : {}),
         court: match.court, setters: match.setters, mode: teamMode, liberoId: mLiberoId,
         ...(match.subs && match.subs.length ? { subs: match.subs } : {}), ...(match.libs ? { libs: match.libs } : {}),
-        name: match.name || "", us: match.us, them: match.them, rallies: match.rallies,
+        name: match.name || "", us: match.us, them: match.them, ...(match.split ? { split: true } : {}), ...(isPart(match) ? savePart(match) : { rallies: match.rallies }),
         startedAt: match.startedAt || null, endedAt: Date.now(),
         names: Object.fromEntries(roster.map((e) => [e.id, e.name || "？"])),
       }]);
     }
     if (match) setOpenGame(match.gameId);
-    const later = !!match && match.rallies.some(needsName);
+    const later = !!match && !match.split && match.rallies.some(needsName);
     if (later) setAsking({ id: setId(match), saved: true });
     setMatch(null);
     setHist([]);
@@ -587,14 +638,15 @@ export default function RotationBoard() {
     setEndArmed(null);
     setMView(later ? "names" : "games");
   };
-  const nameSet = asking ? sets.find((x) => x.teamId === activeId && setId(x) === asking.id) : null;
+  const nameIdx = asking ? sets.findIndex((x) => x.teamId === activeId && setId(x) === asking.id) : -1;
+  const nameSet = nameIdx >= 0 ? shownSets[nameIdx] : null;
   const nameIn = (idx, ri, who) => guardSet(idx, () => setSets((S) => S.map((x, i) => (i === idx
     ? { ...x, rallies: x.rallies.map((ra, j) => (j === ri ? { ...ra, who } : ra)) } : x))));
   const askEnd = (key, run) => () => {
-    if (match.winner || !match.rallies.length || endArmed === key) run();
+    if ((match.winner && key !== "drop") || !match.rallies.length || endArmed === key) run();
     else setEndArmed(key);
   };
-  const derived = hist.length || !mReady ? null : stepBack(match, serverOn);
+  const derived = hist.length || !mReady ? null : isPart(match) ? stepBackPart(match, serverOn) : stepBack(match, serverOn);
   const undoLabel = hist.length ? hist[hist.length - 1].label : derived ? derived.label : null;
   const undo = () => {
     if (!undoLabel) return;
@@ -617,8 +669,7 @@ export default function RotationBoard() {
     setFixing(false);
     setFixed(null);
     setEndArmed(null);
-    setMatch(reopenSet(x, serverOn));
-    setSets((S) => S.filter((_, i) => i !== idx));
+    setMatch(isPart(x) ? openPart({ ...x, startedAt: x.startedAt || x.at }, serverOn) : reopenSet({ ...x, startedAt: x.startedAt || x.at }, serverOn));
     setPicked([]);
     setMView("live");
   };
@@ -667,7 +718,7 @@ export default function RotationBoard() {
   };
   const keepWhy = (id) => {
     if (match && matchHere && (idsOf(match).includes(id) || id === mLiberoId)) return "這個人正在比賽，這一局存檔後才能刪除。";
-    return zoneOf(id) ? "這個人在場上，要先到「② 陣容」換下來才能刪除。" : null;
+    return zoneOf(id) ? "這個人在場上，要先到「陣容」換下來才能刪除。" : null;
   };
   const removeMember = (id) => {
     if (keepWhy(id)) return;
@@ -920,10 +971,66 @@ export default function RotationBoard() {
   const libBlock = selEntry && !selEntry.libero && !libPair
     ? liberoClash(court.map((id) => (id === selEntry.id ? { ...selEntry, libero: true } : byId[id]))) : null;
 
+  const strip = (() => {
+    if (!team || tool || tab === "flow") return null;
+    const boss = viewRole === "captain";
+    const first = setupStep(baseTeam);
+    const jump = (s) => (s.button && s.go !== tab ? [[s.button, () => goMain(s.go)]] : []);
+    if (boss && first.at === 0) return <StepStrip step={first} actions={jump(first)} />;
+    if (boss && squad && !squad.fixed && !squad.pub && tab === "setup") {
+      const s = practiceStep(practiceOf(baseTeam), baseTeam.roster, squad.date);
+      const other = s.squad !== undefined && s.squad !== squad.i && s.button;
+      return <StepStrip step={s} actions={other ? [[s.button, () => setSquadSel({ team: activeId, date: squad.date, i: s.squad })]] : []} />;
+    }
+    if (boss && ["players", "setup"].includes(tab)) return <StepStrip step={first} actions={first.at < 3 ? jump(first) : [["去排練習", () => goMain("practice")], ["去記比賽", () => goMain("match")]]} />;
+    if (tab === "match" && !["live", "names", "report"].includes(mView)) {
+      const game = games.find((g) => g.id === openGame && g.teamId === activeId);
+      if (game && match) return null;
+      const s = matchStep({ game, sets: game ? shownSets.filter((x) => x.gameId === game.id) : [], ready: court.every(Boolean), member: !boss });
+      return <StepStrip step={s} />;
+    }
+    return null;
+  })();
+  const lockedTeam = (id) => shared.on && shared.me.role === "member" && shared.team.id === id;
+  const menuItem = { ...btn, minHeight: 46, textAlign: "left", fontSize: 15, fontWeight: 700 };
+  const backupBox = (
+    <div style={{ marginTop: 16, paddingTop: 10, borderTop: `1px solid ${C.edge}` }}>
+      <div style={{ fontSize: 12, fontWeight: 800 }}>資料備份</div>
+      <div style={{ fontSize: 11, color: C.muted, marginTop: 3, marginBottom: 6 }}>
+        {store.sync ? "資料會存在這台裝置的瀏覽器，也會存進資料庫，別台裝置打開看得到。" : shared.on ? "「" + shared.team.name + "」會跟全隊一起更新，其他隊伍只存在這台裝置。" : "資料只存在這台裝置的瀏覽器裡。"}匯出的檔案可以在別台裝置匯入，或在資料不見時還原。
+      </div>
+      <div className="flex gap-1 flex-wrap">
+        <button onClick={exportBackup} style={{ ...btn, fontWeight: 700 }}>匯出備份</button>
+        <button disabled={otherTab}
+          onClick={() => (pendingImport ? confirmImport() : importRef.current && importRef.current.click())}
+          style={{ ...btn, fontWeight: 700, opacity: otherTab ? 0.4 : 1, background: pendingImport ? C.red : C.panel, color: pendingImport ? C.paper : C.ink }}>
+          {pendingImport ? "再按一次確認匯入" : "匯入備份"}
+        </button>
+        <input ref={importRef} type="file" accept=".json,application/json" style={{ display: "none" }}
+          onChange={(ev) => { const f = ev.target.files && ev.target.files[0]; ev.target.value = ""; importBackup(f); }} />
+      </div>
+      {loaded && oldBackup() && (
+        <div style={{ marginTop: 8 }}>
+          <button onClick={() => { download(oldBackup(), backupFileName().replace("備份", "更新前的備份")); setBackupMsg({ ok: true, text: "已下載更新前的紀錄" }); }} style={btn}>下載更新前的紀錄</button>
+          <div style={{ fontSize: 11, color: C.muted, marginTop: 3 }}>換成新版時，原本的紀錄另外留了一份。要還原就下載後按「匯入備份」。</div>
+        </div>
+      )}
+      <button onClick={clearSaved} disabled={otherTab || newerSave} style={{ ...btn, border: "none", background: "none", paddingLeft: 0, color: C.muted, fontSize: 11, opacity: otherTab || newerSave ? 0.4 : 1 }}>
+        {armedTeam === "__all" ? "確定全部清除，救不回來" : "清除儲存並還原預設"}
+      </button>
+      {pendingImport && (
+        <div style={{ fontSize: 11, marginTop: 6, color: C.red, fontWeight: 700 }}>{newerSave ? "匯入會覆蓋這台裝置上比較新的資料，確定嗎？3 秒內再按一次確認。" : "匯入會覆蓋目前所有資料，確定嗎？3 秒內再按一次確認。"}</div>
+      )}
+      {backupMsg && (
+        <div style={{ fontSize: 11, marginTop: 6, color: backupMsg.ok ? C.green : C.red, fontWeight: 700 }}>{backupMsg.text}</div>
+      )}
+    </div>
+  );
+
   return (
     <div onClick={() => setSelZone(null)}
       style={{
-        fontFamily: FONT, color: C.ink, minHeight: "100vh", padding: 14, background: C.paper,
+        fontFamily: FONT, color: C.ink, minHeight: "100vh", padding: 14, paddingBottom: team ? 96 : 14, background: C.paper,
       }}>
       <div style={{ maxWidth: 1080, margin: "0 auto" }}>
       <style>{`
@@ -942,13 +1049,22 @@ export default function RotationBoard() {
       {store.sync && <SyncNotice sync={store.sync} onBackup={exportBackup} />}
       {!SYNC_ENABLED && invite && (
         <JoinCard token={invite} shared={shared} disabled={!loaded || otherTab || newerSave}
-          onDone={(id) => { setInvite(null); if (id) { setActiveId(id); setTab("match"); setMView("games"); } }} />
+          onDone={(id) => { setInvite(null); if (id) { setActiveId(id); setTab(null); setMView("games"); } }} />
       )}
-      {shared.on && !invite && <ShareNotice shared={shared} refused={refused} onSeen={() => setRefused(null)} onManage={() => { setActiveId(null); setSelZone(null); }} />}
+      {shared.on && !invite && <ShareNotice shared={shared} refused={refused} onSeen={() => setRefused(null)} onManage={() => { setMenu(false); setTool("share"); }} />}
       {otherTab && (
         <div className="no-print flex items-center gap-2 flex-wrap" style={{ ...card, borderColor: "#D9A621", background: "#F6E3A1", color: C.ink, marginBottom: 8, padding: 9, fontSize: 12, fontWeight: 700 }}>
           <span style={{ flex: 1, minWidth: 0 }}>這份資料在另一個分頁被修改了，請重新整理這一頁，避免互相覆蓋（這一頁已暫停存檔）</span>
           <button onClick={() => window.location.reload()} style={{ ...btn, fontWeight: 700 }}>重新整理</button>
+        </div>
+      )}
+      {FRESH && (
+        <div role="note" aria-label="從頭試用" className="no-print" style={{ ...card, padding: 10, marginBottom: 8, fontSize: 13 }}>
+          <div><b>從頭試用</b>：這裡的資料關掉分頁就不見，不會動到你原本的隊伍。</div>
+          <div className="flex gap-2" style={{ marginTop: 8 }}>
+            <button onClick={() => window.location.assign("/?try=new")} style={btn}>再從頭來一次</button>
+            <button onClick={() => window.location.assign("/")} style={btn}>回到原本的資料</button>
+          </div>
         </div>
       )}
       {newerSave && (
@@ -959,23 +1075,34 @@ export default function RotationBoard() {
       )}
       <div className="flex items-baseline justify-between flex-wrap gap-2 mb-2 no-print">
         <div>
-          <div style={{ fontSize: 19, fontWeight: 800 }}>排球輪轉板</div>
-          <div style={{ fontSize: 11, color: C.muted }}>
-            {team ? team.name : "尚未選擇隊伍"}
-          </div>
+          <div style={{ fontSize: 19, fontWeight: 800 }}>{team ? team.name || "未命名" : "排球輪轉板"}</div>
+          {!team && <div style={{ fontSize: 11, color: C.muted }}>尚未選擇隊伍</div>}
         </div>
-        {team && (
-          <div className="flex gap-1 flex-wrap justify-end">
-            <button onClick={() => { setActiveId(null); setSelZone(null); }} style={btn}>切換隊伍</button>
-            {[["practice", "練習"], ["players", "① 球員"], ["setup", "② 陣容"], ["match", "③ 比賽"], ["sheet", "④ 全圖"], ["anchor", "⑤ 定點"]].map(([k, l]) => (
-              <button key={k} onClick={() => goTab(k)}
-                style={{ ...btn, background: tab === k ? C.ink : C.panel, color: tab === k ? C.paper : C.ink }}>
-                {l}
-              </button>
-            ))}
-          </div>
-        )}
+        {team && <button onClick={() => setMenu(!menu)} aria-label="更多" aria-expanded={menu} style={{ ...btn, minWidth: 48, minHeight: 40, fontSize: 18, fontWeight: 800, lineHeight: 1 }}>⋯</button>}
       </div>
+      {team && menu && (
+        <div role="group" aria-label="更多功能" className="no-print" style={{ ...card, padding: 8, marginBottom: 8, display: "grid", gap: 6 }}>
+          <button onClick={() => { setMenu(false); setTool("help"); }} style={menuItem}>怎麼用</button>
+          <button onClick={leaveTeam} style={menuItem}>切換隊伍</button>
+          {!SYNC_ENABLED && <button onClick={() => { setMenu(false); setTool("share"); }} style={menuItem}>大家一起更新</button>}
+          <button onClick={() => { setMenu(false); setTool("backup"); }} style={menuItem}>資料備份</button>
+          {!asMember && viewRole !== "member" && <button onClick={() => { setAsMember(true); setSquadSel(null); setMView("games"); setTab("practice"); }} style={menuItem}>看隊員看到的樣子</button>}
+        </div>
+      )}
+      {team && asMember && (
+        <div role="note" className="no-print flex items-center gap-2" style={{ ...card, padding: 10, marginBottom: 8, borderColor: C.ink, fontSize: 13, fontWeight: 700 }}>
+          <span style={{ flex: 1 }}>這是隊員看到的樣子。{myId ? "「我的」是你自己的。" : "你的連結沒有對到名單上的人，所以「我的」是空的。"}</span>
+          <button onClick={() => { setAsMember(false); setSquadSel(null); setTab("practice"); }} style={btn}>回到管理</button>
+        </div>
+      )}
+      {team && tool && (
+        <div style={card}>
+          <button onClick={() => setTool(null)} style={{ ...btn, minHeight: 44 }}>← 回來</button>
+          {tool === "help" ? <Guide list={viewRole === "member" ? MEMBER_GUIDE : GUIDE} onGo={goMain} /> : tool === "share" ? FRESH ? <div style={{ marginTop: 14, fontSize: 14 }}>從頭試用不會連到大家的資料，所以這裡不能共用。</div> : loaded && <SharePanel shared={shared} teams={teams} /> : backupBox}
+        </div>
+      )}
+
+      {strip}
 
       {/* 團隊選擇：沒有選定團隊時就只有這一頁 */}
       {!team && (
@@ -984,7 +1111,7 @@ export default function RotationBoard() {
             選擇隊伍
           </div>
           <div style={{ fontSize: 11, color: C.muted, marginTop: 6, marginBottom: 10 }}>
-            每支隊伍有自己的球員名單、輪轉順序與定點。點兩下隊伍名稱可改名。
+            {shared.on && shared.me.role === "member" ? "點「進入」就看得到你的隊伍。" : "第一次用：打上隊名，按「＋ 建立隊伍」。已經有隊伍的，按「進入」。點兩下隊伍名稱可改名。"}
           </div>
 
           {teams.length === 0 && (
@@ -1012,7 +1139,7 @@ export default function RotationBoard() {
                       border: `1px solid ${C.ink}`, background: "#fff",
                     }} />
                 ) : (
-                  <div onDoubleClick={() => setRenaming(t.id)}
+                  <div onDoubleClick={() => { if (!lockedTeam(t.id)) setRenaming(t.id); }}
                     style={{ fontSize: 14, fontWeight: 800, cursor: "text" }}>
                     {t.name || "未命名"}
                   </div>
@@ -1021,17 +1148,17 @@ export default function RotationBoard() {
                   {t.roster.length} 名球員・場上 {t.court.filter(Boolean).length}/6
                 </div>
               </div>
-              <button onClick={() => { setActiveId(t.id); setSquadSel(null); setTab("players"); setOpenGame(null); setMView("games"); setSelZone(null); }}
+              <button onClick={() => { setActiveId(t.id); setSquadSel(null); setTab(null); setOpenGame(null); setMView("games"); setSelZone(null); }}
                 style={{ ...btn, background: C.ink, color: C.paper, fontWeight: 700 }}>
                 進入
               </button>
-              <button onClick={() => removeTeam(t.id)} style={{ ...btn, color: armedTeam === t.id ? C.paper : C.red, background: armedTeam === t.id ? C.red : C.panel }}>
+              {!lockedTeam(t.id) && <button onClick={() => removeTeam(t.id)} style={{ ...btn, color: armedTeam === t.id ? C.paper : C.red, background: armedTeam === t.id ? C.red : C.panel }}>
                 {armedTeam === t.id ? (shared.on && shared.team.id === t.id ? "只從這台裝置拿掉" : "連同比賽紀錄一起刪除") : "刪除"}
-              </button>
+              </button>}
             </div>
           ))}
 
-          <div className="flex gap-1 mt-3">
+          {!(shared.on && shared.me.role === "member") && <div className="flex gap-1 mt-3">
             <input value={newName} onChange={(e) => setNewName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && addTeam()}
               placeholder="隊伍名稱"
@@ -1043,49 +1170,20 @@ export default function RotationBoard() {
               style={{ ...btn, fontWeight: 700, opacity: newName.trim() ? 1 : 0.4 }}>
               ＋ 建立隊伍
             </button>
-          </div>
+          </div>}
 
-          {!SYNC_ENABLED && loaded && <SharePanel shared={shared} teams={teams} />}
+          {!SYNC_ENABLED && !FRESH && loaded && <SharePanel shared={shared} teams={teams} />}
 
-          <div style={{ marginTop: 16, paddingTop: 10, borderTop: `1px solid ${C.edge}` }}>
-            <div style={{ fontSize: 12, fontWeight: 800 }}>資料備份</div>
-            <div style={{ fontSize: 11, color: C.muted, marginTop: 3, marginBottom: 6 }}>
-              {store.sync ? "資料會存在這台裝置的瀏覽器，也會存進資料庫，別台裝置打開看得到。" : shared.on ? "「" + shared.team.name + "」會跟全隊一起更新，其他隊伍只存在這台裝置。" : "資料只存在這台裝置的瀏覽器裡。"}匯出的檔案可以在別台裝置匯入，或在資料不見時還原。
-            </div>
-            <div className="flex gap-1 flex-wrap">
-              <button onClick={exportBackup} style={{ ...btn, fontWeight: 700 }}>匯出備份</button>
-              <button disabled={otherTab}
-                onClick={() => (pendingImport ? confirmImport() : importRef.current && importRef.current.click())}
-                style={{ ...btn, fontWeight: 700, opacity: otherTab ? 0.4 : 1, background: pendingImport ? C.red : C.panel, color: pendingImport ? C.paper : C.ink }}>
-                {pendingImport ? "再按一次確認匯入" : "匯入備份"}
-              </button>
-              <input ref={importRef} type="file" accept=".json,application/json" style={{ display: "none" }}
-                onChange={(ev) => { const f = ev.target.files && ev.target.files[0]; ev.target.value = ""; importBackup(f); }} />
-            </div>
-            {loaded && oldBackup() && (
-              <div style={{ marginTop: 8 }}>
-                <button onClick={() => { download(oldBackup(), backupFileName().replace("備份", "更新前的備份")); setBackupMsg({ ok: true, text: "已下載更新前的紀錄" }); }} style={btn}>下載更新前的紀錄</button>
-                <div style={{ fontSize: 11, color: C.muted, marginTop: 3 }}>換成新版時，原本的紀錄另外留了一份。要還原就下載後按「匯入備份」。</div>
-              </div>
-            )}
-            <button onClick={clearSaved} disabled={otherTab || newerSave} style={{ ...btn, border: "none", background: "none", paddingLeft: 0, color: C.muted, fontSize: 11, opacity: otherTab || newerSave ? 0.4 : 1 }}>
-              {armedTeam === "__all" ? "確定全部清除，救不回來" : "清除儲存並還原預設"}
-            </button>
-            {pendingImport && (
-              <div style={{ fontSize: 11, marginTop: 6, color: C.red, fontWeight: 700 }}>{newerSave ? "匯入會覆蓋這台裝置上比較新的資料，確定嗎？3 秒內再按一次確認。" : "匯入會覆蓋目前所有資料，確定嗎？3 秒內再按一次確認。"}</div>
-            )}
-            {backupMsg && (
-              <div style={{ fontSize: 11, marginTop: 6, color: backupMsg.ok ? C.green : C.red, fontWeight: 700 }}>{backupMsg.text}</div>
-            )}
-          </div>
+          {backupBox}
         </div>
       )}
 
       {team && tab === "practice" && (
-        <PracticePage key={team.id} team={team} games={games} me={inShared ? shared.me : null}
+        <PracticePage key={team.id} team={team} games={games} me={asMember ? { id: "me", name: "", playerId: null, ...(inShared ? shared.me : {}), role: "member" } : inShared ? shared.me : null}
+          own={inShared && shared.own} onFormal={(k) => { setSquadSel(null); setTab(k); }}
           start={squadSel ? squadSel.date : null} lineup={squadLineup(team)}
-          onOpen={(date, i, k) => { setSquadSel({ date, i, pub: true }); setSelZone(null); setTab(k); }}
-          onLineup={(date, i) => { setSquadSel({ date, i }); setSelZone(null); setTab("setup"); }}
+          onOpen={(date, i, k) => { setSquadSel({ team: activeId, date, i, pub: true }); setSelZone(null); setTab(k); }}
+          onLineup={(date, i) => { setSquadSel({ team: activeId, date, i }); setSelZone(null); setTab("setup"); }}
           onPractice={(fn) => patchBase((t) => ({ ...t, practice: fn(practiceOf(t)) }))}
           onGames={() => { setTab("match"); setMView("games"); }} />
       )}
@@ -1096,6 +1194,26 @@ export default function RotationBoard() {
           note={((squad.pub ? practiceOf(baseTeam).pubs[squad.date] : dayOf(practiceOf(baseTeam), squad.date)).teams[squad.i] || {}).note || ""}
           onNote={(note) => patchBase((t) => ({ ...t, practice: patchSquad(practiceOf(t), squad.date, squad.i, { note }) }))} />
       )}
+      {team && inLineup && (
+        <>
+          {squadDay && mainTab === "setup" && (
+            <SubTabs label="排哪一份陣容" now={squad ? squad.i : "formal"} onGo={(k) => { setSelZone(null); setSquadSel(k === "formal" ? null : { team: activeId, date: squadDay, i: k }); }}
+              tabs={[["formal", "正式"], ...dayOf(practiceOf(baseTeam), squadDay).teams.map((_, i) => [i, squadName(i)])]} />
+          )}
+          <SubTabs label="怎麼看陣容" now={tab} onGo={(k) => { setSelZone(null); setTab(k); }}
+            tabs={onlyLook || (squad && squad.pub) ? [["flow", "一球一球走"], ["sheet", "六輪全圖"]] : [["setup", "排人"], ["sheet", "六輪全圖"], ["anchor", "微調站位"]]} />
+          {(inShared || asMember) && !squad && (
+            <div role="note" className="flex items-center gap-2 flex-wrap no-print" style={{ marginBottom: 8, padding: 10, borderRadius: 10, background: C.panel, border: `1px solid ${C.edge}`, fontSize: 13 }}>
+              <span style={{ flex: 1, minWidth: 180 }}>
+                {isCaptain ? "你排的陣容會更新給全隊看。" : shared.own ? "這是你自己試排的，只有你看得到。" : onlyLook ? "這是管理員排的陣容。" : "這是管理員排的陣容。你可以改來試試看，改了只有你看得到。"}
+              </span>
+              {!isCaptain && shared.own && <button onClick={() => share.useOfficial()} style={btn}>換回管理員排的</button>}
+              {onlyLook && !asMember && <button onClick={arrange} style={btn}>我要試排</button>}
+              {viewRole === "member" && !onlyLook && <button onClick={() => { setTrying(false); setTab("sheet"); }} style={btn}>試排好了</button>}
+            </div>
+          )}
+        </>
+      )}
       {team && tab === "flow" && (
         <FlowPanel court={lineup.map((e) => (e ? e.id : null))} mySlot={myId ? court.indexOf(myId) : -1}
           nameOf={(id) => ((lineup.find((e) => e && e.id === id) || {}).name) || "1 號位的人"}
@@ -1105,7 +1223,7 @@ export default function RotationBoard() {
             return <Court teamMode={teamMode} fluid ball={{ d1: "R", d2: "C", d3: "L" }[scene]} spots={fm.spots.map((s) => (myId && (s.lib ? s.libId : (s.e || {}).id) === myId ? { ...s, strong: true } : s))} />;
           }} />
       )}
-      {team && tab !== "practice" && issues.length > 0 && (
+      {team && inLineup && issues.length > 0 && (
         <div className="no-print" style={{ ...card, borderColor: C.warn, marginBottom: 8, padding: 9 }}>
           <div style={{ fontSize: 12, color: C.warn, fontWeight: 700 }}>
             位置錯誤 {issues.length} 處
@@ -1127,14 +1245,6 @@ export default function RotationBoard() {
           </div>
           <span style={{ fontSize: 13, color: C.muted, marginLeft: 8 }}>點圓圈選人；按住拖到另一格，兩個人就互換</span>
 
-          {inShared && !squad && (
-            <div role="note" className="flex items-center gap-2 flex-wrap" style={{ marginTop: 10, padding: 10, borderRadius: 10, background: C.paper, fontSize: 13 }}>
-              <span style={{ flex: 1, minWidth: 180 }}>
-                {isCaptain ? "你排的陣容會更新給全隊看。" : shared.own ? "這是你自己試排的，只有你看得到。" : "這是管理員排的陣容。你可以改來試試看，改了只有你看得到。"}
-              </span>
-              {!isCaptain && shared.own && <button onClick={() => share.useOfficial()} style={btn}>換回管理員排的</button>}
-            </div>
-          )}
           {!team.mode && (
             <div role="note" style={{ marginTop: 10, padding: 12, borderRadius: 10, background: "#FBF0CF" }}>
               <div style={{ fontSize: 15, fontWeight: 800 }}>先選陣形，再排人</div>
@@ -1180,7 +1290,7 @@ export default function RotationBoard() {
               )}
               <div className="flex gap-1 flex-wrap mb-2">
                 {roster.length === 0 && (
-                  <span style={{ fontSize: 11, color: C.muted }}>還沒有球員，先到①球員新增</span>
+                  <span style={{ fontSize: 11, color: C.muted }}>還沒有球員，先到「球員」新增</span>
                 )}
                 {bench.slice(0, pickLimit).map((e) => (
                   <button key={e.id} onClick={() => assign(selZone, e.id)}
@@ -1372,9 +1482,13 @@ export default function RotationBoard() {
         </div>
       )}
 
+      {team && tab === "setup" && squad && !squad.pub && isCaptain && (
+        <div style={{ marginTop: 8 }}><PublishCard practice={practiceOf(baseTeam)} roster={baseTeam.roster} date={squad.date} onPractice={(fn) => patchBase((t) => ({ ...t, practice: fn(practiceOf(t)) }))} /></div>
+      )}
+
       {team && tab === "players" && (
-        <PlayersPage key={team.id} roster={roster} sets={countedSets(sets.filter((x) => x.teamId === activeId))} games={games} keepWhy={keepWhy}
-          locked={!isCaptain} seeOnly={inShared && shared.me.role === "member" ? shared.me.playerId || "none" : null} onAdd={addMember} onAddNames={addNames} onImport={setRoster}
+        <PlayersPage key={team.id} roster={roster} sets={countedSets(shownSets.filter((x) => x.teamId === activeId))} games={games} keepWhy={keepWhy}
+          locked={!isCaptain} seeOnly={viewRole === "member" ? myId || "none" : null} onAdd={addMember} onAddNames={addNames} onImport={setRoster}
           onPatch={(id, f) => {
             setMember(id, f);
             if (f.name) setSets((S) => S.map((x) => (x.names && x.names[id] && x.names[id] !== f.name ? { ...x, names: { ...x.names, [id]: f.name } } : x)));
@@ -1396,11 +1510,11 @@ export default function RotationBoard() {
 
           {mView === "names" && nameSet && (
             <NameLater key={asking.id} set={nameSet} roster={roster} saved={asking.saved} onClose={() => { setAsking(null); setMView("games"); }}
-              onWho={(ri, who) => nameIn(sets.indexOf(nameSet), ri, who)} />
+              onWho={(ri, who) => nameIn(nameIdx, ri, who)} />
           )}
           {(mView === "games" || (mView === "names" && !nameSet) || (mView === "live" && !(match && matchHere)) || (mView === "report" && !drawnCount)) && (
-            <GamesPage key={team.id} role={inShared ? shared.me.role : "captain"} myId={myId}
-              onPractice={(fn) => patchBase((t) => ({ ...t, practice: fn(practiceOf(t)) }))} team={team} games={games} sets={sets} match={match} openId={openGame} setOpenId={setOpenGame}
+            <GamesPage key={team.id} role={viewRole} myId={myId}
+              onPractice={(fn) => patchBase((t) => ({ ...t, practice: fn(practiceOf(t)) }))} team={team} games={games} sets={shownSets} match={match} openId={openGame} setOpenId={setOpenGame}
               onCreate={(f) => { const g = newGame(activeId, f); setGames((G) => [...G, g]); setOpenGame(g.id); }}
               sign={(kind, id) => {
                 const m = inShared && shared.meta[`${kind}:${id}`];
@@ -1419,11 +1533,12 @@ export default function RotationBoard() {
               }}
               onImport={(next) => setGames((G) => next.map((g) => (may("game", g.id) ? g : G.find((x) => x.id === g.id) || g)))}
               onReopen={(idx) => guardSet(idx, () => reopen(idx))} canReopen={(x) => !!x.court && idsOf(x).every((id) => byId[id])}
-              onStart={startMatch} onResume={() => setMView("live")} onLineup={() => setTab("setup")}
+              onStart={startMatch} onResume={() => setMView("live")} onLineup={arrange} parts={sets.map((x, i) => ({ ...x, _i: i })).filter((x) => isPart(x) && x.teamId === activeId && setId(x) !== heldId)}
+              onRepair={(idx, balls) => guardSet(idx, () => setSets((S) => S.map((x, i) => (i === idx ? patchBalls(x, balls) : x))))}
               onRemoveSet={(idx) => guardSet(idx, () => { setSets((S) => S.filter((_, i) => i !== idx)); setPicked([]); })}
               onAlign={(idx, ri, clip, sec, length) => guardSet(idx, () => setSets((S) => alignSets(S, { idx, ri, clip, sec, length },
                 (x) => videoFor(games.find((g) => g.id === x.gameId) || {}, x.setNo) || x.video || "", (x) => may("set", setId(x)))))}
-              onStar={(idx, ri) => guardSet(idx, () => setSets((S) => S.map((x, i) => (i === idx ? { ...x, rallies: starRally(x.rallies, ri) } : x))))}
+              onStar={(idx, ri) => setSets((S) => S.map((x, i) => (i === idx ? { ...x, rallies: starRally(x.rallies, ri) } : x)))}
               onNames={(idx) => { setAsking({ id: setId(sets[idx]), saved: false }); setMView("names"); }}
               onWho={nameIn} />
           )}
@@ -1437,8 +1552,8 @@ export default function RotationBoard() {
                 @keyframes said { 0% { transform: scale(.9); filter: brightness(1.6); } 55% { transform: scale(1.04); } 100% { transform: scale(1); filter: none; } }
               `}</style>
               <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
-                {match.input === "quick" ? (
-                  <b style={{ fontSize: 15 }}>{match.name}・第 {match.setNo} 局・打到 {match.target} 分</b>
+                {match.input === "quick" || isPart(match) ? (
+                  <b style={{ fontSize: 15 }}>{match.name}・第 {match.setNo} 局・{isPart(match) ? `只記${PARTS[match.part].label}` : match.split ? "只記比分" : `打到 ${match.target} 分`}</b>
                 ) : (
                 <div className="flex items-baseline gap-2">
                   <span style={{ fontSize: 26, fontWeight: 800, fontFamily: MONO }}>
@@ -1458,20 +1573,20 @@ export default function RotationBoard() {
                 </div>
                 )}
                 <div className="flex gap-1 flex-wrap">
-                  {match.input !== "quick" && mReady && !inRally(match) && match.page !== "done" && !showSub && !showFix && (<>
+                  {match.input !== "quick" && !isPart(match) && mReady && !inRally(match) && match.page !== "done" && !showSub && !showFix && (<>
                     <button onClick={() => { undoAll(); setSubbing(true); }} style={{ ...btn, padding: "4px 9px" }}>換人</button>
                     <button onClick={() => { undoAll(); setFixing(true); }} style={{ ...btn, padding: "4px 9px" }}>比分不對</button></>
                   )}
-                  {match.input !== "quick" && <button onClick={() => { setInk(null); setPending(null); setBFlash(null); undo(); }}
+                  {match.input !== "quick" && !isPart(match) && <button onClick={() => { setInk(null); setPending(null); setBFlash(null); undo(); }}
                     disabled={!undoLabel}
                     style={{ ...btn, padding: "4px 9px", opacity: undoLabel ? 1 : 0.4 }}>
                     ← {undoLabel || "上一步"}
                   </button>}
                   <button onClick={askEnd("drop", () => { undoAll(); setHist([]); setMatch(null); setEndArmed(null); setMView("games"); })}
                     style={{ ...btn, padding: "4px 9px", ...(endArmed === "drop" ? { background: C.red, color: C.paper } : {}) }}>
-                    {endArmed === "drop" ? `確定不要這 ${match.rallies.length} 球` : "重新開始"}
+                    {match.follow && !revising ? endArmed === "drop" ? "確定不要" : "不補了" : revising ? endArmed === "drop" ? "確定，留原本的紀錄" : "不改了" : endArmed === "drop" ? `確定不要這 ${match.rallies.length} 球` : "重新開始"}
                   </button>
-                  {match.page !== "done" && <button onClick={askEnd("finish", finishMatch)}
+                  {(match.page !== "done" && !(isPart(match) && partDone(match))) && <button onClick={askEnd("finish", finishMatch)}
                     style={{ ...btn, padding: "4px 9px", color: C.warn, ...(endArmed === "finish" ? { background: C.ink, color: C.paper } : {}) }}>
                     {endArmed === "finish" ? "還沒打完，確定結束" : "結束並存檔"}
                   </button>}
@@ -1483,7 +1598,7 @@ export default function RotationBoard() {
               </div>
 
               <VideoPanel url={match.video}
-                from={resumeAt([...sets.filter((x) => x.gameId === match.gameId).flatMap((x) => x.rallies), ...match.rallies], match.video)}
+                from={resumeAt([...shownSets.filter((x) => x.gameId === match.gameId).flatMap((x) => x.rallies), ...match.rallies], match.video)}
                 hold={match.input === "quick" ? !skipped && !!waitingFor(match.rallies[match.rallies.length - 1]) : !!(ink || pending || bFlash)}
                 onChange={(video) => setMatch((m) => ({ ...m, video }))} />
 
@@ -1505,17 +1620,22 @@ export default function RotationBoard() {
                   onResult={quickResult} onWho={quickWho} onFirst={quickFirst} onUndo={undo} onStar={star} />
               )}
 
+              {mReady && isPart(match) && !showSub && !showFix && (
+                <PartRecord match={match} lineup={mLineup} liberoId={mLiberoId} roster={roster} server={server} undoLabel={undoLabel}
+                  onNote={partNote} onEnd={partEnd} onUndo={undo} onSub={() => setSubbing(true)} onFix={() => setFixing(true)} onSave={finishMatch} />
+              )}
+
               {mReady && fixing && !fixed && !inRally(match) && (
                 <FixForm match={match} roster={roster} onFix={fixTo} onClose={() => setFixing(false)} />
               )}
               {mReady && fixed && (
                 <FixedNote match={match} server={server ? server.name || "？" : "？"} lines={fixed} onUndo={undo} onGo={() => { setFixed(null); setFixing(false); }} />
               )}
-              {mReady && !showFix && match.page === "done" && (
+              {mReady && !showFix && match.page === "done" && !isPart(match) && (
                 <EndCheck match={match} undoLabel={undoLabel} onSave={finishMatch} onFix={() => setFixing(true)} onUndo={undo} />
               )}
 
-              {mReady && !showSub && !showFix && match.input !== "quick" && match.page !== "done" && (
+              {mReady && !showSub && !showFix && match.input !== "quick" && !isPart(match) && match.page !== "done" && (
                 <div className="flex items-baseline gap-2" style={{ marginBottom: 8 }}>
                   <span style={{ fontSize: 24, fontWeight: 800, letterSpacing: "0.05em" }}>
                     {{ serve: "發球", def: "防守", atk: "攻擊", recv: "接發" }[match.page]}
@@ -1531,7 +1651,7 @@ export default function RotationBoard() {
                 </div>
               )}
 
-              {mReady && !showSub && !showFix && match.page === "serve" && (() => {
+              {mReady && !showSub && !showFix && !isPart(match) && match.page === "serve" && (() => {
                 const fm = mForm("serve");
                 return (
                   <div>
@@ -1552,7 +1672,7 @@ export default function RotationBoard() {
                 );
               })()}
 
-              {mReady && !showSub && !showFix && (match.page === "def" || match.page === "recv" || match.page === "atk") && (() => {
+              {mReady && !showSub && !showFix && !isPart(match) && (match.page === "def" || match.page === "recv" || match.page === "atk") && (() => {
                 const isDef = match.page === "def";
                 const isAtk = match.page === "atk";
                 const kinds = isAtk
@@ -1832,7 +1952,7 @@ export default function RotationBoard() {
                 );
               })()}
 
-              {mReady && !showFix && (
+              {mReady && !showFix && !isPart(match) && (
                 <RallyList key={match.startedAt} match={match} roster={roster} busy={inRally(match) || !!pending || !!bFlash}
                   onStar={star} onUnswap={unswap}
                   onChange={(i, f) => amend(`改第 ${i + 1} 球`, changeRally(match, i, f, serverOn))}
@@ -1846,8 +1966,8 @@ export default function RotationBoard() {
       )}
 
       {team && tab === "match" && mView === "report" && drawnCount > 0 && (() => {
-        const mine = sets.map((x, i) => ({ ...x, _i: i })).filter((x) => x.teamId === activeId && x.input !== "quick");
-        const live = match && matchHere && match.input !== "quick" && match.rallies.length
+        const mine = shownSets.map((x, i) => ({ ...x, _i: i })).filter((x) => x.teamId === activeId && x.input !== "quick");
+        const live = match && matchHere && match.input !== "quick" && !isPart(match) && match.rallies.length
           ? [{ _i: -1, name: match.name, us: match.us, them: match.them, rallies: match.rallies,
                names: null, startedAt: match.startedAt || null }] : [];
         const pool = [...live, ...mine];
@@ -1870,6 +1990,10 @@ export default function RotationBoard() {
         };
         const st = statsOf(rallies);
         const atk = attackOf(rallies);
+        const mayName = (id) => viewRole !== "member" || (!!id && id === myId) || id === "__opp";
+        const veil = (spots) => (mayName(null) ? spots : spots.map((x) => ({
+          ...x, ...(x.e && !mayName(x.e.id) ? { e: { ...x.e, name: x.tag || "？" } } : {}), ...(x.lib && !mayName(x.libId) ? { libName: null } : {}),
+        })));
         const nameOf = (id) => {
           if (!id) return "未記錄";
           if (id === "__libero") return "自由球員";
@@ -1904,7 +2028,7 @@ export default function RotationBoard() {
                 <div style={{ margin: "2px 0 6px 66px", fontSize: 11, lineHeight: 1.9 }}>
                   {blameOf(rallies, k).length === 0 ? (
                     <span style={{ color: C.muted }}>沒有紀錄</span>
-                  ) : blameOf(rallies, k).map(([id, list]) => {
+                  ) : blameOf(rallies, k).filter(([id]) => mayName(id)).map(([id, list]) => {
                     const bk = k + "/" + id;
                     const bOpen = openBlame === bk;
                     const label = id === "__opp" ? "對方（不算我方球員）"
@@ -1979,7 +2103,7 @@ export default function RotationBoard() {
                   <div key={x._i} className="flex items-center gap-2" style={{ padding: "3px 0", borderTop: `1px solid ${C.edge}` }}>
                     {renameSet === x._i ? (
                       <input autoFocus value={x.name || ""}
-                        onChange={(ev) => setSets((S) => S.map((y, i) => (i === x._i ? { ...y, name: ev.target.value } : y)))}
+                        onChange={(ev) => guardSet(x._i, () => setSets((S) => S.map((y, i) => (i === x._i ? { ...y, name: ev.target.value } : y))))}
                         onBlur={() => setRenameSet(null)}
                         onKeyDown={(ev) => (ev.key === "Enter" || ev.key === "Escape") && setRenameSet(null)}
                         placeholder="比賽名稱"
@@ -2006,7 +2130,7 @@ export default function RotationBoard() {
                     <button onClick={() => {
                         if (armedSet !== x._i) { setArmedSet(x._i); return; }
                         setArmedSet(null);
-                        setSets((S) => S.filter((_, i) => i !== x._i));
+                        guardSet(x._i, () => setSets((S) => S.filter((_, i) => i !== x._i)));
                         setPicked([]); // 索引會位移，直接回到全部
                       }}
                       style={{ ...btn, padding: "4px 8px", fontSize: 11, color: armedSet === x._i ? C.paper : C.warn, background: armedSet === x._i ? C.red : C.panel }}>{armedSet === x._i ? "確定刪除" : "刪除"}</button>
@@ -2028,7 +2152,7 @@ export default function RotationBoard() {
                       共 {st.total} 球・{st.us} 得 {st.them} 失
                     </span>
                   </div>
-                  <div style={{ fontSize: 10.5, color: C.muted, marginBottom: 6 }}>點任一列看是誰</div>
+                  <div style={{ fontSize: 10.5, color: C.muted, marginBottom: 6 }}>{mayName(null) ? "點任一列看是誰" : "點任一列看你自己的"}</div>
                   {WIN_ENDS.map((k) => causeRow(k, C.green, st.us))}
                   <div className="flex items-center gap-2" style={{ marginTop: 4, fontSize: 11.5, color: C.muted }}>
                     <span style={{ width: 64 }}>攔網觸球</span>
@@ -2043,7 +2167,7 @@ export default function RotationBoard() {
                   <div className="flex items-center justify-between" style={{ cursor: "pointer" }}
                     onClick={() => setOpenAtk((v) => !v)}>
                     <div style={{ fontSize: 13, fontWeight: 800 }}>攻擊表現</div>
-                    <span style={{ fontSize: 11, color: C.muted }}>{openAtk ? "收合 ▾" : "看每個人 ▸"}</span>
+                    <span style={{ fontSize: 11, color: C.muted }}>{openAtk ? "收合 ▾" : mayName(null) ? "看每個人 ▸" : "看你自己的 ▸"}</span>
                   </div>
                   <div className="flex items-baseline gap-3" style={{ marginTop: 4 }}>
                     <span style={{ fontSize: 22, fontWeight: 800, fontFamily: MONO }}>
@@ -2074,7 +2198,7 @@ export default function RotationBoard() {
                       {attackByPlayer(rallies).length === 0 && (
                         <div style={{ fontSize: 11, color: C.muted }}>還沒有畫過攻擊記號</div>
                       )}
-                      {attackByPlayer(rallies).map((a) => {
+                      {attackByPlayer(rallies).filter((a) => mayName(a.id)).map((a) => {
                         const on = openAtkWho === a.id;
                         return (
                           <div key={a.id} style={{ borderTop: `1px solid ${C.edge}` }}>
@@ -2181,7 +2305,7 @@ export default function RotationBoard() {
                             <div style={{ fontSize: 10.5, color: C.muted, textAlign: "center", marginBottom: 2 }}>
                               {l}<span style={{ fontFamily: MONO, marginLeft: 3 }}>{mk.length}</span>
                             </div>
-                            {fm.ok ? <Court teamMode={teamMode} spots={fm.spots} fluid ball={d} marks={mk} />
+                            {fm.ok ? <Court teamMode={teamMode} spots={veil(fm.spots)} fluid ball={d} marks={mk} />
                               : <div style={{ fontSize: 10, color: C.warn }}>名單未滿</div>}
                           </div>
                         );
@@ -2192,8 +2316,8 @@ export default function RotationBoard() {
                     const mk = rallies.flatMap((ra) => (ra.marks || []).filter((q) => q.src === "recv"));
                     return (
                       <div style={{ maxWidth: 300, margin: "0 auto" }}>
-                        {fm.ok ? <Court teamMode={teamMode} spots={fm.spots} fluid marks={mk} />
-                          : <div style={{ fontSize: 12, color: C.warn }}>還有格子沒排位置：到②陣容按一個陣形，或把人排進場上。</div>}
+                        {fm.ok ? <Court teamMode={teamMode} spots={veil(fm.spots)} fluid marks={mk} />
+                          : <div style={{ fontSize: 12, color: C.warn }}>還有格子沒排位置：到「陣容」按一個陣形，或把人排進場上。</div>}
                         <div style={{ fontSize: 10.5, color: C.muted, marginTop: 4, textAlign: "center" }}>
                           共 {mk.length} 個記號
                         </div>
@@ -2250,7 +2374,7 @@ export default function RotationBoard() {
                                       {SRC_LABEL[srcK]}
                                       {srcK === "def" && mk[0].dir ? `・${{ L: "副攻", C: "中間", R: "大砲" }[mk[0].dir]}` : ""}
                                     </div>
-                                    {fm.ok && <Court teamMode={teamMode} spots={fm.spots} fluid marks={mk} ball={srcK === "def" ? mk[0].dir : null} />}
+                                    {fm.ok && <Court teamMode={teamMode} spots={veil(fm.spots)} fluid marks={mk} ball={srcK === "def" ? mk[0].dir : null} />}
                                   </div>
                                 );
                               })}
@@ -2438,7 +2562,7 @@ export default function RotationBoard() {
                   <Court teamMode={teamMode} spots={fm.spots} byRole={showRole} svgRef={zRef}
                     ball={zoom.scene.ball && DEF_MAP[zoom.scene.id]} reachOf={zoom.scene.ball ? reachOf : null} size={250} flag={viol.length > 0}
                     rowColor={zoom.scene.id !== "serve"}
-                    onDown={(ev, k) => { ev.preventDefault(); setZDrag(k); }} />
+                    onDown={lookOnly ? undefined : (ev, k) => { ev.preventDefault(); setZDrag(k); }} />
                 </div>
               )}
               {viol.length > 0 && (
@@ -2447,10 +2571,10 @@ export default function RotationBoard() {
                 </div>
               )}
               <div className="flex items-center gap-2" style={{ marginTop: 6 }}>
-                <span style={{ fontSize: 11, color: C.muted }}>
+                {!lookOnly && <span style={{ fontSize: 11, color: C.muted }}>
                   拖動球員可微調這一格的站位，只影響這一輪這一張圖
-                </span>
-                {hasTweak(zoom.r, zoom.scene.id) && (
+                </span>}
+                {!lookOnly && hasTweak(zoom.r, zoom.scene.id) && (
                   <button onClick={() => clearTweaks(zoom.r, zoom.scene.id)}
                     style={{ ...btn, padding: "3px 8px", fontSize: 11, marginLeft: "auto", color: C.warn }}>
                     還原這張
@@ -2464,6 +2588,10 @@ export default function RotationBoard() {
           </div>
         );
       })()}
+      {team && (
+        <TabBar now={mainTab} onGo={goMain}
+          tabs={viewRole === "member" ? [["practice", "練習"], ["match", "比賽"], ["players", "我的"]] : [["practice", "練習"], ["players", "球員"], ["setup", "陣容"], ["match", "比賽"]]} />
+      )}
       </div>
     </div>
   );

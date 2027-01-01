@@ -1,6 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { SHARE_TABLES } from "./shareSchema.js";
-import { ROLES, KEPT, canSee, canWrite, cleanBody, isChange, sameBody } from "./shareRules.js";
+import { ROLES, KEPT, canSee, canWrite, cleanBody, isChange, onlyStars, sameBody } from "./shareRules.js";
 
 export const CODE_MIN = 16;
 const PAGE_ROWS = 200;
@@ -127,9 +127,29 @@ export class ShareService {
       const me = await this.captainOf(cx, token);
       if (playerId) {
         const [[had]] = await cx.query("SELECT id FROM shared_member WHERE team_id = ? AND player_id = ? AND revoked_at IS NULL FOR UPDATE", [me.teamId, playerId]);
-        if (had) throw new ShareError(409, "這個人已經有連結了");
+        if (had && !(role === "captain" && playerId === me.playerId)) throw new ShareError(409, "這個人已經有連結了");
       }
       return this.addMember(cx, me.teamId, { name, role, playerId });
+    });
+  }
+
+  async setMember(token, id, { role, playerId }) {
+    if (role === undefined ? !isId(playerId) : !["captain", "member"].includes(role)) throw new ShareError(400, "資料不對");
+    return this.tx(async (cx) => {
+      const me = await this.captainOf(cx, token);
+      const [[one]] = await cx.query("SELECT id, role, player_id FROM shared_member WHERE id = ? AND team_id = ? AND revoked_at IS NULL FOR UPDATE", [id, me.teamId]);
+      if (!one) throw new ShareError(404, "找不到這個人");
+      if (role !== undefined) {
+        if (id === me.id) throw new ShareError(400, "不能改自己的管理權");
+        if (!one.player_id || one.role === "coach") throw new ShareError(400, "只有名單上的球員可以加管理權");
+        await cx.query("UPDATE shared_member SET role = ? WHERE id = ?", [role, id]);
+        return { id };
+      }
+      if (one.role !== "captain" || one.player_id) throw new ShareError(400, "這條連結不能改成別人");
+      const [[had]] = await cx.query("SELECT id FROM shared_member WHERE team_id = ? AND player_id = ? AND revoked_at IS NULL FOR UPDATE", [me.teamId, playerId]);
+      if (had) throw new ShareError(409, "這個人已經有連結了");
+      await cx.query("UPDATE shared_member SET player_id = ? WHERE id = ?", [playerId, id]);
+      return { id };
     });
   }
 
@@ -152,10 +172,11 @@ export class ShareService {
     });
   }
 
-  async sync(token, { seq = 0, changes = [] }) {
+  async sync(token, { seq = 0, changes = [], v = 1 }) {
     if (!Number.isInteger(seq) || seq < 0 || !Array.isArray(changes) || changes.length > 200 || !changes.every(isChange)) throw new ShareError(400, "資料不對");
     return this.tx(async (cx) => {
-      const me = await this.memberOf(cx, token);
+      const who = await this.memberOf(cx, token);
+      const me = who.role === "captain" && who.playerId && v < 2 ? { ...who, role: "member" } : who;
       const now = this.now();
       if (!me.joinedAt) await cx.query("UPDATE shared_member SET joined_at = ? WHERE id = ?", [now, me.id]);
       const rejected = changes.length ? await this.write(cx, me, changes, now) : [];
@@ -203,7 +224,8 @@ export class ShareService {
     const rejected = [];
     for (const c of changes) {
       const [[old]] = await cx.query("SELECT * FROM shared_item WHERE team_id = ? AND kind = ? AND item_id = ?", [me.teamId, c.kind, c.id]);
-      if (!canWrite(me, c, old && old.author_id)) { rejected.push(c); continue; }
+      const starred = !!old && onlyStars(c.kind, parse(old.body), c.body);
+      if (!starred && !canWrite(me, c, old && old.author_id)) { rejected.push(c); continue; }
       const body = c.body === null ? null : cleanBody(c.kind, c.body);
       if (old ? sameBody(parse(old.body), body) : body === null) continue;
       seq += 1;
@@ -214,7 +236,7 @@ export class ShareService {
         });
       }
       if (old) {
-        await cx.query("UPDATE shared_item SET body = ?, seq = ?, editor_id = ?, updated_at = ? WHERE team_id = ? AND kind = ? AND item_id = ?", [value, seq, me.id, now, me.teamId, c.kind, c.id]);
+        await cx.query("UPDATE shared_item SET body = ?, seq = ?, editor_id = ?, updated_at = ? WHERE team_id = ? AND kind = ? AND item_id = ?", [value, seq, starred ? old.editor_id : me.id, starred ? old.updated_at : now, me.teamId, c.kind, c.id]);
       } else {
         await cx.query("INSERT INTO shared_item SET ?", {
           team_id: me.teamId, kind: c.kind, item_id: c.id, body: value, seq, author_id: me.id, editor_id: me.id, updated_at: now,

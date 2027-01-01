@@ -6,6 +6,7 @@ const putDay = (practice, date, day) => ({ ...practice, days: { ...practice.days
 
 const freeName = (i) => `第 ${i + 1} 隊`;
 export const lastDay = (practice, date) => Object.keys(practice.days).filter((d) => d < date && practice.days[d].teams && practice.days[d].teams.length).sort().pop() || null;
+export const nextSquadDay = (practice, from) => Object.keys(practice.days).filter((d) => d >= from && /^\d/.test(d) && practice.days[d].teams && practice.days[d].teams.length).sort()[0] || null;
 
 export const setCount = (practice, date, n, lineup) => {
   const day = dayOf(practice, date);
@@ -35,6 +36,11 @@ export const cutLineup = (lineup, ids) => ({
   court: (lineup.court || []).map((id) => (id && ids.includes(id) ? id : null)),
   liberoId: ids.includes(lineup.liberoId) ? lineup.liberoId : null,
 });
+
+export const fullSquad = (practice, roster, date, i) => {
+  const t = dayOf(practice, date).teams[i];
+  return t && { ...t, lineup: cutLineup(t.lineup, t.ids.filter((id) => roster.some((e) => e.id === id))) };
+};
 
 export const squadsOn = (practice, roster, date) => {
   const day = dayOf(practice, date);

@@ -32,7 +32,7 @@ const fillCourt = async () => {
 const startSet = async () => {
   await makeTeam();
   await fillCourt();
-  press("③ 比賽");
+  press("比賽");
   press("＋ 新增比賽");
   fill(/比賽名稱/, "系際盃");
   press("建立比賽");
@@ -60,19 +60,19 @@ const finish = () => { press("結束並存檔"); press("還沒打完，確定結
 describe("完整測試找到的問題", () => {
   it("比賽中的人和場上的人不能刪，會說明原因", async () => {
     await startSet();
-    press("① 球員");
+    press("球員"); press("看甲");
     expect(button("換人，現在是 甲")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "刪除 甲" })).toBe(null);
     expect(screen.getByText("這個人正在比賽，這一局存檔後才能刪除。")).toBeTruthy();
     await patchSave((d) => { d.match = null; });
-    press("① 球員");
-    expect(screen.getByText("這個人在場上，要先到「② 陣容」換下來才能刪除。")).toBeTruthy();
+    press("球員"); press("看甲");
+    expect(screen.getByText("這個人在場上，要先到「陣容」換下來才能刪除。")).toBeTruthy();
   });
 
   it("刪掉自由球員後，不會留下找不到的人", async () => {
     await makeTeam();
     await patchSave((d) => { const t = d.teams.find((x) => x.name === "新隊"); t.liberoId = t.roster[6].id; });
-    press("① 球員");
+    press("球員"); press("看甲");
     press("上一位");
     press("刪除 庚");
     press("刪除 庚");
@@ -113,7 +113,7 @@ describe("完整測試找到的問題", () => {
       const one = { ...d.sets[0], us: 25, them: 10 };
       d.sets = [{ ...one, setNo: 1 }, { ...one, setNo: 2 }];
     });
-    press("③ 比賽");
+    press("比賽");
     press(/系際盃/);
     expect(screen.queryByRole("button", { name: "我們先發球" })).toBe(null);
     expect(screen.getByText(/已經 2：0，我們贏了/)).toBeTruthy();
@@ -182,8 +182,8 @@ describe("完整測試找到的問題", () => {
     }));
     await makeTeam();
     await fillCourt();
-    press("③ 比賽");
-    press("匯入播放清單");
+    press("比賽");
+    press("比賽的更多功能"); press("匯入播放清單");
     fill("播放清單連結", "https://youtu.be/aaaaaaaaaa1");
     press("讀清單");
     expect(screen.getByRole("alert").textContent).toContain("這不是播放清單的連結");

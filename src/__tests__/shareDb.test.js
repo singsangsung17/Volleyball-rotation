@@ -117,6 +117,22 @@ describe.skipIf(!URL_DB)("大家一起更新（真的資料庫）", () => {
     expect([by("set:g1|1"), by("set:g1|100"), by("set:g1|200")]).toEqual(["管理員", "甲", "乙"]);
   });
 
+  it("隊員可以幫別人記的球標星星，大家都看得到，署名不變", async () => {
+    const mark = (d, on) => d.set2({ sets: d.state.sets.map((x) => (x.us === 25 ? { ...x, rallies: x.rallies.map((ra, i) => { const next = { ...ra, star: true }; if (i || !on) delete next.star; return next; }) } : x)) });
+    const star = (d) => !!d.state.sets.find((x) => x.us === 25).rallies[0].star;
+    const sign = () => { const { by, editor, at } = cap.share.get().meta["set:g1|1"]; return { by, editor, at }; };
+    const before = sign();
+    mark(a, true);
+    await a.share.go();
+    await Promise.all([cap.share.go(), b.share.go()]);
+    expect([a, b, cap].map(star)).toEqual([true, true, true]);
+    expect(sign()).toEqual(before);
+    mark(a, false);
+    await a.share.go();
+    await Promise.all([cap.share.go(), b.share.go()]);
+    expect([a, b, cap].map(star)).toEqual([false, false, false]);
+  });
+
   it("隊員改不了別人記的，會變回原本的；管理員可以改，舊的留一份", async () => {
     expect(b.share.mayEdit("set", "g1|100")).toBe(false);
     await b.set({ sets: b.state.sets.map((x) => (x.startedAt === 100 ? { ...x, us: 99 } : x)) });
@@ -224,6 +240,35 @@ describe.skipIf(!URL_DB)("大家一起更新（真的資料庫）", () => {
     await b.share.go();
     expect(b.share.get().status).toBe("revoked");
     expect(b.state.sets.some((x) => x.startedAt === 500)).toBe(false);
+  });
+
+  it("球員的連結加管理權：看得到大家的、改得了名單，原本的資料不會被洗掉；拿掉以後又是隊員", async () => {
+    const bodies = () => db.pool.query("SELECT item_id, body FROM shared_item WHERE team_id = ? AND kind = 'body' ORDER BY item_id", [TEAM.id]).then(([r]) => JSON.stringify(r));
+    const before = await bodies();
+    expect((await a.share.setMember(links.a.id, { role: "captain" })).status).toBe(403);
+    expect(JSON.stringify(a.state)).not.toContain("秘密二");
+    expect((await cap.share.setMember(links.a.id, { role: "captain" })).ok).toBe(true);
+    const old = await net("/api/share/sync", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${links.a.token}` }, body: JSON.stringify({ seq: 0, changes: [] }) });
+    expect((await old.json()).me.role).toBe("member");
+    await a.share.go();
+    expect(a.share.get().me).toMatchObject({ role: "captain", playerId: "p1" });
+    expect(JSON.stringify(a.state)).toContain("秘密二");
+    await a.share.go();
+    expect(await bodies()).toBe(before);
+    await a.set({ teams: a.state.teams.map((t) => ({ ...t, roster: t.roster.map((e) => (e.id === "p2" ? { ...e, name: "乙乙" } : e)) })) });
+    await cap.share.go();
+    expect(cap.state.teams[0].roster.find((e) => e.id === "p2").name).toBe("乙乙");
+    expect((await a.share.setMember(links.a.id, { role: "member" })).status).toBe(400);
+    expect((await cap.share.setMember(cap.share.get().me.id, { playerId: "p1" })).status).toBe(409);
+    expect((await cap.share.setMember(cap.share.get().me.id, { playerId: "p2" })).ok).toBe(true);
+    expect(cap.share.get().me).toMatchObject({ role: "captain", playerId: "p2" });
+    await cap.share.setMember(links.a.id, { role: "member" });
+    await a.share.go();
+    expect(a.share.get().me.role).toBe("member");
+    await a.set({ teams: a.state.teams.map((t) => ({ ...t, roster: t.roster.map((e) => (e.id === "p2" ? { ...e, name: "亂改" } : e)) })) });
+    await cap.share.go();
+    expect(cap.state.teams[0].roster.find((e) => e.id === "p2").name).toBe("乙乙");
+    expect(await bodies()).toBe(before);
   });
 
   it("管理員換手機，用開通碼找回來", async () => {

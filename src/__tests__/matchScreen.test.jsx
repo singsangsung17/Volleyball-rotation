@@ -26,7 +26,7 @@ const makeSave = () => {
 const openMatch = async () => {
   const view = render(<RotationBoard />);
   await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-  press("③ 比賽");
+  press("比賽");
   return view;
 };
 
@@ -37,6 +37,7 @@ const startDraw = (serve, name = "練習賽") => {
   press("＋ 新增比賽");
   fireEvent.change(screen.getByLabelText(/比賽名稱/), { target: { value: name } });
   press("建立比賽");
+  press("改設定或分工記");
   press("用畫的");
   press(serve === "先發球" ? "我們先發球" : "我們先接發");
   press("跟場上一樣，開始");
@@ -97,10 +98,10 @@ afterEach(() => {
 describe("開始一場比賽", () => {
   it.each([["先發球", 0], ["先接發球", 1]])("%s：記錄畫面的站位和全圖第一輪一樣", async (start, scene) => {
     await openMatch();
-    press("④ 全圖");
+    press("陣容"); press("六輪全圖");
     const want = spotsOf(courts()[scene]);
     expect(Object.keys(want).sort()).toEqual([...NAMES].sort());
-    press("③ 比賽");
+    press("比賽");
     startDraw(start);
     expect(spotsOf(courts()[0])).toEqual(want);
   });
