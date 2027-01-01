@@ -211,7 +211,7 @@ const fillMissingModes = (d) => {
 };
 
 export const BACKUP_APP = "volleyball-rotation";
-const NOT_BACKUP = "這不是排球輪轉板的備份檔";
+const NOT_BACKUP = "這不是球隊戰情室的備份檔";
 const TOO_NEW = "備份檔版本比目前程式新，請先更新網頁";
 
 export const buildBackup = ({ teams, activeId, match, sets, games }, now = new Date()) =>
@@ -219,7 +219,7 @@ export const buildBackup = ({ teams, activeId, match, sets, games }, now = new D
 
 export const backupFileName = (now = new Date()) => {
   const p = (n) => String(n).padStart(2, "0");
-  return `排球輪轉板備份-${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}.json`;
+  return `球隊戰情室備份-${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}.json`;
 };
 
 export const parseBackup = (text) => {
