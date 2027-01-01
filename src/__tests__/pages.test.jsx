@@ -21,8 +21,8 @@ beforeEach(async () => {
 afterEach(cleanup);
 
 describe("頁數整理", () => {
-  it("管理層四頁，全圖和定點併進陣容", () => {
-    expect(nav()).toEqual(["練習", "球員", "陣容", "比賽"]);
+  it("管理層五頁，全圖和定點併進陣容", () => {
+    expect(nav()).toEqual(["練習", "球員", "陣容", "比賽", "分析"]);
     press("陣容");
     ["排人", "六輪全圖", "微調站位"].forEach((n) => expect(has(n)).toBe(true));
     press("微調站位");
@@ -30,10 +30,10 @@ describe("頁數整理", () => {
     press("六輪全圖");
     expect(screen.getByText("顯示：")).toBeTruthy();
   });
-  it("隊員三頁，只能看陣容，不能改", () => {
+  it("隊員四頁，只能看陣容，不能改", () => {
     press("更多");
     press("看隊員看到的樣子");
-    expect(nav()).toEqual(["練習", "比賽", "我的"]);
+    expect(nav()).toEqual(["練習", "比賽", "我的", "分析"]);
     press("六輪全圖和試排");
     expect(has("排人")).toBe(false);
     expect(has("微調站位")).toBe(false);
@@ -43,7 +43,7 @@ describe("頁數整理", () => {
     press("我的");
     expect(has("＋ 新增")).toBe(false);
     press("回到管理");
-    expect(nav()).toEqual(["練習", "球員", "陣容", "比賽"]);
+    expect(nav()).toEqual(["練習", "球員", "陣容", "比賽", "分析"]);
   });
   it("備份在右上角，打開再回來還在同一支隊伍", () => {
     press("更多");
@@ -51,6 +51,6 @@ describe("頁數整理", () => {
     expect(has("匯出備份")).toBe(true);
     press("← 回來");
     expect(has("匯出備份")).toBe(false);
-    expect(nav()).toHaveLength(4);
+    expect(nav()).toHaveLength(5);
   });
 });

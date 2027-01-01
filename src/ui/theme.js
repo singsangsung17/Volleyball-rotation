@@ -13,3 +13,12 @@ export const field = {
 export const title = { fontSize: 18, fontWeight: 800 };
 export const hint = { fontSize: 12.5, color: C.muted, lineHeight: 1.7 };
 export const pick = (on) => (on ? primary : btn);
+
+export const ACCENT = "#1F5F9E";
+export const flat = { background: C.panel, border: `1px solid ${C.edge}`, borderRadius: 14, padding: 16 };
+export const act = { ...btn, width: "100%", minHeight: 48, fontSize: 16, fontWeight: 700, background: ACCENT, borderColor: ACCENT, color: "#fff" };
+export const plainBtn = { ...btn, width: "100%", minHeight: 44, fontSize: 15 };
+export const link = { ...btn, border: "none", background: "none", padding: "10px 0", fontSize: 15, color: ACCENT, textAlign: "left" };
+export const choose = (on) => (on ? { ...btn, background: ACCENT, borderColor: ACCENT, color: "#fff", fontWeight: 700 } : btn);
+export const note = { fontSize: 14.5, color: C.muted, lineHeight: 1.6 };
+export const sub = { fontSize: 17, fontWeight: 700, margin: "18px 0 6px" };

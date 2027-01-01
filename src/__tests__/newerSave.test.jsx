@@ -76,6 +76,7 @@ describe("存檔比程式新", () => {
   it("改了畫面上的資料也不會自動寫入", async () => {
     await mount(newerSave);
     await click("進入");
+    await click("球員");
     await addPlayer("甲");
     await wait(2000);
     expect(saved()).toBe(newerSave);

@@ -6,20 +6,23 @@ import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, KEEP_ZON
 import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, clock, attackByPlayer, attackOf, labelOf, applyAction, inRally } from "./domain/match/match.js";
 import { recognize } from "./domain/match/gesture.js";
 import { practiceOf, dayText } from "./domain/practice/practice.js";
-import { dayOf, patchSquad, squadsOn, squadName, nextSquadDay, fullSquad } from "./domain/practice/squads.js";
+import { dayOf, patchSquad, squadsOn, squadName, fullSquad } from "./domain/practice/squads.js";
 import { FlowPanel } from "./ui/pages/FlowPanel.jsx";
-import { SquadBar, PublishCard } from "./ui/pages/SquadPanel.jsx";
+import { SquadBar, SquadNote } from "./ui/pages/SquadPanel.jsx";
 import { StepStrip, Guide } from "./ui/components/StepStrip.jsx";
-import { setupStep, practiceStep, matchStep, GUIDE, MEMBER_GUIDE } from "./ui/steps.js";
+import { setupStep, matchStep, GUIDE, MEMBER_GUIDE } from "./ui/steps.js";
 import { TabBar, SubTabs } from "./ui/components/TabBar.jsx";
 import { PracticePage } from "./ui/pages/PracticePage.jsx";
+import { AnalysisPage } from "./ui/pages/AnalysisPage.jsx";
+import { BackHead } from "./ui/components/BackHead.jsx";
+import { putTally, setBalls } from "./domain/practice/tally.js";
 import { EMPTY_COURT, newPlayer, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, rotateTeam, roundsAhead, splitNames, ROSTER_LIMIT, PRESETS, slotRoleAt } from "./domain/team/team.js";
 import { STORAGE_KEY, store, upgradeSave, buildBackup, parseBackup, backupFileName, createSaveGate, keepOld, oldBackup, dropOld } from "./data/storage.js";
 import { share, freshLive } from "./data/share.js";
 import { SYNC_ENABLED } from "./data/remote.js";
 import { FRESH } from "./data/fresh.js";
 import { setId, isHeld, putTeams, putSets, putGames, wearLineup, squadLineup } from "./data/shareItems.js";
-import { newGame, dateOf, videoFor, countedSets } from "./domain/match/game.js";
+import { newGame, videoFor, countedSets } from "./domain/match/game.js";
 import { QUICK, TEAM, firstChoices, changeRally, starRally, keepStars, dropRally, addRally, flipServe, stepBack, reopenSet, recordQuick, nameLast, markFirst, waitingFor, needsName, rankPlayers, turnText } from "./domain/match/quick.js";
 import { joinParts, isPart, endBall, noteBall, noteLabel, stepBackPart, savePart, partDone, patchBalls, openPart, PARTS } from "./domain/match/parts.js";
 import { PartRecord } from "./ui/pages/PartRecord.jsx";
@@ -77,11 +80,10 @@ export default function RotationBoard() {
   const [menu, setMenu] = useState(false);
   const [asMember, setAsMember] = useState(false);
   const [trying, setTrying] = useState(false);
-  const [today] = useState(() => dateOf());
   const sharedHere = shared.on && !!shared.team && shared.team.id === activeId;
   const viewRole = asMember ? "member" : sharedHere ? shared.me.role : "captain";
   const onlyLook = viewRole === "member" && (asMember || !trying);
-  const wanted = rawTab || (viewRole === "member" ? "practice" : "players");
+  const wanted = rawTab || (viewRole === "member" || setupStep(teams.find((t) => t.id === activeId) || { roster: [], court: [] }).at > 0 ? "practice" : "players");
   const tab = tool ? "tool" : onlyLook && ["setup", "anchor"].includes(wanted) ? "sheet" : wanted;
   const setTab = (k) => { setRawTab(k); setTool(null); setMenu(false); };
   const [selZone, setSelZone] = useState(null);
@@ -141,7 +143,7 @@ export default function RotationBoard() {
   const liveSquad = match && tab === "match" && mView === "live" && (!match.teamId || match.teamId === activeId) ? match : null;
   const squad = useMemo(() => {
     if (liveSquad) return liveSquad.squad ? { i: liveSquad.squad - 1, date: liveSquad.practice, lineup: liveSquad.worn, fixed: true } : null;
-    if (!baseTeam || !squadSel || squadSel.team !== activeId || ["players", "practice", "tool"].includes(tab)) return null;
+    if (!baseTeam || !squadSel || squadSel.team !== activeId || ["players", "practice", "analysis", "tool"].includes(tab)) return null;
     if (tab === "match" && openGame !== practiceGame(activeId, squadSel.date)) return null;
     const box = practiceOf(baseTeam)[squadSel.pub ? "pubs" : "days"][squadSel.date];
     return box && box.teams && box.teams[squadSel.i] ? squadSel : null;
@@ -156,13 +158,14 @@ export default function RotationBoard() {
     const next = fn(wearSquad(t, squad, true));
     return { ...t, anchors: next.anchors, practice: patchSquad(practiceOf(t), squad.date, squad.i, { lineup: squadLineup(next) }) };
   });
+  const [practiceAt, setPracticeAt] = useState({ n: 0, date: null, view: null });
+  const toPractice = (date = null, view = null) => { setPracticeAt((x) => ({ n: x.n + 1, date, view })); setTab("practice"); window.scrollTo(0, 0); };
   const goTab = (k) => { if (squadSel && squadSel.pub && ["setup", "anchor"].includes(k)) setSquadSel(null); setTab(k); };
   const inLineup = ["setup", "sheet", "anchor", "flow"].includes(tab);
-  const mainTab = inLineup ? (viewRole === "member" || (squad && squad.pub) ? "practice" : "setup") : tab;
-  const goMain = (k) => { setTrying(false); setSelZone(null); goTab(k); };
+  const mainTab = inLineup ? (viewRole === "member" || squad ? "practice" : "setup") : tab;
+  const goMain = (k) => { setTrying(false); setSelZone(null); if (k === "setup") setSquadSel(null); if (k === "practice") toPractice(); else goTab(k); };
   const leaveTeam = () => { setActiveId(null); setSelZone(null); setMenu(false); setTool(null); setAsMember(false); setTrying(false); };
   const arrange = () => { if (viewRole === "member" && !(squad && squad.pub)) setTrying(true); setTab("setup"); };
-  const squadDay = viewRole === "captain" && baseTeam ? (squadSel && squadSel.team === activeId && !squadSel.pub && squadSel.date) || nextSquadDay(practiceOf(baseTeam), today) : null;
   const pri = (team && team.pri) || {};
   // 隊伍模式：引擎要靠它判斷砲中背(雙)的舉球這一輪算副攻還是舉球
   const teamMode = (team && team.mode) || null;
@@ -753,6 +756,7 @@ export default function RotationBoard() {
     </button>
   ));
   const [armedSet, setArmedSet] = useState(null);
+  const [moreSet, setMoreSet] = useState(false);
   const [clearArmed, setClearArmed] = useState(false);
   useEffect(() => {
     if (!clearArmed) return;
@@ -971,17 +975,15 @@ export default function RotationBoard() {
   const libBlock = selEntry && !selEntry.libero && !libPair
     ? liberoClash(court.map((id) => (id === selEntry.id ? { ...selEntry, libero: true } : byId[id]))) : null;
 
+  const arranging = !!squad && !squad.fixed && !squad.pub && tab === "setup" && isCaptain;
+  const patchPractice = (fn) => patchBase((t) => ({ ...t, practice: fn(practiceOf(t)) }));
   const strip = (() => {
     if (!team || tool || tab === "flow") return null;
     const boss = viewRole === "captain";
     const first = setupStep(baseTeam);
     const jump = (s) => (s.button && s.go !== tab ? [[s.button, () => goMain(s.go)]] : []);
     if (boss && first.at === 0) return <StepStrip step={first} actions={jump(first)} />;
-    if (boss && squad && !squad.fixed && !squad.pub && tab === "setup") {
-      const s = practiceStep(practiceOf(baseTeam), baseTeam.roster, squad.date);
-      const other = s.squad !== undefined && s.squad !== squad.i && s.button;
-      return <StepStrip step={s} actions={other ? [[s.button, () => setSquadSel({ team: activeId, date: squad.date, i: s.squad })]] : []} />;
-    }
+    if (arranging) return null;
     if (boss && ["players", "setup"].includes(tab)) return <StepStrip step={first} actions={first.at < 3 ? jump(first) : [["去排練習", () => goMain("practice")], ["去記比賽", () => goMain("match")]]} />;
     if (tab === "match" && !["live", "names", "report"].includes(mView)) {
       const game = games.find((g) => g.id === openGame && g.teamId === activeId);
@@ -1086,13 +1088,13 @@ export default function RotationBoard() {
           <button onClick={leaveTeam} style={menuItem}>切換隊伍</button>
           {!SYNC_ENABLED && <button onClick={() => { setMenu(false); setTool("share"); }} style={menuItem}>大家一起更新</button>}
           <button onClick={() => { setMenu(false); setTool("backup"); }} style={menuItem}>資料備份</button>
-          {!asMember && viewRole !== "member" && <button onClick={() => { setAsMember(true); setSquadSel(null); setMView("games"); setTab("practice"); }} style={menuItem}>看隊員看到的樣子</button>}
+          {!asMember && viewRole !== "member" && <button onClick={() => { setAsMember(true); setSquadSel(null); setMView("games"); toPractice(); }} style={menuItem}>看隊員看到的樣子</button>}
         </div>
       )}
       {team && asMember && (
         <div role="note" className="no-print flex items-center gap-2" style={{ ...card, padding: 10, marginBottom: 8, borderColor: C.ink, fontSize: 13, fontWeight: 700 }}>
           <span style={{ flex: 1 }}>這是隊員看到的樣子。{myId ? "「我的」是你自己的。" : "你的連結沒有對到名單上的人，所以「我的」是空的。"}</span>
-          <button onClick={() => { setAsMember(false); setSquadSel(null); setTab("practice"); }} style={btn}>回到管理</button>
+          <button onClick={() => { setAsMember(false); setSquadSel(null); toPractice(); }} style={btn}>回到管理</button>
         </div>
       )}
       {team && tool && (
@@ -1148,7 +1150,7 @@ export default function RotationBoard() {
                   {t.roster.length} 名球員・場上 {t.court.filter(Boolean).length}/6
                 </div>
               </div>
-              <button onClick={() => { setActiveId(t.id); setSquadSel(null); setTab(null); setOpenGame(null); setMView("games"); setSelZone(null); }}
+              <button onClick={() => { setActiveId(t.id); setSquadSel(null); toPractice(); setTab(null); setOpenGame(null); setMView("games"); setSelZone(null); }}
                 style={{ ...btn, background: C.ink, color: C.paper, fontWeight: 700 }}>
                 進入
               </button>
@@ -1179,29 +1181,33 @@ export default function RotationBoard() {
       )}
 
       {team && tab === "practice" && (
-        <PracticePage key={team.id} team={team} games={games} me={asMember ? { id: "me", name: "", playerId: null, ...(inShared ? shared.me : {}), role: "member" } : inShared ? shared.me : null}
+        <PracticePage key={`${team.id}-${practiceAt.n}`} team={team} games={games} me={asMember ? { id: "me", name: "", playerId: null, ...(inShared ? shared.me : {}), role: "member" } : inShared ? shared.me : null}
           own={inShared && shared.own} onFormal={(k) => { setSquadSel(null); setTab(k); }}
-          start={squadSel ? squadSel.date : null} lineup={squadLineup(team)}
+          start={practiceAt.date} at={practiceAt.view} lineup={squadLineup(team)}
           onOpen={(date, i, k) => { setSquadSel({ team: activeId, date, i, pub: true }); setSelZone(null); setTab(k); }}
           onLineup={(date, i) => { setSquadSel({ team: activeId, date, i }); setSelZone(null); setTab("setup"); }}
-          onPractice={(fn) => patchBase((t) => ({ ...t, practice: fn(practiceOf(t)) }))}
+          onPractice={patchPractice}
+          onTally={(id, date, key, value) => patchBase((t) => ({ ...t, roster: putTally(t.roster, id, date, key, value) }))}
+          onBalls={(date, key, n) => patchBase((t) => ({ ...t, roster: setBalls(t.roster, date, key, n) }))}
+          onAnalysis={() => goMain("analysis")}
           onGames={() => { setTab("match"); setMView("games"); }} />
       )}
 
-      {squad && !squad.fixed && (
-        <SquadBar i={squad.i} date={dayText(squad.date)} seeOnly={!!squad.pub} onBack={() => setTab("practice")}
+      {team && tab === "analysis" && (
+        <AnalysisPage key={team.id} roster={baseTeam.roster} sets={countedSets(shownSets.filter((x) => x.teamId === activeId))}
+          seeOnly={viewRole === "member" ? myId || "none" : null} onRecord={isCaptain && viewRole === "captain" ? () => toPractice(null, "tally") : null} />
+      )}
+
+      {arranging && <BackHead text={`${dayText(squad.date)}${squadName(squad.i)}的站位`} onBack={() => toPractice(squad.date, "squads")} />}
+      {squad && !squad.fixed && !arranging && (
+        <SquadBar i={squad.i} date={dayText(squad.date)} seeOnly={!!squad.pub} onBack={() => toPractice(squad.date, squad.pub ? null : "squads")}
           recording={tab === "match"} onRecord={recordSquad} onFormal={() => setSquadSel(null)}
-          note={((squad.pub ? practiceOf(baseTeam).pubs[squad.date] : dayOf(practiceOf(baseTeam), squad.date)).teams[squad.i] || {}).note || ""}
-          onNote={(note) => patchBase((t) => ({ ...t, practice: patchSquad(practiceOf(t), squad.date, squad.i, { note }) }))} />
+          note={((squad.pub ? practiceOf(baseTeam).pubs[squad.date] : dayOf(practiceOf(baseTeam), squad.date)).teams[squad.i] || {}).note || ""} />
       )}
       {team && inLineup && (
         <>
-          {squadDay && mainTab === "setup" && (
-            <SubTabs label="排哪一份陣容" now={squad ? squad.i : "formal"} onGo={(k) => { setSelZone(null); setSquadSel(k === "formal" ? null : { team: activeId, date: squadDay, i: k }); }}
-              tabs={[["formal", "正式"], ...dayOf(practiceOf(baseTeam), squadDay).teams.map((_, i) => [i, squadName(i)])]} />
-          )}
-          <SubTabs label="怎麼看陣容" now={tab} onGo={(k) => { setSelZone(null); setTab(k); }}
-            tabs={onlyLook || (squad && squad.pub) ? [["flow", "一球一球走"], ["sheet", "六輪全圖"]] : [["setup", "排人"], ["sheet", "六輪全圖"], ["anchor", "微調站位"]]} />
+          {!arranging && <SubTabs label="怎麼看陣容" now={tab} onGo={(k) => { setSelZone(null); setTab(k); }}
+            tabs={onlyLook || (squad && squad.pub) ? [["flow", "一球一球走"], ["sheet", "六輪全圖"]] : [["setup", "排人"], ["sheet", "六輪全圖"], ["anchor", "微調站位"]]} />}
           {(inShared || asMember) && !squad && (
             <div role="note" className="flex items-center gap-2 flex-wrap no-print" style={{ marginBottom: 8, padding: 10, borderRadius: 10, background: C.panel, border: `1px solid ${C.edge}`, fontSize: 13 }}>
               <span style={{ flex: 1, minWidth: 180 }}>
@@ -1240,10 +1246,17 @@ export default function RotationBoard() {
       {/* ① 名單 */}
       {team && tab === "setup" && (
         <div style={card}>
-          <div style={{ fontSize: 14, fontWeight: 800, borderBottom: `2px solid ${C.ink}`, display: "inline-block", paddingBottom: 2 }}>
+          {arranging && team.mode && (
+            <label className="flex items-center gap-2" style={{ marginBottom: 10, fontSize: 16 }}>陣形
+              <select aria-label="陣形" value={team.mode} onChange={(ev) => applyPreset(ev.target.value)} style={{ flex: 1, fontFamily: FONT, fontSize: 16, minHeight: 44, padding: "0 8px", borderRadius: 10, border: `1px solid ${C.edge}`, background: C.panel, color: C.ink }}>
+                {MODE_ORDER.map((k) => <option key={k} value={k}>{MODE_LABEL[k] || k}</option>)}
+              </select>
+            </label>
+          )}
+          {!arranging && <div style={{ fontSize: 14, fontWeight: 800, borderBottom: `2px solid ${C.ink}`, display: "inline-block", paddingBottom: 2 }}>
             輪轉順序
-          </div>
-          <span style={{ fontSize: 13, color: C.muted, marginLeft: 8 }}>點圓圈選人；按住拖到另一格，兩個人就互換</span>
+          </div>}
+          <span style={{ fontSize: 13, color: C.muted, marginLeft: arranging ? 0 : 8 }}>點圓圈選人；按住拖到另一格，兩個人就互換</span>
 
           {!team.mode && (
             <div role="note" style={{ marginTop: 10, padding: 12, borderRadius: 10, background: "#FBF0CF" }}>
@@ -1370,10 +1383,10 @@ export default function RotationBoard() {
             </div>
           )}
 
-          <div className="flex items-center gap-1 flex-wrap mt-3">
+          {!arranging && <div className="flex items-center gap-1 flex-wrap mt-3">
             {team.mode && <span style={{ fontSize: 11, color: C.muted }}>陣形：</span>}
             {team.mode && modeButtons()}
-          </div>
+          </div>}
           {MODE_DESC[team.mode] && (
             <div style={{ fontSize: 13, color: C.muted, marginTop: 4, lineHeight: 1.7 }}>{MODE_DESC[team.mode]}</div>
           )}
@@ -1399,6 +1412,18 @@ export default function RotationBoard() {
               {libPair.map((e) => e.name || "？").join("和")}都設了「替自由 L」，但是會同時在後排，自由球員只能換其中一位。請取消一位，或讓他們站對角。
             </div>
           )}
+          {arranging && (
+            <SquadNote i={squad.i} onRecord={recordSquad} value={(dayOf(practiceOf(baseTeam), squad.date).teams[squad.i] || {}).note || ""}
+              onNote={(note) => patchPractice((p) => patchSquad(p, squad.date, squad.i, { note }))} />
+          )}
+          {arranging && (
+            <div className="flex gap-2" style={{ marginTop: 10 }}>
+              <button onClick={() => setTab("sheet")} style={{ ...btn, flex: 1, minHeight: 44, fontSize: 15 }}>六輪全圖</button>
+              <button onClick={() => setTab("anchor")} style={{ ...btn, flex: 1, minHeight: 44, fontSize: 15 }}>微調站位</button>
+            </div>
+          )}
+          {arranging && <button onClick={() => setMoreSet(!moreSet)} aria-expanded={moreSet || clashes.length > 0} style={{ ...btn, width: "100%", minHeight: 44, marginTop: 8, fontSize: 15 }}>後排防守、輪轉和清除</button>}
+          {(!arranging || moreSet || clashes.length > 0) && <>
           <div className="flex items-center gap-1 flex-wrap mt-2">
             <span style={{ fontSize: 11, color: C.muted }}>後排防守：</span>
             {[["def", "預設換位"], ["none", "照輪轉"], ["custom", "特殊"]].map(([k, l]) => (
@@ -1472,23 +1497,20 @@ export default function RotationBoard() {
             <button onClick={save} disabled={otherTab || newerSave} style={{ ...btn, opacity: otherTab || newerSave ? 0.4 : 1 }}>
               {saveState === "saving" ? "儲存中…" : saveState === "saved" ? "已儲存 ✓" : saveState === "error" ? "儲存失敗" : "儲存"}
             </button>
-            <button onClick={() => { setTab("match"); setMView("games"); }} style={{ ...btn, fontWeight: 700 }}>下一步：比賽</button>
+            {!arranging && <button onClick={() => { setTab("match"); setMView("games"); }} style={{ ...btn, fontWeight: 700 }}>下一步：比賽</button>}
           </div>
           <div style={{ textAlign: "right", marginTop: 10 }}>
             <button onClick={pressClearCourt} style={{ background: "none", border: "none", padding: "4px 2px", fontFamily: FONT, fontSize: 13, color: C.red, cursor: "pointer", fontWeight: clearArmed ? 800 : 400 }}>
               {clearArmed ? "再按一次確認清除" : "清除場上"}
             </button>
           </div>
+          </>}
         </div>
-      )}
-
-      {team && tab === "setup" && squad && !squad.pub && isCaptain && (
-        <div style={{ marginTop: 8 }}><PublishCard practice={practiceOf(baseTeam)} roster={baseTeam.roster} date={squad.date} onPractice={(fn) => patchBase((t) => ({ ...t, practice: fn(practiceOf(t)) }))} /></div>
       )}
 
       {team && tab === "players" && (
         <PlayersPage key={team.id} roster={roster} sets={countedSets(shownSets.filter((x) => x.teamId === activeId))} games={games} keepWhy={keepWhy}
-          locked={!isCaptain} seeOnly={viewRole === "member" ? myId || "none" : null} onAdd={addMember} onAddNames={addNames} onImport={setRoster}
+          locked={!isCaptain} seeOnly={viewRole === "member" ? myId || "none" : null} onAdd={(f) => { setRawTab("players"); addMember(f); }} onAddNames={(text) => { setRawTab("players"); addNames(text); }} onImport={(fn) => { setRawTab("players"); setRoster(fn); }}
           onPatch={(id, f) => {
             setMember(id, f);
             if (f.name) setSets((S) => S.map((x) => (x.names && x.names[id] && x.names[id] !== f.name ? { ...x, names: { ...x.names, [id]: f.name } } : x)));
@@ -2590,7 +2612,7 @@ export default function RotationBoard() {
       })()}
       {team && (
         <TabBar now={mainTab} onGo={goMain}
-          tabs={viewRole === "member" ? [["practice", "練習"], ["match", "比賽"], ["players", "我的"]] : [["practice", "練習"], ["players", "球員"], ["setup", "陣容"], ["match", "比賽"]]} />
+          tabs={viewRole === "member" ? [["practice", "練習"], ["match", "比賽"], ["players", "我的"], ["analysis", "分析"]] : [["practice", "練習"], ["players", "球員"], ["setup", "陣容"], ["match", "比賽"], ["analysis", "分析"]]} />
       )}
       </div>
     </div>

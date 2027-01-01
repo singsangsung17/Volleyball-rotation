@@ -46,3 +46,6 @@ export const setLeave = (practice, playerId, iso, by) => {
   return { ...practice, leaves: { ...practice.leaves, [playerId]: { dates } } };
 };
 export const awayOn = (practice, roster, iso) => roster.filter((e) => leaveOf(practice, e.id, iso));
+
+export const pastDates = (practice, today) => Object.keys(practice.days)
+  .filter((d) => /^\d/.test(d) && d < today && d >= addDays(today, -14)).sort();

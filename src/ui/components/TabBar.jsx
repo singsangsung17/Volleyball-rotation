@@ -1,4 +1,5 @@
 import { C, FONT } from "../../foundation/constants.js";
+import { ACCENT } from "../theme.js";
 
 export function TabBar({ tabs, now, onGo }) {
   return (
@@ -6,8 +7,8 @@ export function TabBar({ tabs, now, onGo }) {
       <div className="flex" style={{ maxWidth: 1080, margin: "0 auto" }}>
         {tabs.map(([k, l]) => (
           <button key={k} onClick={() => onGo(k)} aria-current={now === k ? "page" : undefined}
-            style={{ flex: 1, minHeight: 56, border: "none", background: "none", fontFamily: FONT, fontSize: 15, cursor: "pointer", color: now === k ? C.ink : C.muted, fontWeight: now === k ? 800 : 400 }}>
-            <span aria-hidden style={{ display: "block", width: 28, height: 4, borderRadius: 2, margin: "0 auto 6px", background: now === k ? C.ink : "none" }} />
+            style={{ flex: 1, minHeight: 56, border: "none", background: "none", fontFamily: FONT, fontSize: 15, cursor: "pointer", color: now === k ? ACCENT : C.muted, fontWeight: now === k ? 800 : 400 }}>
+            <span aria-hidden style={{ display: "block", width: 28, height: 4, borderRadius: 2, margin: "0 auto 6px", background: now === k ? ACCENT : "none" }} />
             {l}
           </button>
         ))}

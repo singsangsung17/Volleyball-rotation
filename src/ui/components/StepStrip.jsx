@@ -1,10 +1,7 @@
 import { C } from "../../foundation/constants.js";
 import { btn, primary, card, title } from "../theme.js";
 
-const jumpTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "center" });
-
-export function StepStrip({ step, actions: given = [] }) {
-  const actions = step.spot ? [[step.button, () => jumpTo(step.spot)]] : given;
+export function StepStrip({ step, actions = [] }) {
   const over = step.at >= step.names.length;
   return (
     <div role="group" aria-label="現在要做什麼" className="no-print" style={{ ...card, padding: 12, marginBottom: 8, borderColor: C.ink }}>
