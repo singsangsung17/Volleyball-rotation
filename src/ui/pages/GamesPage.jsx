@@ -70,6 +70,7 @@ function StartSet({ game, sets: every, parts, lives, team, canReopen, onStart, o
   const [typed, setTyped] = useState(null);
   const [more, setMore] = useState(false);
   const [input, setInput] = useState("quick");
+  const [tuning, setTuning] = useState(false);
   const [weServe, setWeServe] = useState(null);
   const [aim, setAim] = useState(null);
   const no = typed === null ? auto : Number(typed);
@@ -78,11 +79,12 @@ function StartSet({ game, sets: every, parts, lives, team, canReopen, onStart, o
   const lineup = team.court.map((id) => team.roster.find((e) => e.id === id));
   const ready = lineup.every(Boolean);
   const target = aim === null ? targetOf(game.bestOf, no) : aim;
+  const wide = tuning || !!bad || !!going;
   const nameOf = (e) => (e && e.name) || "？";
   const libero = team.roster.find((e) => e.id === team.liberoId);
   const swapped = lineup.filter((e) => e && e.libero);
   const covered = ready && weServe !== null ? onCourt(lineup, 0, weServe).find((s) => s.lib) : null;
-  const fillIn = <button onClick={() => { setWhat("recv"); setMore(true); }} style={btn}>補記接發、攻擊或攔網</button>;
+  const fillIn = <button onClick={() => { setWhat("recv"); setMore(true); setTuning(true); }} style={btn}>補記接發、攻擊或攔網</button>;
   if (!part && typed === null && auto > game.bestOf) return <div className="flex items-center gap-2 flex-wrap" style={card}><span style={{ ...hint, flex: 1 }}>這場的 {game.bestOf} 局都記完了。</span>{fillIn}</div>;
   const score = gameScore(sets, game.id);
   if (!part && !more && Math.max(score.us, score.them) * 2 > game.bestOf) {
@@ -96,6 +98,11 @@ function StartSet({ game, sets: every, parts, lives, team, canReopen, onStart, o
   return (
     <div style={card}>
       <div style={title}>記第 {bad ? "？" : no} 局</div>
+      <div className="flex items-center gap-2" style={{ marginTop: 6 }}>
+        <span style={{ ...hint, flex: 1 }}>{what === "all" ? `這支手機全部都記・${input === "quick" ? "按兩下" : "用畫的"}` : ROLES.find(([k]) => k === what)[1]}・打到 {target} 分</span>
+        {!bad && !going && <button onClick={() => setTuning(!tuning)} aria-expanded={wide} style={btn}>{wide ? "收起設定" : "改設定或分工記"}</button>}
+      </div>
+      {wide && <>
       <div style={{ fontSize: 12.5, fontWeight: 700, margin: "10px 0 4px" }}>這支手機記什麼</div>
       <div role="group" aria-label="這支手機記什麼" className="flex gap-1 flex-wrap">
         {ROLES.map(([k, l]) => <button key={k} onClick={() => { setWhat(k); setTyped(null); }} aria-pressed={what === k} style={{ ...pick(what === k), minHeight: 44 }}>{l}</button>)}
@@ -113,6 +120,7 @@ function StartSet({ game, sets: every, parts, lives, team, canReopen, onStart, o
           </div>
         </div>}
       </div>
+      </>}
       <div style={{ ...hint, marginTop: 10 }}>
         {what !== "all" ? "" : input === "quick" ? "一球結束後，按怎麼得分或失分，再點一個名字。" : "一下一下畫圈、叉、勾，看得到落點。"}
         {!bad && `先到 ${target} 分就贏，${target - 1}：${target - 1} 之後要領先 2 分。`}
@@ -131,11 +139,11 @@ function StartSet({ game, sets: every, parts, lives, team, canReopen, onStart, o
               <button key={l} onClick={() => setWeServe(s)} aria-pressed={weServe === s} style={{ ...pick(weServe === s), flex: 1, minHeight: 48, fontSize: 16, fontWeight: 700 }}>{l}</button>
             ))}
           </div>
-          <div role="group" aria-label="打到幾分" className="flex gap-2" style={{ marginTop: 8 }}>
+          {wide && <div role="group" aria-label="打到幾分" className="flex gap-2" style={{ marginTop: 8 }}>
             {[25, 15].map((n) => (
               <button key={n} onClick={() => setAim(n)} aria-pressed={target === n} style={{ ...pick(target === n), flex: 1, minHeight: 44, fontSize: 15, fontWeight: 700 }}>打到 {n} 分</button>
             ))}
-          </div>
+          </div>}
           <div className="flex items-baseline justify-between" style={{ marginTop: 16 }}>
             <b style={{ fontSize: 16 }}>場上六個人對嗎？</b>
             <span style={hint}>上面是網子{team.mode ? `・${MODE_LABEL[team.mode] || team.mode}` : ""}</span>

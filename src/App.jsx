@@ -9,6 +9,8 @@ import { practiceOf, dayText } from "./domain/practice/practice.js";
 import { dayOf, patchSquad, squadsOn, squadName, nextSquadDay, fullSquad } from "./domain/practice/squads.js";
 import { FlowPanel } from "./ui/pages/FlowPanel.jsx";
 import { SquadBar, PublishCard } from "./ui/pages/SquadPanel.jsx";
+import { StepStrip, Guide } from "./ui/components/StepStrip.jsx";
+import { setupStep, practiceStep, matchStep, GUIDE, MEMBER_GUIDE } from "./ui/steps.js";
 import { TabBar, SubTabs } from "./ui/components/TabBar.jsx";
 import { PracticePage } from "./ui/pages/PracticePage.jsx";
 import { EMPTY_COURT, newPlayer, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, rotateTeam, roundsAhead, splitNames, ROSTER_LIMIT, PRESETS, slotRoleAt } from "./domain/team/team.js";
@@ -968,6 +970,26 @@ export default function RotationBoard() {
   const libBlock = selEntry && !selEntry.libero && !libPair
     ? liberoClash(court.map((id) => (id === selEntry.id ? { ...selEntry, libero: true } : byId[id]))) : null;
 
+  const strip = (() => {
+    if (!team || tool || tab === "flow") return null;
+    const boss = viewRole === "captain";
+    const first = setupStep(baseTeam);
+    const jump = (s) => (s.button && s.go !== tab ? [[s.button, () => goMain(s.go)]] : []);
+    if (boss && first.at === 0) return <StepStrip step={first} actions={jump(first)} />;
+    if (boss && squad && !squad.fixed && !squad.pub && tab === "setup") {
+      const s = practiceStep(practiceOf(baseTeam), baseTeam.roster, squad.date);
+      const other = s.squad !== undefined && s.squad !== squad.i && s.button;
+      return <StepStrip step={s} actions={other ? [[s.button, () => setSquadSel({ team: activeId, date: squad.date, i: s.squad })]] : []} />;
+    }
+    if (boss && ["players", "setup"].includes(tab)) return <StepStrip step={first} actions={first.at < 3 ? jump(first) : [["去排練習", () => goMain("practice")], ["去記比賽", () => goMain("match")]]} />;
+    if (tab === "match" && !["live", "names", "report"].includes(mView)) {
+      const game = games.find((g) => g.id === openGame && g.teamId === activeId);
+      if (game && match) return null;
+      const s = matchStep({ game, sets: game ? shownSets.filter((x) => x.gameId === game.id) : [], ready: court.every(Boolean), member: !boss });
+      return <StepStrip step={s} />;
+    }
+    return null;
+  })();
   const lockedTeam = (id) => shared.on && shared.me.role === "member" && shared.team.id === id;
   const menuItem = { ...btn, minHeight: 46, textAlign: "left", fontSize: 15, fontWeight: 700 };
   const backupBox = (
@@ -1050,6 +1072,7 @@ export default function RotationBoard() {
       </div>
       {team && menu && (
         <div role="group" aria-label="更多功能" className="no-print" style={{ ...card, padding: 8, marginBottom: 8, display: "grid", gap: 6 }}>
+          <button onClick={() => { setMenu(false); setTool("help"); }} style={menuItem}>怎麼用</button>
           <button onClick={leaveTeam} style={menuItem}>切換隊伍</button>
           {!SYNC_ENABLED && <button onClick={() => { setMenu(false); setTool("share"); }} style={menuItem}>大家一起更新</button>}
           <button onClick={() => { setMenu(false); setTool("backup"); }} style={menuItem}>資料備份</button>
@@ -1065,9 +1088,11 @@ export default function RotationBoard() {
       {team && tool && (
         <div style={card}>
           <button onClick={() => setTool(null)} style={{ ...btn, minHeight: 44 }}>← 回來</button>
-          {tool === "share" ? loaded && <SharePanel shared={shared} teams={teams} /> : backupBox}
+          {tool === "help" ? <Guide list={viewRole === "member" ? MEMBER_GUIDE : GUIDE} onGo={goMain} /> : tool === "share" ? loaded && <SharePanel shared={shared} teams={teams} /> : backupBox}
         </div>
       )}
+
+      {strip}
 
       {/* 團隊選擇：沒有選定團隊時就只有這一頁 */}
       {!team && (
@@ -1076,7 +1101,7 @@ export default function RotationBoard() {
             選擇隊伍
           </div>
           <div style={{ fontSize: 11, color: C.muted, marginTop: 6, marginBottom: 10 }}>
-            每支隊伍有自己的球員名單、輪轉順序與定點。點兩下隊伍名稱可改名。
+            {shared.on && shared.me.role === "member" ? "點「進入」就看得到你的隊伍。" : "第一次用：打上隊名，按「＋ 建立隊伍」。已經有隊伍的，按「進入」。點兩下隊伍名稱可改名。"}
           </div>
 
           {teams.length === 0 && (

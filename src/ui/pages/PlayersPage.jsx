@@ -43,12 +43,14 @@ export function PlayersPage({ roster, sets, games, keepWhy, locked = false, seeO
         )}
         {full ? <div style={{ ...hint, marginTop: 6 }}>一隊最多 {ROSTER_LIMIT} 人。</div> : (
           <div style={{ marginTop: 12 }}>
-            <PlayerForm roster={roster} submitLabel="新增球員" onSubmit={onAdd} />
-            <div className="flex gap-2" style={{ marginTop: 14, paddingTop: 14, borderTop: `1px solid ${C.edge}` }}>
+            <b style={{ fontSize: 14 }}>一次貼全隊的名字</b>
+            <div className="flex gap-2" style={{ marginTop: 6 }}>
               <input value={bulk} onChange={(ev) => setBulk(ev.target.value)} aria-label="一次貼多個名字"
                 placeholder="一次貼多個名字，用空白或逗號分開" style={{ ...field, flex: 1 }} />
               <button onClick={addNames} disabled={!bulk.trim()} style={{ ...btn, opacity: bulk.trim() ? 1 : 0.4 }}>一次新增</button>
             </div>
+            <div style={{ borderTop: `1px solid ${C.edge}`, margin: "14px 0", paddingTop: 14 }}><b style={{ fontSize: 14 }}>或是一個一個加，可以填背號和身高</b></div>
+            <PlayerForm roster={roster} submitLabel="新增球員" onSubmit={onAdd} />
           </div>
         )}
         {added && (added.same.length > 0 || added.over.length > 0) && (

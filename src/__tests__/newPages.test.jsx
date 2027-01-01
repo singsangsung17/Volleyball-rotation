@@ -359,6 +359,7 @@ describe("按兩下記分", () => {
     const d = saved();
     expect(d.games).toHaveLength(1);
     expect(d.sets[0]).toMatchObject({ gameId: d.games[0].id, setNo: 1, us: 1, them: 2, input: "quick" });
+    press("改設定或分工記");
     expect(screen.getByLabelText(/第幾局/).value).toBe("2");
   });
 
@@ -408,6 +409,7 @@ describe("現場記分", () => {
     expect(screen.getByText(/換右上角的乙發球/)).toBeTruthy();
     press("我們先發球");
     expect(screen.getByText(/右下角的甲第一個發球。自由球員庚替乙、戊，一開始會先替戊上場/)).toBeTruthy();
+    press("改設定或分工記");
     press("打到 15 分");
     press("跟場上一樣，開始");
     await flush(900);

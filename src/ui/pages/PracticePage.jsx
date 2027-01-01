@@ -2,6 +2,8 @@ import { useState } from "react";
 import { C } from "../../foundation/constants.js";
 import { dateOf } from "../../domain/match/game.js";
 import { WEEK, practiceOf, awayOn, comingDates, countLeft, dayText, daysTo, flipDate, isPractice, leaveOf, nextGameOf, setLeave, toggleWeek } from "../../domain/practice/practice.js";
+import { StepStrip } from "../components/StepStrip.jsx";
+import { practiceStep } from "../steps.js";
 import { PubPanel } from "./PubPanel.jsx";
 import { SquadPanel } from "./SquadPanel.jsx";
 import { btn, primary, card, field, title, hint, pick } from "../theme.js";
@@ -106,9 +108,11 @@ export function PracticePage({ team, games, me, start = null, lineup, onPractice
       </div>
     </div>
   );
+  const step = manage && people.length >= 6 ? practiceStep(practice, team.roster, date) : null;
+  const strip = step && <div style={{ marginBottom: -8 }}><StepStrip step={step} actions={step.button ? [[step.button, () => onLineup(date, step.squad)]] : []} /></div>;
   if (!date) {
     return (
-      <div style={{ display: "grid", gap: 12 }}>{top}
+      <div style={{ display: "grid", gap: 12 }}>{strip}{top}
         <div style={card}><b>還沒有排練習日</b>{manage ? <button onClick={() => setPlanning(true)} style={{ ...primary, display: "block", marginTop: 10, minHeight: 46 }}>排練習日</button> : <div style={hint}>管理員排好以後，會出現在這裡。</div>}</div>
         {!manage && formal}
       </div>
@@ -126,7 +130,7 @@ export function PracticePage({ team, games, me, start = null, lineup, onPractice
   const later = dates.map((d) => [d, awayOn(practice, people, d).length]).filter(([d, n]) => d !== date && n);
   return (
     <div style={{ display: "grid", gap: 12 }}>
-      {top}
+      {strip}{top}
       <div style={card}>
         <div className="flex items-center gap-2">
           {picker}

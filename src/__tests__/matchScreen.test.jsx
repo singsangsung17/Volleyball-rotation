@@ -37,6 +37,7 @@ const startDraw = (serve, name = "練習賽") => {
   press("＋ 新增比賽");
   fireEvent.change(screen.getByLabelText(/比賽名稱/), { target: { value: name } });
   press("建立比賽");
+  press("改設定或分工記");
   press("用畫的");
   press(serve === "先發球" ? "我們先發球" : "我們先接發");
   press("跟場上一樣，開始");

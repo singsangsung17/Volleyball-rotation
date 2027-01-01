@@ -46,6 +46,7 @@ const start = async (video, how = "按兩下") => {
   fireEvent.change(screen.getByLabelText("影片連結"), { target: { value: video } });
   press("建立比賽");
   if (screen.queryByRole("alert")) return;
+  press("改設定或分工記");
   press(how);
   press("我們先發球");
   press("跟場上一樣，開始");

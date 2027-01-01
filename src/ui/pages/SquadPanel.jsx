@@ -14,7 +14,7 @@ export function PublishCard({ practice, roster, date, onPractice }) {
     try { await navigator.clipboard.writeText(text); setCopied("ok"); } catch { setCopied(text); }
   };
   return (
-    <div style={card}>
+    <div id="step-publish" style={card}>
       <div style={hint}>{state === "none" ? "還沒發布，大家只看到「還在排」。" : state === "same" ? "已經發布，大家看得到。" : "發布以後又改過，大家看到的還是舊的。"}</div>
       <button disabled={state === "same"} onClick={() => { setCopied(null); onPractice((p) => publish(p, roster, date)); }} style={{ ...primary, width: "100%", minHeight: 50, fontSize: 16, marginTop: 8, opacity: state === "same" ? 0.4 : 1 }}>{state === "none" ? "發布給大家看" : state === "same" ? "✓ 發布好了" : "再發布一次"}</button>
       {pub && <button onClick={copy} style={{ ...btn, width: "100%", minHeight: 44, marginTop: 8 }}>{copied === "ok" ? "✓ 複製好了" : "複製文字貼到群組"}</button>}
@@ -40,7 +40,7 @@ export function SquadPanel({ practice, roster, date, lineup, manage, onPractice,
   const inTeam = teams.findIndex((t) => t.ids.includes(open));
   return (
     <>
-      <div style={card}>
+      <div id="step-squads" style={card}>
         <div style={title}>分隊</div>
         {manage && (
           <div className="flex gap-1" style={{ marginTop: 8 }}>
@@ -65,7 +65,7 @@ export function SquadPanel({ practice, roster, date, lineup, manage, onPractice,
         );
       })}
       {teams.length > 0 && (
-        <div role="group" aria-label="記錄" style={card}>
+        <div id="step-rest" role="group" aria-label="記錄" style={card}>
           <b style={{ fontSize: 16 }}>記錄</b>
           {record.length === 0 && <div style={hint}>每個人都分到隊了。</div>}
           {record.map((r) => (
