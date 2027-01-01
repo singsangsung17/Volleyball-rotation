@@ -1,5 +1,6 @@
 import { MODE_TURN, MODE_B2 } from "../../foundation/constants.js";
 import { PRESETS, EMPTY_COURT, slotRoleAt } from "../team/team.js";
+import { wearSeats } from "../team/seats.js";
 import { POSITIONS } from "../team/ability.js";
 import { lastNext } from "./review.js";
 import { isWaiting } from "./jobs.js";
@@ -156,6 +157,12 @@ export const secondTeam = (roster, teams, off, levelOf) => {
   const people = off.map((id) => roster.find((e) => e.id === id)).filter(Boolean);
   const base = { ...teams[0].lineup, tweaks: {} };
   return makeTeam(people, modeFor(people, [base.mode]), false, levelOf, base, teams[0].note);
+};
+
+export const firstLineup = (team, mode, levelOf) => {
+  const people = team.roster.filter((e) => e.name && known(e));
+  const { lineup } = makeTeam(people, mode, false, levelOf, {}, "");
+  return wearSeats(team, mode, lineup.court, lineup.liberoId);
 };
 
 const seatedIn = (t) => [...(t.lineup.court || []), t.lineup.liberoId].filter(Boolean);

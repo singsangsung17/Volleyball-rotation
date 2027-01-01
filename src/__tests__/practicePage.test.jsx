@@ -46,11 +46,10 @@ describe("練習頁", () => {
     press("加接發");
     fireEvent.change(screen.getByLabelText("接發怎麼練"), { target: { value: "3 組" } });
     press("回到上一頁");
-    press("發布");
     press("先給管理層看");
     expect(last().pubs).toEqual({});
     expect(document.body.textContent).toContain("排好了，學妹還看不到");
-    press("發布給大家看");
+    press("發給大家");
     expect(last().pubs["2027-01-02"].drills).toEqual([{ name: "接發", note: "3 組" }]);
     press("看大家看到的樣子");
     expect(screen.getByRole("group", { name: "這次練什麼" }).textContent).toContain("接發 3 組");
@@ -58,7 +57,7 @@ describe("練習頁", () => {
     press(/^練什麼/);
     press("加發球");
     press("回到上一頁");
-    expect(screen.getByRole("button", { name: "再發布一次" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "再發一次給大家" })).toBeTruthy();
   });
   it("學妹只有自己的請假，也能先填未來的", () => {
     render(<Host start={planned} me={{ id: "m", name: "甲", role: "member", playerId: "p1" }} />);

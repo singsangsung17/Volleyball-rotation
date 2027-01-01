@@ -11,7 +11,7 @@ const plain = { border: "none", background: "none", fontFamily: "inherit", color
 const grey = { fontSize: 15, color: C.muted };
 const quick = { ...link, fontSize: 16, fontWeight: 700, minHeight: 44 };
 
-export function SquadPanel({ practice: stored, roster, date, lineup, manage, levelOf = () => 0, onPractice, onLineup, onJob = () => {}, stampOf = () => null }) {
+export function SquadPanel({ practice: stored, roster, date, lineup, manage, levelOf = () => 0, onPractice, onLineup, onJob = () => {}, onSent = () => {}, stampOf = () => null }) {
   const [sel, setSel] = useState(null);
   const hold = (p) => holdTeams(p, roster, date, lineup, levelOf);
   const saved = isArranged(stored, date);
@@ -114,7 +114,7 @@ export function SquadPanel({ practice: stored, roster, date, lineup, manage, lev
               )}
             </>
           ) : (
-            <button disabled={state === "same"} onClick={() => save((p) => publish(p, roster, date))} style={{ ...act, opacity: state === "same" ? 0.5 : 1 }}>{state === "same" ? "發給大家了" : state === "changed" ? "再發一次給大家" : "發給大家"}</button>
+            <button disabled={state === "same"} onClick={() => { save((p) => publish(p, roster, date)); onSent(); }} style={{ ...act, opacity: state === "same" ? 0.5 : 1 }}>{state === "same" ? "發給大家了" : state === "changed" ? "再發一次給大家" : "發給大家"}</button>
           )}
         </div>
       )}

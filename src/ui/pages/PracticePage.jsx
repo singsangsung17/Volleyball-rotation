@@ -41,15 +41,12 @@ function DateStrip({ dates, date, today, label, onPick }) {
   );
 }
 
-function Publish({ practice, roster, date, me, onPractice, onChoose }) {
+function Publish({ practice, roster, date, me, onPractice, onManagers }) {
   const [copied, setCopied] = useState(null);
   const state = pubState(practice, roster, date);
-  const empty = !squadsOn(practice, roster, date).teams.length && !drillsOf(practice, date).length;
   const done = state === "same";
-  const off = done || empty;
   const ready = readyOn(practice, date);
   const who = ready && (me && ready.id === me.id ? "你" : ready.name);
-  const all = () => { setCopied(null); onPractice((p) => publish(p, roster, date)); };
   const copy = async () => {
     const text = pubText(practice.pubs[date], date, roster);
     try { await navigator.clipboard.writeText(text); setCopied("ok"); } catch { setCopied(text); }
@@ -57,26 +54,16 @@ function Publish({ practice, roster, date, me, onPractice, onChoose }) {
   return (
     <div style={{ marginTop: 14 }}>
       {ready && !done && <b style={{ display: "block", fontSize: 16 }}>{who}排好了，學妹{state === "none" ? "還看不到" : "看到的還是舊的"}</b>}
-      <div style={note}>{ready && !done ? "已經給管理層看了。沒問題就發布。" : state === "none" ? (empty ? "寫好練什麼，或分好隊，就可以發布。" : "還沒發布，學妹看到的是「還在排」。") : done ? "已經發布，大家看得到。" : "發布以後又改過，大家看到的還是舊的。"}</div>
-      <button disabled={off} onClick={ready ? all : onChoose} style={{ ...act, marginTop: 8, opacity: off ? 0.4 : 1 }}>{done ? "發布好了" : ready ? "發布給大家看" : state === "none" ? "發布" : "再發布一次"}</button>
+      <div style={note}>{ready && !done ? "已經給管理層看了。沒問題就發給大家。" : state === "none" ? "學妹還看不到。" : done ? (me ? "已經發給大家了。" : "排好了。還沒有開「大家的連結」，先複製文字貼到群組。") : "發出去以後又改過，大家看到的還是舊的。"}</div>
+      {!done && <button onClick={() => { setCopied(null); onPractice((p) => publish(p, roster, date)); }} style={{ ...act, marginTop: 8 }}>{state === "none" ? "發給大家" : "再發一次給大家"}</button>}
+      {!done && !ready && <button onClick={onManagers} style={{ ...link, minHeight: 44 }}>先給管理層看</button>}
       {practice.pubs[date] && <button onClick={copy} style={{ ...plainBtn, marginTop: 8 }}>{copied === "ok" ? "✓ 複製好了" : "複製文字貼到群組"}</button>}
-      {copied && copied !== "ok" && <textarea readOnly rows={5} value={copied} aria-label="發布的文字" style={{ ...field, marginTop: 8 }} />}
+      {copied && copied !== "ok" && <textarea readOnly rows={5} value={copied} aria-label="發給大家的文字" style={{ ...field, marginTop: 8 }} />}
     </div>
   );
 }
 
-function ChooseWho({ onManagers, onAll }) {
-  return (
-    <>
-      <div style={{ fontSize: 25, fontWeight: 800 }}>要給誰看？</div>
-      <button onClick={onManagers} style={{ ...plainBtn, marginTop: 16 }}>先給管理層看</button>
-      <div style={{ ...note, marginTop: 6 }}>學妹還看不到，之後再發布。</div>
-      <button onClick={onAll} style={{ ...act, marginTop: 22 }}>發布給大家看</button>
-      <div style={{ ...note, marginTop: 6 }}>學妹打開就看得到。</div>
-    </>
-  );
-}
-
+const NEXT = { who: ["drills", "下一步：練什麼"], drills: ["squads", "下一步：分隊"] };
 const TITLES = { who: "誰會來", drills: "練什麼", squads: "分隊和站位", tally: "記顆數" };
 
 export function PracticePage({ team, games, me, start = null, at = null, lineup, levelOf, onPractice, onGames, onLineup, onOpen, onRecord = () => {}, onTally, onBalls, onAnalysis, whoDid = () => null }) {
@@ -100,7 +87,7 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
   const onLeave = (id, d, away) => onPractice((p) => setLeave(p, id, d, away ? { ...by, own: !!me && me.playerId === id, at: Date.now() } : null, { ...by, at: Date.now() }));
   const onPlan = (fn) => onPractice((p) => ({ ...p, plan: fn(p.plan) }));
   const go = (v) => { setView(v); window.scrollTo(0, 0); };
-  const top = <Count game={game} left={game ? countLeft(plan, today, game.date) : 0} manage={manage} onGames={onGames} />;
+  const top = <Count game={game} left={game ? countLeft(plan, today, game.date) : 0} />;
 
   if (manage && view === "first") {
     return (
@@ -142,15 +129,6 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
     );
   }
 
-  if (manage && view === "publish") {
-    const done = (fn) => { onPractice(fn); go(null); };
-    return (
-      <div style={flat}>
-        <BackHead text={`${dayText(date)}發布`} onBack={() => go(null)} />
-        <ChooseWho onManagers={() => done((p) => showManagers(p, date, by))} onAll={() => done((p) => publish(p, team.roster, date))} />
-      </div>
-    );
-  }
   if (view === "squads" && manage && job) {
     return (
       <div style={flat}>
@@ -171,8 +149,9 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
         <BackHead text={`${dayText(date)}${TITLES[view]}`} onBack={() => { if (view === "squads" && manage && people.length && !isArranged(practice, date)) onPractice((p) => holdTeams(p, team.roster, date, lineup, levelOf)); go(null); }} />
         {view === "who" && <WhoComes practice={practice} people={people} date={date} manage={manage} mayFlip={(id) => manage || me.playerId === id} onLeave={onLeave} />}
         {view === "drills" && <Drills practice={practice} date={date} manage={manage} onPractice={onPractice} />}
-        {view === "squads" && <SquadPanel key={date} practice={practice} roster={team.roster} date={date} lineup={lineup} levelOf={levelOf} manage={manage} stampOf={(i) => stampText(whoDid([`squad${i + 1}@${date}`]), today)} onPractice={onPractice} onLineup={(i) => onLineup(date, i)} onJob={(kind, ids) => { setFrom(window.scrollY); setJobAt({ kind, ids }); window.scrollTo(0, 0); }} />}
+        {view === "squads" && <SquadPanel key={date} practice={practice} roster={team.roster} date={date} lineup={lineup} levelOf={levelOf} manage={manage} stampOf={(i) => stampText(whoDid([`squad${i + 1}@${date}`]), today)} onPractice={onPractice} onSent={() => go(null)} onLineup={(i) => onLineup(date, i)} onJob={(kind, ids) => { setFrom(window.scrollY); setJobAt({ kind, ids }); window.scrollTo(0, 0); }} />}
         {view === "tally" && <TallyForm people={roster} date={date} manage={manage} onTally={onTally} onBalls={onBalls} onSee={onAnalysis} />}
+        {manage && date >= today && NEXT[view] && <button onClick={() => go(NEXT[view][0])} style={{ ...act, marginTop: 24 }}>{NEXT[view][1]}</button>}
       </div>
     );
   }
@@ -183,6 +162,7 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
   const waiting = record.filter(isWaiting).length;
   const others = [["學習", learn.length], ["練球", help.filter((x) => x.do === "ball").length], ["幫忙練陣型", help.filter((x) => x.do === "form").length], ["記錄", record.length - waiting], ["還沒上場", waiting]].filter(([, n]) => n);
   const counted = TALLY_ITEMS.map(([k, l]) => [l, countOn(people, date, k)]).filter(([, n]) => n);
+  const main = date < today ? (counted.length ? null : ["tally", "記這次的顆數"]) : !drills.length && !teams.length && !practice.pubs[date] ? ["who", "開始排這次練習"] : null;
   const empty = teams.reduce((n, t) => n + t.lineup.court.filter((id) => !id).length, 0);
   return (
     <div style={flat}>
@@ -191,9 +171,11 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
       <Row name="練什麼" text={drills.length ? drills.map((d) => d.name).join("、") : "還沒寫"} right={drills.length ? `${drills.length} 項` : ""} stamp={drills.length ? stampText(whoDid([`drills@${date}`]), today) : null} onClick={() => go("drills")} />
       <Row name="分隊和站位" text={teams.length ? `${teams.map((t, i) => `${squadName(i)} ${t.ids.length} 人`).join("，")}${others.map(([l, n]) => `，${l} ${n} 人`).join("")}${empty ? "，還缺人" : ""}` : "還沒分隊"} right={teams.length ? `${teams.length} 隊` : ""} stamp={teams.length ? stampText(whoDid([1, 2, 3].map((n) => `squad${n}@${date}`).concat(date)), today) : null} onClick={() => go("squads")} />
       <Row name="記顆數" text={counted.length ? counted.map(([l, n]) => `${l} ${n} 人`).join("，") : "練完再記發球和接發"} right="" onClick={() => go("tally")} />
-      {manage && <Publish key={date} practice={practice} roster={team.roster} date={date} me={me} onPractice={onPractice} onChoose={() => go("publish")} />}
-      <div className="flex" style={{ gap: 20, marginTop: 6 }}>
+      {manage && (main ? <button onClick={() => go(main[0])} style={{ ...act, marginTop: 18 }}>{main[1]}</button>
+        : <Publish key={date} practice={practice} roster={team.roster} date={date} me={me} onPractice={onPractice} onManagers={() => onPractice((p) => showManagers(p, date, by))} />)}
+      <div className="flex flex-wrap" style={{ columnGap: 20, marginTop: 6 }}>
         {manage && <button onClick={() => go("plan")} style={link}>改練習日</button>}
+        {manage && !game && <button onClick={onGames} style={link}>新增下一場比賽</button>}
         {practice.pubs[date] && <button onClick={() => setPeek(true)} style={link}>看大家看到的樣子</button>}
       </div>
     </div>

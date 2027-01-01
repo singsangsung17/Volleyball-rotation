@@ -21,9 +21,9 @@ beforeEach(async () => {
 afterEach(cleanup);
 
 describe("頁數整理", () => {
-  it("管理層四頁，陣容收在比賽裡", () => {
-    expect(nav()).toEqual(["練習", "球員", "比賽", "分析"]);
-    press("比賽"); press(/^正式陣容/);
+  it("管理層五頁，陣容在球員和比賽中間", () => {
+    expect(nav()).toEqual(["練習", "球員", "陣容", "比賽", "分析"]);
+    press("陣容"); press("看六輪站位");
     ["排人", "六輪全圖", "微調站位"].forEach((n) => expect(has(n)).toBe(true));
     press("微調站位");
     expect(screen.getByText(/幾個人接/)).toBeTruthy();
@@ -43,16 +43,16 @@ describe("頁數整理", () => {
     press("我的");
     expect(has("＋ 新增")).toBe(false);
     press("回到管理");
-    expect(nav()).toEqual(["練習", "球員", "比賽", "分析"]);
+    expect(nav()).toEqual(["練習", "球員", "陣容", "比賽", "分析"]);
   });
-  it("比賽頁先放正式陣容，再分下一場和打過的，點同一頁回到清單", () => {
+  it("比賽頁分下一場和打過的，點同一頁回到清單", () => {
     press("比賽");
     press("＋ 新增比賽");
     fireEvent.change(screen.getByLabelText(/比賽名稱/), { target: { value: "新年盃" } });
     press("建立比賽");
     expect(has(/^正式陣容/)).toBe(false);
     press("比賽");
-    expect(has(/^正式陣容.*6 個人都排好了/)).toBe(true);
+    expect(has(/^正式陣容/)).toBe(false);
     expect(screen.getByRole("heading", { name: "下一場" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "打過的" })).toBe(null);
     press("記這場比賽");
@@ -77,6 +77,6 @@ describe("頁數整理", () => {
     press("回到上一頁");
     press("回到上一頁");
     expect(has("匯出備份")).toBe(false);
-    expect(nav()).toHaveLength(4);
+    expect(nav()).toHaveLength(5);
   });
 });

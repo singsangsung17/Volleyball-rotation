@@ -319,7 +319,7 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
         </div>
       )}
       <div style={flat}>
-        <Row name="正式陣容" text={<span style={note}>{formal.own ? "你自己試排的，只有你看得到" : lineupText}</span>} onClick={onFormal} />
+        {(role === "member" || formal.at < 3) && <Row name="正式陣容" text={<span style={note}>{formal.own ? "你自己試排的，只有你看得到" : lineupText}</span>} onClick={onFormal} />}
         <div className="flex items-center justify-between flex-wrap" style={{ marginTop: 18, gap: 8 }}>
           <h2 style={{ ...sub, margin: 0 }}>下一場</h2>
           {!creating && !importing && (

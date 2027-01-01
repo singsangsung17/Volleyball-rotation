@@ -70,7 +70,7 @@ describe("完整測試找到的問題", () => {
     expect(screen.getByText("這個人正在比賽，這一局存檔後才能刪除。")).toBeTruthy();
     await patchSave((d) => { d.match = null; });
     press("球員"); press("看甲");
-    expect(screen.getByText("這個人在場上，要先到「比賽」的「正式陣容」換下來才能刪除。")).toBeTruthy();
+    expect(screen.getByText("這個人在場上，要先到「陣容」換下來才能刪除。")).toBeTruthy();
   });
 
   it("刪掉自由球員後，不會留下找不到的人", async () => {

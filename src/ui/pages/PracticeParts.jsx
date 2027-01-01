@@ -4,7 +4,7 @@ import { WEEK, dayText, flipDate, isPractice, leaveOf, toggleWeek, weekdayOf } f
 import { addDrill, drillsOf, dropDrill, patchDrill } from "../../domain/practice/squads.js";
 import { lastNext } from "../../domain/practice/review.js";
 import { BALLS, TALLY_ITEMS, ballsOn, mostOn, tallyOf } from "../../domain/practice/tally.js";
-import { act, btn, choose, field, note, plainBtn, sub } from "../theme.js";
+import { act, btn, choose, field, note, sub } from "../theme.js";
 
 const line = { borderBottom: `1px solid ${C.edge}`, padding: "10px 0" };
 const DRILLS = ["接發", "發球", "對牆", "對傳", "跑傳", "攻擊", "舉球", "防守", "體能"];
@@ -134,8 +134,8 @@ export function TallyForm({ people, date, manage, onTally, onBalls, onSee }) {
   );
 }
 
-export function Count({ game, left, manage, onGames }) {
-  if (!game) return <div style={{ marginBottom: 12 }}><div style={note}>{manage ? "還沒有下一場正式比賽，新增以後這裡會算還有幾次練習。" : "還沒有下一場正式比賽。"}</div>{manage && <button onClick={onGames} style={{ ...plainBtn, marginTop: 8 }}>去新增比賽</button>}</div>;
+export function Count({ game, left }) {
+  if (!game) return null;
   return (
     <div className="flex items-center" style={{ marginBottom: 12 }}>
       <span style={{ flex: 1, fontSize: 17 }}>{game.name} {dayText(game.date)}</span>

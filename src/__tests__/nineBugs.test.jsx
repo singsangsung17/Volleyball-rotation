@@ -74,7 +74,7 @@ describe("9 個 bug", () => {
     fireEvent.change(screen.getByLabelText("全隊的名字"), { target: { value: "甲 乙" } });
     press("下一步");
     press("沒有固定，一天一天加");
-    press("比賽"); press(/^正式陣容/);
+    press("陣容");
     press(/^4-2 舉中砲$/);
     await waitFor(() => expect(stored().teams[1].mode).toBe("中砲(雙)"), { timeout: 3000 });
   });

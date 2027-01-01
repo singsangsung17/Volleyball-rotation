@@ -54,7 +54,7 @@ const mode42 = () => {
   if (pick) fireEvent.change(pick, { target: { value: "砲背(雙)" } }); else press("4-2 兩邊");
 };
 const others = () => { const b = button(/^其他設定/); if (b.getAttribute("aria-expanded") === "false") fireEvent.click(b); };
-const toLineup = () => { press("比賽"); press(/^正式陣容/); };
+const toLineup = () => { press("陣容"); if (screen.queryByRole("button", { name: "看六輪站位" })) { press("看六輪站位"); press("排人"); } };
 
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
@@ -284,7 +284,7 @@ describe("排陣容", () => {
     expect(screen.queryByRole("button", { name: "排人" })).toBe(null);
     mode42();
     expect(screen.queryByRole("heading", { name: "你們平常打哪一種？" })).toBe(null);
-    expect(screen.getByText("還有 6 格沒排人")).toBeTruthy();
+    expect(screen.getByText(/^還缺 6 個人/)).toBeTruthy();
     await flush(900);
     await fillCourt();
     toLineup();
@@ -306,7 +306,7 @@ describe("排陣容", () => {
 
   it("排上場的人不再出現在下面", async () => {
     await makeTeam();
-    toLineup(); mode42();
+    toLineup(); mode42(); toLineup();
     tapZone(1);
     expect(listed()).toEqual(NAMES);
     press("甲");
@@ -320,7 +320,7 @@ describe("排陣容", () => {
     await makeTeam();
     fill("一次貼多個名字", Array.from({ length: 5 }, (_, i) => `新${i + 1}`).join(" "));
     press("一次新增");
-    toLineup(); mode42();
+    toLineup(); mode42(); toLineup();
     tapZone(1);
     expect(screen.queryByRole("button", { name: "新4" })).toBe(null);
     expect(screen.getByText(/還有 2 人沒顯示/)).toBeTruthy();
