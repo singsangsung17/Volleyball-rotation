@@ -85,7 +85,7 @@ export function SquadPanel({ practice: stored, roster, date, lineup, manage, lev
   const person = (id, drag) => {
     const bad = jobs[id] && jobTrouble(jobs[id].x, teams, nameOf);
     return (
-      <button key={id} data-drag={keyOf(0)(id)} disabled={!manage} aria-pressed={group.includes(id)} aria-label={[nameOf(id), ...(jobs[id] ? [bad ? "要重選" : jobs[id].tag] : [])].join(" ")} aria-description={tagOf(who(id))} onClick={() => tap(id)} style={{ ...plain, ...GRAB, ...(group.includes(id) ? { background: SOFT, fontWeight: 700 } : {}), ...lookOf(id, drag) }}>
+      <button key={id} data-drag={keyOf(0)(id)} disabled={!manage} aria-pressed={group.includes(id)} aria-label={[nameOf(id), ...(jobs[id] ? [bad ? "要重選" : jobs[id].tag] : [])].join(" ")} aria-description={tagOf(who(id))} onClick={() => tap(id)} style={{ ...plain, ...(manage ? GRAB : {}), ...(group.includes(id) ? { background: SOFT, fontWeight: 700 } : {}), ...lookOf(id, drag) }}>
         {nameOf(id)}{tagOf(who(id)) && <span style={{ ...grey, display: "block", fontSize: 14, fontWeight: 400, ...(wanted && canFill(who(id), wanted) ? { color: ACCENT } : {}) }}>{tagOf(who(id), wanted)}</span>}{jobs[id] && <span style={{ ...grey, display: "block", ...(bad ? { color: C.red } : {}) }}>{bad ? "要重選" : jobs[id].tag}</span>}
       </button>
     );
