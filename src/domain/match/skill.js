@@ -34,7 +34,7 @@ export const receiveOf = (id, sets) => {
 };
 
 export const spikeOf = (id, sets) => {
-  const mine = marksOf(drawn(sets), "atk", id);
+  const mine = marksOf(sets.flatMap((x) => x.rallies || []), "atk", id);
   const n = (kind) => mine.filter((m) => m.kind === kind).length;
   return { point: ratio(n("v"), mine.length), miss: ratio(n("x"), mine.length) };
 };

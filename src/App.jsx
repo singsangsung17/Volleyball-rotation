@@ -18,6 +18,8 @@ import { SYNC_ENABLED } from "./data/remote.js";
 import { setId, isHeld, putTeams, putSets, putGames, wearLineup, squadLineup } from "./data/shareItems.js";
 import { newGame, dateOf, videoFor, countedSets } from "./domain/match/game.js";
 import { QUICK, TEAM, firstChoices, changeRally, starRally, keepStars, dropRally, addRally, flipServe, stepBack, reopenSet, recordQuick, nameLast, markFirst, waitingFor, needsName, rankPlayers, turnText } from "./domain/match/quick.js";
+import { joinParts, isPart, endBall, noteBall, noteLabel, stepBackPart, savePart, partDone, patchBalls, openPart, PARTS } from "./domain/match/parts.js";
+import { PartRecord } from "./ui/pages/PartRecord.jsx";
 import { addSub, dropSub, entriesAt, idsOf, serverOn } from "./domain/match/court.js";
 import { stampClip, resumeAt, alignSets } from "./domain/match/video.js";
 import { AnchorPage } from "./ui/pages/AnchorPage.jsx";
@@ -97,7 +99,8 @@ export default function RotationBoard() {
   const [match, setMatch] = useState(null);
   const [sets, setSets] = useState([]);
   const [games, setGames] = useState([]);
-  const shownSets = useMemo(() => (match ? sets.map((x) => (isHeld(match, setId(x)) ? { ...x, gameId: null, teamId: null } : x)) : sets), [sets, match]);
+  const heldId = match ? setId(match) : null;
+  const shownSets = useMemo(() => joinParts(heldId ? sets.map((x) => (setId(x) === heldId ? { ...x, gameId: null, teamId: null } : x)) : sets), [sets, heldId]);
   const revising = !!match && sets.some((x) => isHeld(match, setId(x)));
   const [openGame, setOpenGame] = useState(null);
   const [mView, setMView] = useState("games");
@@ -402,7 +405,7 @@ export default function RotationBoard() {
   const matchHere = !!match && (!match.teamId || match.teamId === activeId);
   const drawnCount = useMemo(
     () => shownSets.filter((x) => x.teamId === activeId && x.input !== "quick").length
-      + (match && matchHere && match.input !== "quick" && match.rallies.length ? 1 : 0),
+      + (match && matchHere && match.input !== "quick" && !isPart(match) && match.rallies.length ? 1 : 0),
     [shownSets, activeId, match, matchHere]);
   // 全圖左欄／輸出 PNG 的位置簡寫：那一輪算一次
   const tagOf = (lu, r, e) => (e ? roleTagsAt(lu, r, teamMode)[e.id] || "？" : "？");
@@ -426,7 +429,7 @@ export default function RotationBoard() {
   const clashes = backConflicts(lineup, backMode, teamMode); // 六輪 × 三人，直接算就好
 
   /* ---- 比賽追蹤 ---- */
-  const mLineup = match ? entriesAt(match, Infinity, byId) : [];
+  const mLineup = match ? entriesAt(match, isPart(match) ? match.rallies.length : Infinity, byId) : [];
   const mReady = mLineup.length === 6 && mLineup.every(Boolean);
   const mAhead = match ? roundsAhead(court, match.court) : 0;
   const mLiberoId = match && match.libs ? match.liberoId || null : liberoId;
@@ -447,7 +450,7 @@ export default function RotationBoard() {
   });
 
   const [handing, setHanding] = useState(false);
-  const canHand = inShared && shared.status === "ok" && !!match && (!match.teamId || match.teamId === activeId) && !shared.hand && !shared.meta[`set:${setId(match)}`];
+  const canHand = inShared && !!match && !isPart(match) && shared.status === "ok" && !!match && (!match.teamId || match.teamId === activeId) && !shared.hand && !shared.meta[`set:${setId(match)}`];
   const handOver = async () => {
     setHanding(true);
     setRefused(null);
@@ -492,7 +495,7 @@ export default function RotationBoard() {
     setMView("games");
     setTab("match");
   };
-  const startMatch = ({ game, setNo, input, weServe, target }) => {
+  const startMatch = ({ game, setNo, input, part, split, weServe, target, main }) => {
     setHist([]);
     setSaid(null);
     setSkipAt(null);
@@ -504,7 +507,12 @@ export default function RotationBoard() {
       name: game.name, gameId: game.id, setNo, input, target, teamId: activeId, ...(videoFor(game, setNo) ? { video: videoFor(game, setNo) } : {}),
       startedAt: Date.now(), ...(squad ? { squad: squad.i + 1, practice: squad.date, worn: squadLineup(team) } : {}),
       court: [...court], libs: court.flatMap((id, i) => (byId[id] && byId[id].libero ? [i] : [])), liberoId, setters: settersNow(), us: 0, them: 0, rot: 0, serving: weServe, serveCount: 0,
-      serverId: null, page: input === "quick" ? "quick" : weServe ? "serve" : "recv", marks: [], rallies: [], winner: null,
+      ...(part ? { part, notes: [] } : {}), ...(split ? { split: true } : {}),
+      ...(main ? {
+        follow: main.rallies.map((ra) => ra.won), libs: main.libs, court: main.court, setters: main.setters, liberoId: main.liberoId || null, serving: main.rallies[0].serving, target: main.target || target,
+        ...(main.subs ? { subs: main.subs } : {}), ...(main.squad ? { squad: main.squad, practice: main.practice, worn: main.worn } : {}),
+      } : {}),
+      serverId: null, page: input !== "draw" ? "quick" : weServe ? "serve" : "recv", marks: [], rallies: [], winner: null,
     });
     setMView("live");
   };
@@ -546,7 +554,21 @@ export default function RotationBoard() {
     setSkipAt(match.rallies.length);
     tell(match, turnText(match, serverName(match)));
   };
-  const skipped = !!match && skipAt === match.rallies.length;
+  const skipped = !!match && (!!match.split || skipAt === match.rallies.length);
+  const partNote = (n) => {
+    remember(`${personName(n.who)} ${noteLabel(match.part, n)}`);
+    const next = noteBall(match, n, server ? server.id : null);
+    setMatch(next);
+    setEndArmed(null);
+    if (next.rallies.length > match.rallies.length) tell(next, turnText(next, serverName(next))); else setSaid(null);
+  };
+  const partEnd = (won) => {
+    remember(won ? "我們得分" : "對方得分");
+    const next = endBall(match, won, server ? server.id : null);
+    setMatch(next);
+    setEndArmed(null);
+    tell(next, turnText(next, serverName(next)));
+  };
   const swapIn = (slot, id) => {
     const out = mLineup[slot];
     remember("換人");
@@ -597,13 +619,13 @@ export default function RotationBoard() {
         ...(match.video ? { video: match.video } : {}), ...(match.squad ? { squad: match.squad, practice: match.practice, worn: match.worn } : {}),
         court: match.court, setters: match.setters, mode: teamMode, liberoId: mLiberoId,
         ...(match.subs && match.subs.length ? { subs: match.subs } : {}), ...(match.libs ? { libs: match.libs } : {}),
-        name: match.name || "", us: match.us, them: match.them, rallies: match.rallies,
+        name: match.name || "", us: match.us, them: match.them, ...(match.split ? { split: true } : {}), ...(isPart(match) ? savePart(match) : { rallies: match.rallies }),
         startedAt: match.startedAt || null, endedAt: Date.now(),
         names: Object.fromEntries(roster.map((e) => [e.id, e.name || "？"])),
       }]);
     }
     if (match) setOpenGame(match.gameId);
-    const later = !!match && match.rallies.some(needsName);
+    const later = !!match && !match.split && match.rallies.some(needsName);
     if (later) setAsking({ id: setId(match), saved: true });
     setMatch(null);
     setHist([]);
@@ -613,14 +635,15 @@ export default function RotationBoard() {
     setEndArmed(null);
     setMView(later ? "names" : "games");
   };
-  const nameSet = asking ? sets.find((x) => x.teamId === activeId && setId(x) === asking.id) : null;
+  const nameIdx = asking ? sets.findIndex((x) => x.teamId === activeId && setId(x) === asking.id) : -1;
+  const nameSet = nameIdx >= 0 ? shownSets[nameIdx] : null;
   const nameIn = (idx, ri, who) => guardSet(idx, () => setSets((S) => S.map((x, i) => (i === idx
     ? { ...x, rallies: x.rallies.map((ra, j) => (j === ri ? { ...ra, who } : ra)) } : x))));
   const askEnd = (key, run) => () => {
     if ((match.winner && key !== "drop") || !match.rallies.length || endArmed === key) run();
     else setEndArmed(key);
   };
-  const derived = hist.length || !mReady ? null : stepBack(match, serverOn);
+  const derived = hist.length || !mReady ? null : isPart(match) ? stepBackPart(match, serverOn) : stepBack(match, serverOn);
   const undoLabel = hist.length ? hist[hist.length - 1].label : derived ? derived.label : null;
   const undo = () => {
     if (!undoLabel) return;
@@ -643,7 +666,7 @@ export default function RotationBoard() {
     setFixing(false);
     setFixed(null);
     setEndArmed(null);
-    setMatch(reopenSet({ ...x, startedAt: x.startedAt || x.at }, serverOn));
+    setMatch(isPart(x) ? openPart({ ...x, startedAt: x.startedAt || x.at }, serverOn) : reopenSet({ ...x, startedAt: x.startedAt || x.at }, serverOn));
     setPicked([]);
     setMView("live");
   };
@@ -1452,7 +1475,7 @@ export default function RotationBoard() {
 
           {mView === "names" && nameSet && (
             <NameLater key={asking.id} set={nameSet} roster={roster} saved={asking.saved} onClose={() => { setAsking(null); setMView("games"); }}
-              onWho={(ri, who) => nameIn(sets.indexOf(nameSet), ri, who)} />
+              onWho={(ri, who) => nameIn(nameIdx, ri, who)} />
           )}
           {(mView === "games" || (mView === "names" && !nameSet) || (mView === "live" && !(match && matchHere)) || (mView === "report" && !drawnCount)) && (
             <GamesPage key={team.id} role={viewRole} myId={myId}
@@ -1475,7 +1498,8 @@ export default function RotationBoard() {
               }}
               onImport={(next) => setGames((G) => next.map((g) => (may("game", g.id) ? g : G.find((x) => x.id === g.id) || g)))}
               onReopen={(idx) => guardSet(idx, () => reopen(idx))} canReopen={(x) => !!x.court && idsOf(x).every((id) => byId[id])}
-              onStart={startMatch} onResume={() => setMView("live")} onLineup={arrange}
+              onStart={startMatch} onResume={() => setMView("live")} onLineup={arrange} parts={sets.map((x, i) => ({ ...x, _i: i })).filter((x) => isPart(x) && x.teamId === activeId && setId(x) !== heldId)}
+              onRepair={(idx, balls) => guardSet(idx, () => setSets((S) => S.map((x, i) => (i === idx ? patchBalls(x, balls) : x))))}
               onRemoveSet={(idx) => guardSet(idx, () => { setSets((S) => S.filter((_, i) => i !== idx)); setPicked([]); })}
               onAlign={(idx, ri, clip, sec, length) => guardSet(idx, () => setSets((S) => alignSets(S, { idx, ri, clip, sec, length },
                 (x) => videoFor(games.find((g) => g.id === x.gameId) || {}, x.setNo) || x.video || "", (x) => may("set", setId(x)))))}
@@ -1493,8 +1517,8 @@ export default function RotationBoard() {
                 @keyframes said { 0% { transform: scale(.9); filter: brightness(1.6); } 55% { transform: scale(1.04); } 100% { transform: scale(1); filter: none; } }
               `}</style>
               <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
-                {match.input === "quick" ? (
-                  <b style={{ fontSize: 15 }}>{match.name}・第 {match.setNo} 局・打到 {match.target} 分</b>
+                {match.input === "quick" || isPart(match) ? (
+                  <b style={{ fontSize: 15 }}>{match.name}・第 {match.setNo} 局・{isPart(match) ? `只記${PARTS[match.part].label}` : match.split ? "只記比分" : `打到 ${match.target} 分`}</b>
                 ) : (
                 <div className="flex items-baseline gap-2">
                   <span style={{ fontSize: 26, fontWeight: 800, fontFamily: MONO }}>
@@ -1514,20 +1538,20 @@ export default function RotationBoard() {
                 </div>
                 )}
                 <div className="flex gap-1 flex-wrap">
-                  {match.input !== "quick" && mReady && !inRally(match) && match.page !== "done" && !showSub && !showFix && (<>
+                  {match.input !== "quick" && !isPart(match) && mReady && !inRally(match) && match.page !== "done" && !showSub && !showFix && (<>
                     <button onClick={() => { undoAll(); setSubbing(true); }} style={{ ...btn, padding: "4px 9px" }}>換人</button>
                     <button onClick={() => { undoAll(); setFixing(true); }} style={{ ...btn, padding: "4px 9px" }}>比分不對</button></>
                   )}
-                  {match.input !== "quick" && <button onClick={() => { setInk(null); setPending(null); setBFlash(null); undo(); }}
+                  {match.input !== "quick" && !isPart(match) && <button onClick={() => { setInk(null); setPending(null); setBFlash(null); undo(); }}
                     disabled={!undoLabel}
                     style={{ ...btn, padding: "4px 9px", opacity: undoLabel ? 1 : 0.4 }}>
                     ← {undoLabel || "上一步"}
                   </button>}
                   <button onClick={askEnd("drop", () => { undoAll(); setHist([]); setMatch(null); setEndArmed(null); setMView("games"); })}
                     style={{ ...btn, padding: "4px 9px", ...(endArmed === "drop" ? { background: C.red, color: C.paper } : {}) }}>
-                    {revising ? endArmed === "drop" ? "確定，留原本的紀錄" : "不改了" : endArmed === "drop" ? `確定不要這 ${match.rallies.length} 球` : "重新開始"}
+                    {match.follow && !revising ? endArmed === "drop" ? "確定不要" : "不補了" : revising ? endArmed === "drop" ? "確定，留原本的紀錄" : "不改了" : endArmed === "drop" ? `確定不要這 ${match.rallies.length} 球` : "重新開始"}
                   </button>
-                  {match.page !== "done" && <button onClick={askEnd("finish", finishMatch)}
+                  {(match.page !== "done" && !(isPart(match) && partDone(match))) && <button onClick={askEnd("finish", finishMatch)}
                     style={{ ...btn, padding: "4px 9px", color: C.warn, ...(endArmed === "finish" ? { background: C.ink, color: C.paper } : {}) }}>
                     {endArmed === "finish" ? "還沒打完，確定結束" : "結束並存檔"}
                   </button>}
@@ -1561,17 +1585,22 @@ export default function RotationBoard() {
                   onResult={quickResult} onWho={quickWho} onFirst={quickFirst} onUndo={undo} onStar={star} />
               )}
 
+              {mReady && isPart(match) && !showSub && !showFix && (
+                <PartRecord match={match} lineup={mLineup} liberoId={mLiberoId} roster={roster} server={server} undoLabel={undoLabel}
+                  onNote={partNote} onEnd={partEnd} onUndo={undo} onSub={() => setSubbing(true)} onFix={() => setFixing(true)} onSave={finishMatch} />
+              )}
+
               {mReady && fixing && !fixed && !inRally(match) && (
                 <FixForm match={match} roster={roster} onFix={fixTo} onClose={() => setFixing(false)} />
               )}
               {mReady && fixed && (
                 <FixedNote match={match} server={server ? server.name || "？" : "？"} lines={fixed} onUndo={undo} onGo={() => { setFixed(null); setFixing(false); }} />
               )}
-              {mReady && !showFix && match.page === "done" && (
+              {mReady && !showFix && match.page === "done" && !isPart(match) && (
                 <EndCheck match={match} undoLabel={undoLabel} onSave={finishMatch} onFix={() => setFixing(true)} onUndo={undo} />
               )}
 
-              {mReady && !showSub && !showFix && match.input !== "quick" && match.page !== "done" && (
+              {mReady && !showSub && !showFix && match.input !== "quick" && !isPart(match) && match.page !== "done" && (
                 <div className="flex items-baseline gap-2" style={{ marginBottom: 8 }}>
                   <span style={{ fontSize: 24, fontWeight: 800, letterSpacing: "0.05em" }}>
                     {{ serve: "發球", def: "防守", atk: "攻擊", recv: "接發" }[match.page]}
@@ -1587,7 +1616,7 @@ export default function RotationBoard() {
                 </div>
               )}
 
-              {mReady && !showSub && !showFix && match.page === "serve" && (() => {
+              {mReady && !showSub && !showFix && !isPart(match) && match.page === "serve" && (() => {
                 const fm = mForm("serve");
                 return (
                   <div>
@@ -1608,7 +1637,7 @@ export default function RotationBoard() {
                 );
               })()}
 
-              {mReady && !showSub && !showFix && (match.page === "def" || match.page === "recv" || match.page === "atk") && (() => {
+              {mReady && !showSub && !showFix && !isPart(match) && (match.page === "def" || match.page === "recv" || match.page === "atk") && (() => {
                 const isDef = match.page === "def";
                 const isAtk = match.page === "atk";
                 const kinds = isAtk
@@ -1888,7 +1917,7 @@ export default function RotationBoard() {
                 );
               })()}
 
-              {mReady && !showFix && (
+              {mReady && !showFix && !isPart(match) && (
                 <RallyList key={match.startedAt} match={match} roster={roster} busy={inRally(match) || !!pending || !!bFlash}
                   onStar={star} onUnswap={unswap}
                   onChange={(i, f) => amend(`改第 ${i + 1} 球`, changeRally(match, i, f, serverOn))}
@@ -1903,7 +1932,7 @@ export default function RotationBoard() {
 
       {team && tab === "match" && mView === "report" && drawnCount > 0 && (() => {
         const mine = shownSets.map((x, i) => ({ ...x, _i: i })).filter((x) => x.teamId === activeId && x.input !== "quick");
-        const live = match && matchHere && match.input !== "quick" && match.rallies.length
+        const live = match && matchHere && match.input !== "quick" && !isPart(match) && match.rallies.length
           ? [{ _i: -1, name: match.name, us: match.us, them: match.them, rallies: match.rallies,
                names: null, startedAt: match.startedAt || null }] : [];
         const pool = [...live, ...mine];

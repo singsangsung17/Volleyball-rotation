@@ -127,7 +127,7 @@ export function QuickRecord({ match, lineupAt, liberoId, roster, server, said, s
           ))}
         </div>
       )}
-      {!waiting && later > 0 && <div style={{ ...hint, marginTop: 8, textAlign: "center" }}>還有 {later} 球沒點是誰，有空再到下面「記過的球」補。</div>}
+      {!waiting && later > 0 && !match.split && <div style={{ ...hint, marginTop: 8, textAlign: "center" }}>還有 {later} 球沒點是誰，有空再到下面「記過的球」補。</div>}
       {last && (
         <button onClick={() => onStar(match.rallies.length - 1)} aria-pressed={!!last.star}
           style={{ ...btn, width: "100%", marginTop: 12, minHeight: 46, fontSize: 15, fontWeight: 700, ...(last.star ? { background: "#FBF0CF", border: "1px solid #D9A621" } : {}) }}>

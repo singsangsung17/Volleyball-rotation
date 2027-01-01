@@ -65,7 +65,7 @@ export const lineupOf = (team) => ({
 
 export const isHeld = (match, id) => !!match && setId(match) === id;
 
-const liveBody = (match) => ({ gameId: match.gameId || null, setNo: match.setNo || null, name: match.name || "", us: match.us, them: match.them, set: setId(match) });
+const liveBody = (match) => ({ gameId: match.gameId || null, setNo: match.setNo || null, name: match.name || "", us: match.us, them: match.them, set: setId(match), ...(match.part ? { part: match.part } : {}) });
 export const handBody = (match) => ({ ...liveBody(match), hand: clean(match) });
 
 export const toItems = ({ teams, sets, games, match }, teamId, me) => {
