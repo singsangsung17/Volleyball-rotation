@@ -11,6 +11,7 @@ import { FlowPanel } from "./ui/pages/FlowPanel.jsx";
 import { SquadBar, SquadNote } from "./ui/pages/SquadPanel.jsx";
 import { LineupPanel } from "./ui/pages/LineupPanel.jsx";
 import { firstLineup } from "./domain/practice/arrange.js";
+import { valuesOf } from "./domain/match/value.js";
 import { Guide } from "./ui/components/Guide.jsx";
 import { FirstRun } from "./ui/pages/FirstRun.jsx";
 import { ModePick } from "./ui/pages/ModePick.jsx";
@@ -20,7 +21,7 @@ import { PracticePage } from "./ui/pages/PracticePage.jsx";
 import { AnalysisPage } from "./ui/pages/AnalysisPage.jsx";
 import { BackHead } from "./ui/components/BackHead.jsx";
 import { SettingsList } from "./ui/components/SettingsList.jsx";
-import { putTally, setBalls } from "./domain/practice/tally.js";
+import { putTally, setBalls, tallyTrend } from "./domain/practice/tally.js";
 import { EMPTY_COURT, newPlayer, newTeam, untouched, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, roundsAhead, splitNames, ROSTER_LIMIT, PRESETS, slotRoleAt } from "./domain/team/team.js";
 import { STORAGE_KEY, store, upgradeSave, buildBackup, parseBackup, backupFileName, createSaveGate, keepOld, oldBackup, dropOld } from "./data/storage.js";
 import { share, freshLive } from "./data/share.js";
@@ -758,6 +759,7 @@ export default function RotationBoard() {
   // 按模式：場上的人保留，依對角三組搬到新模式對應的號位，位置跟著人走（見 switchMode）
   const ownSets = () => countedSets(shownSets.filter((x) => x.teamId === activeId));
   const levels = () => levelsOf(roster, ownSets(), 30);
+  const valuesNow = () => valuesOf(roster, ownSets(), (e, key) => tallyTrend(e, key).now);
   const servingNow = () => {
     const counted = ownSets();
     return servingOf(roster, (id) => { const { ok, point } = serveOf(id, counted); return { total: ok.total, point: point.part, miss: ok.total - ok.part }; });
@@ -1150,7 +1152,7 @@ export default function RotationBoard() {
 
       {team && tab === "practice" && (
         <PracticePage key={`${team.id}-${practiceAt.n}`} team={team} games={games} me={asMember ? { id: "me", name: "", playerId: null, ...(inShared ? shared.me : {}), role: "member" } : inShared ? shared.me : null}
-          start={practiceAt.date} at={practiceAt.view} lineup={squadLineup(team)} levelOf={levels()} serving={servingNow()} missOf={missNow()}
+          start={practiceAt.date} at={practiceAt.view} lineup={squadLineup(team)} levelOf={levels()} serving={servingNow()} values={valuesNow()} missOf={missNow()}
           onOpen={(date, i, k) => { setSquadSel({ team: activeId, date, i, pub: true }); setSelZone(null); setTab(k); }}
           onRecord={(date, i, what) => recordSquad({ date, i, what })}
           onLineup={(date, i, k) => { setSquadSel({ team: activeId, date, i }); setSelZone(null); setTab(k); }}
@@ -1216,7 +1218,7 @@ export default function RotationBoard() {
       )}
 
       {/* ① 名單 */}
-      {team && tab === "lineup" && choosing && <ModePick onPick={(k) => patchTeam((t) => firstLineup(t, k, levels(), servingNow().scoreOf))} />}
+      {team && tab === "lineup" && choosing && <ModePick onPick={(k) => patchTeam((t) => firstLineup(t, k, levels(), servingNow().scoreOf, valuesNow().valueOf))} />}
       {team && tab === "lineup" && !choosing && (
         <LineupPanel key={team.id} team={team} onTeam={patchTeam} onMode={applyPreset} onSheet={() => setTab("sheet")} onMore={() => setTab("setup")} onPlayers={() => goMain("players")}
           onBack={openGame || viewRole === "member" ? () => { setTrying(false); setTab("match"); } : null} />
