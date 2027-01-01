@@ -31,8 +31,8 @@ describe("頁數整理", () => {
     expect(screen.getByText("顯示：")).toBeTruthy();
   });
   it("隊員四頁，只能看陣容，不能改", () => {
-    press("更多");
-    press("看隊員看到的樣子");
+    press("隊伍設定");
+    press(/^看隊員看到的樣子/);
     expect(nav()).toEqual(["練習", "比賽", "我的", "分析"]);
     press("六輪全圖和試排");
     expect(has("排人")).toBe(false);
@@ -46,10 +46,11 @@ describe("頁數整理", () => {
     expect(nav()).toEqual(["練習", "球員", "陣容", "比賽", "分析"]);
   });
   it("備份在右上角，打開再回來還在同一支隊伍", () => {
-    press("更多");
-    press("資料備份");
+    press("隊伍設定");
+    press(/^資料備份/);
     expect(has("匯出備份")).toBe(true);
-    press("← 回來");
+    press("回到上一頁");
+    press("回到上一頁");
     expect(has("匯出備份")).toBe(false);
     expect(nav()).toHaveLength(5);
   });

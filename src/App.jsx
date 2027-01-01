@@ -15,6 +15,7 @@ import { TabBar, SubTabs } from "./ui/components/TabBar.jsx";
 import { PracticePage } from "./ui/pages/PracticePage.jsx";
 import { AnalysisPage } from "./ui/pages/AnalysisPage.jsx";
 import { BackHead } from "./ui/components/BackHead.jsx";
+import { SettingsList } from "./ui/components/SettingsList.jsx";
 import { putTally, setBalls } from "./domain/practice/tally.js";
 import { EMPTY_COURT, newPlayer, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchMode, clearCourt, rotateTeam, roundsAhead, splitNames, ROSTER_LIMIT, PRESETS, slotRoleAt } from "./domain/team/team.js";
 import { STORAGE_KEY, store, upgradeSave, buildBackup, parseBackup, backupFileName, createSaveGate, keepOld, oldBackup, dropOld } from "./data/storage.js";
@@ -77,7 +78,6 @@ export default function RotationBoard() {
   const shared = useSyncExternalStore(share.subscribe, share.get, share.get);
   const [rawTab, setRawTab] = useState(null);
   const [tool, setTool] = useState(null);
-  const [menu, setMenu] = useState(false);
   const [asMember, setAsMember] = useState(false);
   const [trying, setTrying] = useState(false);
   const sharedHere = shared.on && !!shared.team && shared.team.id === activeId;
@@ -85,7 +85,7 @@ export default function RotationBoard() {
   const onlyLook = viewRole === "member" && (asMember || !trying);
   const wanted = rawTab || (viewRole === "member" || setupStep(teams.find((t) => t.id === activeId) || { roster: [], court: [] }).at > 0 ? "practice" : "players");
   const tab = tool ? "tool" : onlyLook && ["setup", "anchor"].includes(wanted) ? "sheet" : wanted;
-  const setTab = (k) => { setRawTab(k); setTool(null); setMenu(false); };
+  const setTab = (k) => { setRawTab(k); setTool(null); };
   const [selZone, setSelZone] = useState(null);
   const [saveState, setSaveState] = useState("");
   const [saveFailed, setSaveFailed] = useState(false);
@@ -164,7 +164,7 @@ export default function RotationBoard() {
   const inLineup = ["setup", "sheet", "anchor", "flow"].includes(tab);
   const mainTab = inLineup ? (viewRole === "member" || squad ? "practice" : "setup") : tab;
   const goMain = (k) => { setTrying(false); setSelZone(null); if (k === "setup") setSquadSel(null); if (k === "practice") toPractice(); else goTab(k); };
-  const leaveTeam = () => { setActiveId(null); setSelZone(null); setMenu(false); setTool(null); setAsMember(false); setTrying(false); };
+  const leaveTeam = () => { setActiveId(null); setSelZone(null); setTool(null); setAsMember(false); setTrying(false); };
   const arrange = () => { if (viewRole === "member" && !(squad && squad.pub)) setTrying(true); setTab("setup"); };
   const pri = (team && team.pri) || {};
   // 隊伍模式：引擎要靠它判斷砲中背(雙)的舉球這一輪算副攻還是舉球
@@ -994,7 +994,6 @@ export default function RotationBoard() {
     return null;
   })();
   const lockedTeam = (id) => shared.on && shared.me.role === "member" && shared.team.id === id;
-  const menuItem = { ...btn, minHeight: 46, textAlign: "left", fontSize: 15, fontWeight: 700 };
   const backupBox = (
     <div style={{ marginTop: 16, paddingTop: 10, borderTop: `1px solid ${C.edge}` }}>
       <div style={{ fontSize: 12, fontWeight: 800 }}>資料備份</div>
@@ -1053,7 +1052,7 @@ export default function RotationBoard() {
         <JoinCard token={invite} shared={shared} disabled={!loaded || otherTab || newerSave}
           onDone={(id) => { setInvite(null); if (id) { setActiveId(id); setTab(null); setMView("games"); } }} />
       )}
-      {shared.on && !invite && <ShareNotice shared={shared} refused={refused} onSeen={() => setRefused(null)} onManage={() => { setMenu(false); setTool("share"); }} />}
+      {shared.on && !invite && <ShareNotice shared={shared} refused={refused} onSeen={() => setRefused(null)} onManage={() => { setTool("share"); }} />}
       {otherTab && (
         <div className="no-print flex items-center gap-2 flex-wrap" style={{ ...card, borderColor: "#D9A621", background: "#F6E3A1", color: C.ink, marginBottom: 8, padding: 9, fontSize: 12, fontWeight: 700 }}>
           <span style={{ flex: 1, minWidth: 0 }}>這份資料在另一個分頁被修改了，請重新整理這一頁，避免互相覆蓋（這一頁已暫停存檔）</span>
@@ -1077,20 +1076,15 @@ export default function RotationBoard() {
       )}
       <div className="flex items-baseline justify-between flex-wrap gap-2 mb-2 no-print">
         <div>
-          <div style={{ fontSize: 19, fontWeight: 800 }}>{team ? team.name || "未命名" : "排球輪轉板"}</div>
+          {team ? (
+            <button onClick={leaveTeam} aria-label={`${team.name || "未命名"}，切換隊伍`} title="切換隊伍" style={{ border: "none", background: "none", padding: "6px 0", fontFamily: FONT, fontSize: 19, fontWeight: 800, color: C.ink, cursor: "pointer" }}>
+              {team.name || "未命名"} <span aria-hidden style={{ fontSize: 13, color: C.muted }}>▾</span>
+            </button>
+          ) : <div style={{ fontSize: 19, fontWeight: 800 }}>排球輪轉板</div>}
           {!team && <div style={{ fontSize: 11, color: C.muted }}>尚未選擇隊伍</div>}
         </div>
-        {team && <button onClick={() => setMenu(!menu)} aria-label="更多" aria-expanded={menu} style={{ ...btn, minWidth: 48, minHeight: 40, fontSize: 18, fontWeight: 800, lineHeight: 1 }}>⋯</button>}
+        {team && tool !== "settings" && <button aria-label="隊伍設定" onClick={() => { setTool("settings"); window.scrollTo(0, 0); }} style={{ ...baseBtn, border: "none", background: "none", color: C.muted, fontSize: 15, minHeight: 44, padding: "0 2px" }}>設定</button>}
       </div>
-      {team && menu && (
-        <div role="group" aria-label="更多功能" className="no-print" style={{ ...card, padding: 8, marginBottom: 8, display: "grid", gap: 6 }}>
-          <button onClick={() => { setMenu(false); setTool("help"); }} style={menuItem}>怎麼用</button>
-          <button onClick={leaveTeam} style={menuItem}>切換隊伍</button>
-          {!SYNC_ENABLED && <button onClick={() => { setMenu(false); setTool("share"); }} style={menuItem}>大家一起更新</button>}
-          <button onClick={() => { setMenu(false); setTool("backup"); }} style={menuItem}>資料備份</button>
-          {!asMember && viewRole !== "member" && <button onClick={() => { setAsMember(true); setSquadSel(null); setMView("games"); toPractice(); }} style={menuItem}>看隊員看到的樣子</button>}
-        </div>
-      )}
       {team && asMember && (
         <div role="note" className="no-print flex items-center gap-2" style={{ ...card, padding: 10, marginBottom: 8, borderColor: C.ink, fontSize: 13, fontWeight: 700 }}>
           <span style={{ flex: 1 }}>這是隊員看到的樣子。{myId ? "「我的」是你自己的。" : "你的連結沒有對到名單上的人，所以「我的」是空的。"}</span>
@@ -1099,8 +1093,13 @@ export default function RotationBoard() {
       )}
       {team && tool && (
         <div style={card}>
-          <button onClick={() => setTool(null)} style={{ ...btn, minHeight: 44 }}>← 回來</button>
-          {tool === "help" ? <Guide list={viewRole === "member" ? MEMBER_GUIDE : GUIDE} onGo={goMain} /> : tool === "share" ? FRESH ? <div style={{ marginTop: 14, fontSize: 14 }}>從頭試用不會連到大家的資料，所以這裡不能共用。</div> : loaded && <SharePanel shared={shared} teams={teams} /> : backupBox}
+          <BackHead text={{ settings: "設定", help: "怎麼用", share: "大家的連結", backup: "資料備份" }[tool]} onBack={() => setTool(tool === "settings" ? null : "settings")} />
+          {tool === "settings" ? <SettingsList rows={[
+            ...(SYNC_ENABLED ? [] : [["大家的連結", "傳連結給隊友，一起更新", () => setTool("share")]]),
+            ["資料備份", "存一份檔案，或從檔案還原", () => setTool("backup")],
+            ...(!asMember && viewRole !== "member" ? [["看隊員看到的樣子", "確認學妹看得到什麼", () => { setAsMember(true); setSquadSel(null); setMView("games"); toPractice(); }]] : []),
+            ["怎麼用", "每件事的步驟", () => setTool("help")],
+          ]} /> : tool === "help" ? <Guide list={viewRole === "member" ? MEMBER_GUIDE : GUIDE} onGo={goMain} /> : tool === "share" ? FRESH ? <div style={{ marginTop: 14, fontSize: 14 }}>從頭試用不會連到大家的資料，所以這裡不能共用。</div> : loaded && <SharePanel shared={shared} teams={teams} /> : backupBox}
         </div>
       )}
 

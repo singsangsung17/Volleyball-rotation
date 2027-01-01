@@ -59,7 +59,7 @@ describe("9 個 bug", () => {
     press("練習");
     press("看大家看到的樣子");
     press("看第 1 隊怎麼站");
-    press("更多"); press("切換隊伍");
+    press(/切換隊伍$/);
     expect(screen.getByText("選擇隊伍")).toBeTruthy();
   });
   it("3. 排過練習的陣容再建新隊，新隊的陣容存得進去", async () => {
@@ -67,7 +67,7 @@ describe("9 個 bug", () => {
     press("練習");
     press(/^分隊和站位/);
     press("看第 1 隊的站位和提醒");
-    press("更多"); press("切換隊伍");
+    press(/切換隊伍$/);
     fireEvent.change(screen.getByPlaceholderText("隊伍名稱"), { target: { value: "新隊" } });
     press("＋ 建立隊伍");
     press("陣容");
