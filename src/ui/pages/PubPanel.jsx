@@ -44,7 +44,7 @@ const HOW = {
   score: "只按怎麼得分或失分，不用點是誰。按錯可以退回上一步。",
 };
 function Writer({ r, pub, nameOf, onRecord }) {
-  if (isWaiting(r)) return <div><div style={big}>你還沒有分到隊</div><div style={{ fontSize: 16 }}>要學習還是記錄，問一下管理員。</div></div>;
+  if (isWaiting(r)) return <div><div style={big}>你這次先在場邊</div><div style={{ fontSize: 16 }}>什麼時候換上去，聽管理員說。</div></div>;
   const t = r.what && !jobTrouble(r, pub.teams, nameOf) ? pub.teams[r.team] : null;
   return (
     <div>

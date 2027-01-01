@@ -4,6 +4,7 @@ import { playerRecord, rankPlayers } from "../../domain/match/quick.js";
 import { btn, title, hint, pick, field } from "../theme.js";
 import { PlayerForm } from "../components/PlayerForm.jsx";
 import { WishPick } from "./WishPick.jsx";
+import { AblePick } from "./AblePick.jsx";
 import { PersonSkills } from "./PersonSkills.jsx";
 import { TrendPanel } from "./TrendPanel.jsx";
 import { StarBalls } from "../components/StarBalls.jsx";
@@ -84,6 +85,7 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy,
         </div>
       )}
       {!editing && !hidden && !own && e.wishAt && <div style={{ color: C.muted, fontSize: 12, marginTop: 4 }}>志願 {new Date(e.wishAt).toLocaleDateString("zh-TW", { month: "numeric", day: "numeric" })} 改過</div>}
+      {!editing && !seeOnly && !locked && <AblePick player={e} onPick={(able) => onPatch(e.id, { able })} />}
       {!hidden && <label style={{ display: "block", marginTop: 12 }}>
         <span style={{ display: "block", fontSize: 14, fontWeight: 700, marginBottom: 4 }}>一句話</span>
         <input value={e.note || ""} maxLength={100} readOnly={locked} onChange={(ev) => onPatch(e.id, { note: ev.target.value })}

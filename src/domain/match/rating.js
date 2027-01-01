@@ -2,7 +2,7 @@ import { serveOf, receiveOf, spikeRateOf, settingOf, steadyRank } from "./skill.
 
 export const STRONG_PR = 80;
 export const WEAK_PR = 20;
-const share = (r) => (r.total ? { score: r.part / r.total, text: `${r.pct}%（${r.part}／${r.total}）` } : null);
+const share = (r) => (r.total ? { score: r.part / r.total, n: r.total, text: `${r.pct}%（${r.part}／${r.total}）` } : null);
 
 export const RATED = {
   srv: { by: "有效發球率", of: (id, sets) => share(serveOf(id, sets).good) },
@@ -28,8 +28,8 @@ export const rankItem = (k, roster, sets) => {
   }).sort((a, b) => a.rank - b.rank);
 };
 
-export const levelsOf = (roster, sets) => {
+export const levelsOf = (roster, sets, least = 0) => {
   const out = {};
-  Object.keys(RATED).forEach((k) => rankItem(k, roster, sets).forEach((x) => { (out[x.id] = out[x.id] || {})[k] = x.level; }));
+  Object.keys(RATED).forEach((k) => rankItem(k, roster, sets).filter((x) => x.n === undefined || x.n >= least).forEach((x) => { (out[x.id] = out[x.id] || {})[k] = x.level; }));
   return (id, k) => (out[id] && out[id][k]) || 0;
 };
