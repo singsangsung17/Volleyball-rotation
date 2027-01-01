@@ -29,7 +29,7 @@ import { STORAGE_KEY, store, upgradeSave, buildBackup, parseBackup, backupFileNa
 import { share, freshLive } from "./data/share.js";
 import { SYNC_ENABLED } from "./data/remote.js";
 import { FRESH } from "./data/fresh.js";
-import { setId, isHeld, putTeams, putSets, putGames, wearLineup, squadLineup } from "./data/shareItems.js";
+import { setId, isHeld, isLooker, putTeams, putSets, putGames, wearLineup, squadLineup } from "./data/shareItems.js";
 import { levelsOf } from "./domain/match/rating.js";
 import { servingOf } from "./domain/practice/serving.js";
 import { newGame, videoFor, countedSets } from "./domain/match/game.js";
@@ -98,7 +98,8 @@ export default function RotationBoard() {
   const [asMember, setAsMember] = useState(false);
   const [trying, setTrying] = useState(false);
   const sharedHere = shared.on && !!shared.team && shared.team.id === activeId;
-  const viewRole = asMember ? "member" : sharedHere ? shared.me.role : "captain";
+  const viewRole = asMember ? "member" : sharedHere ? (shared.me.role === "helper" ? "member" : shared.me.role) : "captain";
+  const isHelper = !asMember && sharedHere && shared.me.role === "helper";
   const onlyLook = viewRole === "member" && (asMember || !trying);
   const wanted = rawTab || (viewRole === "member" || setupStep(teams.find((t) => t.id === activeId) || { roster: [], court: [] }).at > 0 ? "practice" : "players");
   const tab = tool ? "tool" : onlyLook && ["lineup", "setup"].includes(wanted) ? "sheet" : viewRole === "member" && wanted === "analysis" ? "players" : wanted;
@@ -993,7 +994,7 @@ export default function RotationBoard() {
   </>);
   const firstRun = making || (loaded && !otherTab && !newerSave && !invite && !shared.on && teams.every((t) => untouched(t, games, sets)));
   const choosing = !!team && !team.mode && !court.some(Boolean) && isCaptain;
-  const lockedTeam = (id) => shared.on && shared.me.role === "member" && shared.team.id === id;
+  const lockedTeam = (id) => shared.on && isLooker(shared.me) && shared.team.id === id;
   const backupBox = (
     <div style={{ marginTop: 16, paddingTop: 10, borderTop: `1px solid ${C.edge}` }}>
       <div style={{ fontSize: 14, fontWeight: 800 }}>資料備份</div>
@@ -1123,7 +1124,7 @@ export default function RotationBoard() {
             選擇隊伍
           </div>
           <div style={{ fontSize: 14, color: C.muted, marginTop: 6, marginBottom: 10 }}>
-            {shared.on && shared.me.role === "member" ? "點「進入」就看得到你的隊伍。" : "按「進入」。點兩下隊伍名稱可以改名。"}
+            {shared.on && isLooker(shared.me) ? "點「進入」就看得到你的隊伍。" : "按「進入」。點兩下隊伍名稱可以改名。"}
           </div>
 
           {teams.length === 0 && (
@@ -1170,7 +1171,7 @@ export default function RotationBoard() {
             </div>
           ))}
 
-          {!(shared.on && shared.me.role === "member") && <button onClick={() => setMaking(true)} style={{ ...tint, width: "100%", minHeight: 46, fontSize: 16, marginTop: 8 }}>＋ 新增一隊</button>}
+          {!(shared.on && isLooker(shared.me)) && <button onClick={() => setMaking(true)} style={{ ...tint, width: "100%", minHeight: 46, fontSize: 16, marginTop: 8 }}>＋ 新增一隊</button>}
 
           {!SYNC_ENABLED && !FRESH && loaded && <SharePanel shared={shared} teams={teams} />}
 
@@ -1185,7 +1186,7 @@ export default function RotationBoard() {
           onRecord={(date, i, what) => recordSquad({ date, i, what })}
           newsOf={(t, i) => newsText(t, i === 0)}
           onLineup={(date, i, k) => { setSquadSel({ team: activeId, date, i }); setSelZone(null); if (k === "moves") openNews("squads"); else setTab(k); }}
-          onPractice={patchPractice}
+          onPractice={patchPractice} helpers={inShared ? shared.people.filter((p) => p.role === "helper" && !p.revoked) : []}
           whoDid={(ids) => {
             const [x] = inShared ? ids.map((id) => shared.meta[`day:${id}`]).filter(Boolean).sort((a, b) => b.at - a.at) : [];
             return x ? { name: nameBy(x.editor), at: x.at } : null;
@@ -2418,7 +2419,7 @@ export default function RotationBoard() {
 
       {team && (
         <TabBar now={mainTab} onGo={goMain}
-          tabs={viewRole === "member" ? [["practice", "練習"], ["match", "比賽"], ["players", "我的"]] : [["practice", "練習"], ["players", "球員"], ["lineup", "陣容"], ["match", "比賽"], ["analysis", "分析"]]} />
+          tabs={viewRole === "member" ? [["practice", "練習"], ["match", "比賽"], ...(isHelper ? [] : [["players", "我的"]])] : [["practice", "練習"], ["players", "球員"], ["lineup", "陣容"], ["match", "比賽"], ["analysis", "分析"]]} />
       )}
       </div>
     </div>

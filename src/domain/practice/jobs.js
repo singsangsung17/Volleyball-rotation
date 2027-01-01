@@ -11,7 +11,7 @@ export const setJob = (practice, date, id, job) => {
   return { ...practice, days: { ...practice.days, [date]: { ...day, record, jobs } } };
 };
 
-export const helpText = (x) => (x.do === "form" ? `幫第 ${x.team + 1} 隊練陣型` : `在場邊練球${x.note ? `，${x.note}` : ""}`);
+export const helpText = (x) => (x.do === "form" ? `幫第 ${x.team + 1} 隊練陣型` : `在旁邊練球${x.note ? `，${x.note}` : ""}`);
 
 export const isWaiting = (r) => !r.what && !r.note;
 

@@ -95,13 +95,13 @@ export const readyOn = (practice, date) => {
 };
 export const showManagers = (practice, date, by, at = Date.now()) => putDay(practice, date, { ...dayOf(practice, date), ready: { ...by, at } });
 
-const recordText = (r) => (r.what ? `第 ${r.team + 1} 隊，${whatText(r.what)}` : r.note);
+const recordText = (r) => (r.what ? `${r.team === undefined ? "" : `第 ${r.team + 1} 隊，`}${whatText(r.what)}` : r.note);
 export const helperLines = (pub, roster) => {
   const nameOf = (id) => (roster.find((e) => e.id === id) || {}).name || "？";
   const line = (label, list, text) => (list.length ? [`${label}：${list.map((x) => nameOf(x.id) + (text(x) ? `（${text(x)}）` : "")).join("、")}`] : []);
   return [
     ...line("學習", pub.learn || [], (x) => `看第 ${x.team + 1} 隊的${nameOf(x.who)}`),
-    ...line("練球", (pub.help || []).filter((x) => x.do === "ball"), (x) => x.note),
+    ...line("在旁邊練球", (pub.help || []).filter((x) => x.do === "ball"), (x) => x.note),
     ...line("幫忙練陣型", (pub.help || []).filter((x) => x.do === "form"), (x) => `第 ${x.team + 1} 隊`),
     ...line("記錄", pub.record.filter((r) => !isWaiting(r)), recordText),
     ...line("還沒上場", pub.record.filter(isWaiting), () => ""),

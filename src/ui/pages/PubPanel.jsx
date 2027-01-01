@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { C, MODE_LABEL, MODE_DESC, ZONE_NAME } from "../../foundation/constants.js";
 import { isWaiting, jobTrouble, spotsOf, whatText } from "../../domain/practice/jobs.js";
 import { FOCUS, helperLines, squadName } from "../../domain/practice/squads.js";
 import { PARTS } from "../../domain/match/parts.js";
 import { CourtBox } from "../components/CourtBox.jsx";
-import { act, btn, note, plainBtn, sub } from "../theme.js";
+import { RestRecord, SideChoice } from "./SidePick.jsx";
+import { withHelpers, withPicks } from "../../domain/practice/picks.js";
+import { act, btn, link, note, plainBtn, sub } from "../theme.js";
 
 const clock = (ms) => new Date(ms).toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false });
 const big = { fontSize: 25, fontWeight: 800, marginTop: 16 };
@@ -30,7 +33,7 @@ function Learn({ x, pub, roster, nameOf, onOpen }) {
 }
 
 const Help = ({ x, pub }) => (x.do === "ball" ? (
-  <div><div style={big}>你這次在場邊練球</div><div style={{ fontSize: 17 }}>{x.note ? <>練<b>{x.note}</b></> : "練什麼，問一下管理員。"}</div></div>
+  <div><div style={big}>你這次在旁邊練球</div>{x.note ? <div style={{ fontSize: 17 }}>練<b>{x.note}</b></div> : <div style={note}>不知道練什麼，可以來問管理者</div>}</div>
 ) : (
   <div>
     <div style={big}>你這次幫忙練陣型</div>
@@ -60,7 +63,10 @@ function Writer({ r, pub, nameOf, onRecord }) {
   );
 }
 
-export function PubPanel({ pub, roster, playerId, away = false, onOpen, onRecord = () => {} }) {
+export function PubPanel({ pub: sent, roster: everyone, picks = {}, playerId, away = false, powerOf, onPick = null, onOpen, onRecord = () => {} }) {
+  const [anew, setAnew] = useState(false);
+  const pub = sent && withPicks(sent, picks);
+  const roster = withHelpers(everyone, picks);
   if (!pub) return <div style={{ marginTop: 16 }}><b style={{ fontSize: 18 }}>這次的隊伍還在排</b><div style={note}>排好發布以後，會出現在這裡。</div></div>;
   const nameOf = (id) => (roster.find((e) => e.id === id) || {}).name || "";
   const mine = pub.teams.map((t, i) => ({ t, i })).filter(({ t }) => !away && t.ids.includes(playerId));
@@ -68,6 +74,10 @@ export function PubPanel({ pub, roster, playerId, away = false, onOpen, onRecord
   const rec = jobIn(pub.record);
   const help = jobIn(pub.help);
   const learn = jobIn(pub.learn);
+  const mySpot = roster.find((e) => e.id === playerId);
+  const arranged = (help || learn || (rec && !isWaiting(rec))) && !(picks[playerId] && picks[playerId].do !== "job");
+  const choosing = !!onPick && !!mySpot && pub.teams.length > 0 && !mine.length && !!(rec || help || learn) && (!arranged || anew);
+  const start = (r) => onRecord(r.team === undefined ? null : r.team, r.what, r);
   const placed = away && [...pub.teams.flatMap((t) => t.ids), ...[pub.record, pub.help, pub.learn].flatMap((l) => (l || []).map((x) => x.id))].includes(playerId);
   const spot = ({ t }) => {
     const slot = t.lineup.court.indexOf(playerId);
@@ -90,9 +100,12 @@ export function PubPanel({ pub, roster, playerId, away = false, onOpen, onRecord
           <button onClick={() => onOpen(x.i, "sheet")} style={{ ...plainBtn, marginTop: 8 }}>六輪全圖</button>
         </div>
       ))}
-      {help && <Help x={help} pub={pub} />}
-      {learn && <Learn x={learn} pub={pub} roster={roster} nameOf={nameOf} onOpen={onOpen} />}
-      {rec && pub.teams.length > 0 && <Writer r={rec} pub={pub} nameOf={nameOf} onRecord={onRecord} />}
+      {mine.length > 0 && onPick && pub.teams.length > 2 && <RestRecord pub={pub} id={playerId} onPick={onPick} onRecord={start} />}
+      {choosing && <SideChoice pub={pub} me={mySpot} roster={roster} nameOf={nameOf} powerOf={powerOf} onPick={onPick} onOpen={onOpen} onRecord={start} />}
+      {!choosing && help && <Help x={help} pub={pub} />}
+      {!choosing && learn && <Learn x={learn} pub={pub} roster={roster} nameOf={nameOf} onOpen={onOpen} />}
+      {!choosing && !mine.length && rec && pub.teams.length > 0 && <Writer r={rec} pub={pub} nameOf={nameOf} onRecord={onRecord} />}
+      {onPick && mySpot && arranged && !anew && !mine.length && pub.teams.length > 0 && <button onClick={() => setAnew(true)} style={{ ...link, minHeight: 44 }}>想做別的</button>}
       {pub.drills && (
         <div role="group" aria-label="這次練什麼">
           <div style={sub}>這次練什麼</div>

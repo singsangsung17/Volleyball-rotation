@@ -1,12 +1,16 @@
-export const ROLES = ["captain", "coach", "member"];
-const KINDS = ["roster", "body", "lineup", "game", "set", "live", "plan", "leave", "day", "pub", "wish", "able"];
-const LASTING = ["plan", "leave", "day", "pub"];
+export const ROLES = ["captain", "coach", "member", "helper"];
+export const PICKS = ["learn", "ball", "record", "rest", "job", ""];
+const KINDS = ["roster", "body", "lineup", "game", "set", "live", "plan", "leave", "day", "pub", "wish", "able", "pick"];
+const LASTING = ["plan", "leave", "day", "pub", "pick"];
 export const KEPT = ["game", "set"];
 const MAX_ITEM = 1024 * 1024;
 
-const isOwn = (me, item) => !!me.playerId && item.id === me.playerId;
+const mineId = (me) => (me.role === "helper" ? me.id : me.playerId);
+const isOwn = (me, item) => !!mineId(me) && item.id === mineId(me);
+const isOwnPick = (me, item) => !!mineId(me) && item.id.slice(0, -11) === mineId(me) && item.id.at(-11) === "@";
+const LOOKERS = ["member", "helper"];
 export const canSee = (me, item) => {
-  if (me.role !== "member") return true;
+  if (!LOOKERS.includes(me.role)) return true;
   if (item.kind === "day" || item.kind === "able") return false;
   return !["body", "leave", "wish"].includes(item.kind) || isOwn(me, item);
 };
@@ -16,6 +20,7 @@ export const canWrite = (me, item, authorId) => {
   if (item.kind === "live") return item.id === me.id;
   if (item.kind === "leave" && isOwn(me, item)) return true;
   if (item.kind === "wish" && item.body !== null && isOwn(me, item)) return true;
+  if (item.kind === "pick" && (me.role === "helper" || isOwnPick(me, item))) return true;
   if (me.role === "captain") return true;
   return KEPT.includes(item.kind) && (!authorId || authorId === me.id);
 };
@@ -34,6 +39,13 @@ export const cleanBody = (kind, body) => {
     };
   }
   if (kind === "wish") return { wish1: text(body.wish1, 8), wish2: text(body.wish2, 8), at: Number(body.at) || 0 };
+  if (kind === "pick") {
+    return {
+      do: PICKS.includes(body.do) ? body.do : "", at: Number(body.at) || 0,
+      ...(Number.isInteger(body.slot) ? { slot: body.slot } : {}), ...(Number.isInteger(body.team) ? { team: body.team } : {}),
+      ...(body.who ? { who: text(body.who, 64) } : {}), ...(body.name ? { name: text(body.name, 64) } : {}),
+    };
+  }
   if (kind === "able") return Object.fromEntries(Object.entries(body).filter(([k, v]) => k.length <= 8 && [0, 1, 2].includes(v)).slice(0, 8));
   return body;
 };
