@@ -7,13 +7,17 @@ import { reasonOf } from "../../domain/practice/reason.js";
 import { byFit, canFill, canPlay, tagOf } from "../../domain/practice/positions.js";
 import { roleOfSeat } from "../../domain/team/seats.js";
 import { CourtBox, CourtTools, ModeSelect } from "../components/CourtBox.jsx";
-import { ACCENT, act, btn, card, field, hint, link, note as small, plainBtn, SOFT, sub } from "../theme.js";
+import { DragArea } from "../components/DragArea.jsx";
+import { ACCENT, act, btn, card, field, GRAB, held, hint, link, note as small, plainBtn, SOFT, sub, target } from "../theme.js";
 
 const FULL = 6;
 const NO_SERVING = { scoreOf: () => 0, sayOf: () => null };
 const GOALS = [["game", "練比賽"], ["fun", "打開心"]];
 const plain = { border: "none", background: "none", fontFamily: "inherit", color: C.ink, cursor: "pointer", minHeight: 44, padding: "4px 8px", margin: "0 -8px", borderRadius: 8, textAlign: "left", fontSize: 20, lineHeight: 1.25 };
 const grey = { fontSize: 15, color: C.muted };
+const keyOf = (i) => (id, z) => (id ? `id:${id}` : `seat:${i}:${z}`);
+const lookOf = (id, drag) => (!drag ? {} : drag.key === `id:${id}` ? held : drag.over === `id:${id}` ? target : {});
+const idIn = (key) => (key.startsWith("id:") ? key.slice(3) : null);
 const quick = { ...link, fontSize: 16, fontWeight: 700, minHeight: 44 };
 
 export function SquadPanel({ practice: stored, roster, date, lineup, manage, levelOf = () => 0, serving = NO_SERVING, values = null, missOf = () => ({ part: 0, total: 0 }), onPractice, onLineup, onJob = () => {}, onSent = () => {}, stampOf = () => null, newsOf = () => "" }) {
@@ -72,10 +76,16 @@ export function SquadPanel({ practice: stored, roster, date, lineup, manage, lev
     if (!picked || (off.includes(picked) && off.includes(id)) || picked === id) { setSel(picked === id ? null : id); return; }
     edit([id, picked].filter((x) => off.includes(x)), (ts) => swapPeople(ts, picked, id));
   };
-  const person = (id) => {
+  const drop = (from, to) => {
+    const [a, b] = [idIn(from), idIn(to)];
+    if (b && off.includes(a) && off.includes(b)) return;
+    const [, i, z] = to.split(":");
+    edit([a, b].filter((x) => off.includes(x)), (ts) => (b ? swapPeople(ts, a, b) : placeAt(ts, a, Number(i), z === "libero" ? z : Number(z))));
+  };
+  const person = (id, drag) => {
     const bad = jobs[id] && jobTrouble(jobs[id].x, teams, nameOf);
     return (
-      <button key={id} disabled={!manage} aria-pressed={group.includes(id)} aria-label={[nameOf(id), ...(jobs[id] ? [bad ? "要重選" : jobs[id].tag] : [])].join(" ")} aria-description={tagOf(who(id))} onClick={() => tap(id)} style={{ ...plain, ...(group.includes(id) ? { background: SOFT, fontWeight: 700 } : {}) }}>
+      <button key={id} data-drag={keyOf(0)(id)} disabled={!manage} aria-pressed={group.includes(id)} aria-label={[nameOf(id), ...(jobs[id] ? [bad ? "要重選" : jobs[id].tag] : [])].join(" ")} aria-description={tagOf(who(id))} onClick={() => tap(id)} style={{ ...plain, ...GRAB, ...(group.includes(id) ? { background: SOFT, fontWeight: 700 } : {}), ...lookOf(id, drag) }}>
         {nameOf(id)}{tagOf(who(id)) && <span style={{ ...grey, display: "block", fontSize: 14, fontWeight: 400, ...(wanted && canFill(who(id), wanted) ? { color: ACCENT } : {}) }}>{tagOf(who(id), wanted)}</span>}{jobs[id] && <span style={{ ...grey, display: "block", ...(bad ? { color: C.red } : {}) }}>{bad ? "要重選" : jobs[id].tag}</span>}
       </button>
     );
@@ -87,7 +97,7 @@ export function SquadPanel({ practice: stored, roster, date, lineup, manage, lev
   const toJob = (kind) => { onPractice(hold); onJob(kind, group); };
   if (!people) return <div style={small}>{roster.some((e) => e.name) ? "這次沒有人會來。" : "先到「球員」加名字。"}</div>;
   return (
-    <>
+    <DragArea active={manage} canStart={(key) => !!idIn(key)} onDrop={drop} textOf={(key) => nameOf(idIn(key))}>{(drag) => (<>
       <div role="group" aria-label="這次為了什麼" className="flex" style={{ gap: 26, marginBottom: 10 }}>
         {GOALS.map(([k, l]) => (
           <button key={k} disabled={!manage} aria-pressed={goal === k} onClick={() => save((p) => setGoal(p, roster, date, lineup, k, levelOf, scoreOf, valueOf))}
@@ -99,8 +109,9 @@ export function SquadPanel({ practice: stored, roster, date, lineup, manage, lev
           {teams.length > 1 && <b style={{ display: "block", fontSize: 18 }}>{squadName(i)}</b>}
           <ModeSelect mode={t.lineup.mode} disabled={!manage} onMode={(k) => shape((ts) => changeMode(ts, i, k, roster, levelOf, scoreOf, goal === "game" ? valueOf : null))} />
           {i === 0 && advice && <div role="note" style={{ ...small, margin: "-4px 0 10px" }}>{advice}</div>}
-          <CourtBox lineup={t.lineup} nameOf={nameOf} picked={picked} gap={gap && gap.i === i ? gap.z : null}
+          <CourtBox lineup={t.lineup} nameOf={nameOf} picked={picked} gap={gap && gap.i === i ? gap.z : null} keyOf={manage ? keyOf(i) : null} drag={drag}
             onTap={manage ? tap : null} onGap={manage ? (z) => (picked ? edit([picked].filter((x) => off.includes(x)), (ts) => placeAt(ts, picked, i, z)) : setSel(gap && gap.i === i && gap.z === z ? null : { i, z })) : null} />
+          {i === 0 && manage && <div style={small}>按住名字拖到另一格，兩個人就交換。</div>}
           {i === 0 && reason && <div style={small}>{reason}</div>}
           {opener(t.lineup) && <div style={small}>{opener(t.lineup)}</div>}
           {manage && <CourtTools lineup={t.lineup} onTurn={() => shape((ts) => turnSquad(ts, i))} onSwap={(a, b) => shape((ts) => swapPeople(ts, a, b))} onSheet={() => open(i, "sheet")} onMore={() => open(i, "setup")} news={saved ? newsOf(t.lineup, i) : ""} onNews={() => open(i, "moves")} />}
@@ -116,7 +127,7 @@ export function SquadPanel({ practice: stored, roster, date, lineup, manage, lev
             <span style={{ ...grey, fontSize: 16 }}>還沒上場{wanted && (fits ? `，會打${wanted}的在前面` : `，沒有人會打${wanted}`)}</span>
             {manage && goal === "game" && teams.length === 1 && waiting.length >= FULL && !picked && <button onClick={() => save((p) => keepTeams(p, date, [...dayOf(p, date).teams, secondTeam(roster, dayOf(p, date).teams, waiting, levelOf, scoreOf, valueOf)], goal))} style={{ ...link, minHeight: 44 }}>湊第 2 隊</button>}
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(76px, 1fr))", justifyItems: "start", alignItems: "start", rowGap: 4 }}>{shown.map((id) => person(id))}</div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(76px, 1fr))", justifyItems: "start", alignItems: "start", rowGap: 4 }}>{shown.map((id) => person(id, drag))}</div>
         </div>
       )}
       {manage && goal === "game" && teams.length > 1 && !picked && <button onClick={() => save((p) => keepTeams(p, date, dayOf(p, date).teams.slice(0, -1), goal))} style={link}>不要第 {teams.length} 隊了</button>}
@@ -141,7 +152,7 @@ export function SquadPanel({ practice: stored, roster, date, lineup, manage, lev
           )}
         </div>
       )}
-    </>
+    </>)}</DragArea>
   );
 }
 

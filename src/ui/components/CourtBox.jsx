@@ -1,12 +1,12 @@
 import { C, MODE_LABEL, MODE_ORDER } from "../../foundation/constants.js";
 import { roleOfSeat, samePairs } from "../../domain/team/seats.js";
-import { ACCENT, field, link, plainBtn, SOFT } from "../theme.js";
+import { ACCENT, field, GRAB, held, link, plainBtn, SOFT, target } from "../theme.js";
 
 const SEATS = [3, 2, 1, 4, 5, 0];
 const cellStyle = { border: "none", background: "none", fontFamily: "inherit", color: C.ink, minHeight: 64, padding: "6px 2px", borderRadius: 8, textAlign: "center", width: "100%" };
 const small = { display: "block", fontSize: 14, color: C.muted, fontWeight: 400, minHeight: 19 };
 
-export function CourtBox({ lineup, nameOf, me = null, picked = null, gap = null, onTap = null, onGap = null }) {
+export function CourtBox({ lineup, nameOf, me = null, picked = null, gap = null, onTap = null, onGap = null, keyOf = null, drag = null }) {
   const { court, liberoId } = lineup;
   const tag = (z) => [roleOfSeat(lineup, z), z === 0 ? "先發球" : ""].filter(Boolean).join("・");
   const guards = court.filter((id) => id && ((lineup.who || {})[id] || {}).libero);
@@ -14,7 +14,8 @@ export function CourtBox({ lineup, nameOf, me = null, picked = null, gap = null,
     const id = z === "libero" ? liberoId : court[z];
     const on = id ? picked === id : gap === z;
     const mine = !!id && id === me;
-    const style = { ...cellStyle, ...(z === "libero" ? { minHeight: 44 } : {}), ...(on ? { background: SOFT } : {}), ...(mine ? { background: ACCENT, color: "#fff" } : {}) };
+    const key = keyOf ? keyOf(id, z) : undefined;
+    const style = { ...cellStyle, ...(keyOf ? GRAB : {}), ...(z === "libero" ? { minHeight: 44 } : {}), ...(on ? { background: SOFT } : {}), ...(mine ? { background: ACCENT, color: "#fff" } : {}), ...(drag && drag.key === key ? held : drag && drag.over === key ? target : {}) };
     const inner = (
       <>
         <span style={{ display: "block", fontSize: 20, lineHeight: 1.3, fontWeight: on || mine ? 700 : 400, overflowWrap: "anywhere", ...(id ? {} : { fontSize: 17, color: on || picked ? ACCENT : z === "libero" || !onGap ? C.muted : C.red }) }}>
@@ -24,7 +25,7 @@ export function CourtBox({ lineup, nameOf, me = null, picked = null, gap = null,
       </>
     );
     return onTap ? (
-      <button key={z} aria-pressed={on} aria-label={id ? nameOf(id) : `${label}空位`} onClick={() => (id ? onTap(id) : onGap(z))} style={{ ...style, cursor: "pointer" }}>{inner}</button>
+      <button key={z} data-drag={key} aria-pressed={on} aria-label={id ? nameOf(id) : `${label}空位`} onClick={() => (id ? onTap(id) : onGap(z))} style={{ ...style, cursor: "pointer" }}>{inner}</button>
     ) : <div key={z} style={style}>{inner}</div>;
   };
   const spare = roleOfSeat(lineup, 0) || liberoId;

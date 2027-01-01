@@ -29,3 +29,6 @@ export const link = { ...btn, border: "none", background: "none", padding: "10px
 export const choose = pick;
 export const note = { fontSize: 14.5, color: C.muted, lineHeight: 1.6 };
 export const sub = { fontSize: 17, fontWeight: 700, margin: "18px 0 6px" };
+export const GRAB = { userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" };
+export const held = { opacity: 0.35 };
+export const target = { background: SOFT, boxShadow: `inset 0 0 0 2px ${ACCENT}` };
