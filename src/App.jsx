@@ -17,6 +17,7 @@ import { EMPTY_COURT, newPlayer, newTeam, DEFAULT_TEAMS, syncCourtRoles, switchM
 import { STORAGE_KEY, store, upgradeSave, buildBackup, parseBackup, backupFileName, createSaveGate, keepOld, oldBackup, dropOld } from "./data/storage.js";
 import { share, freshLive } from "./data/share.js";
 import { SYNC_ENABLED } from "./data/remote.js";
+import { FRESH } from "./data/fresh.js";
 import { setId, isHeld, putTeams, putSets, putGames, wearLineup, squadLineup } from "./data/shareItems.js";
 import { newGame, dateOf, videoFor, countedSets } from "./domain/match/game.js";
 import { QUICK, TEAM, firstChoices, changeRally, starRally, keepStars, dropRally, addRally, flipServe, stepBack, reopenSet, recordQuick, nameLast, markFirst, waitingFor, needsName, rankPlayers, turnText } from "./domain/match/quick.js";
@@ -1057,6 +1058,15 @@ export default function RotationBoard() {
           <button onClick={() => window.location.reload()} style={{ ...btn, fontWeight: 700 }}>重新整理</button>
         </div>
       )}
+      {FRESH && (
+        <div role="note" aria-label="從頭試用" className="no-print" style={{ ...card, padding: 10, marginBottom: 8, fontSize: 13 }}>
+          <div><b>從頭試用</b>：這裡的資料關掉分頁就不見，不會動到你原本的隊伍。</div>
+          <div className="flex gap-2" style={{ marginTop: 8 }}>
+            <button onClick={() => window.location.assign("/?try=new")} style={btn}>再從頭來一次</button>
+            <button onClick={() => window.location.assign("/")} style={btn}>回到原本的資料</button>
+          </div>
+        </div>
+      )}
       {newerSave && (
         <div className="no-print flex items-center gap-2 flex-wrap" style={{ ...card, borderColor: "#D9A621", background: "#F6E3A1", color: C.ink, marginBottom: 8, padding: 9, fontSize: 12, fontWeight: 700 }}>
           <span style={{ flex: 1, minWidth: 0 }}>這台裝置的資料是比較新的版本存的，這一頁讀不出來，所以先顯示預設隊伍。原本的資料還在；這一頁已暫停存檔，現在匯出的備份也不會有原本的資料。請重新整理，更新網頁</span>
@@ -1088,7 +1098,7 @@ export default function RotationBoard() {
       {team && tool && (
         <div style={card}>
           <button onClick={() => setTool(null)} style={{ ...btn, minHeight: 44 }}>← 回來</button>
-          {tool === "help" ? <Guide list={viewRole === "member" ? MEMBER_GUIDE : GUIDE} onGo={goMain} /> : tool === "share" ? loaded && <SharePanel shared={shared} teams={teams} /> : backupBox}
+          {tool === "help" ? <Guide list={viewRole === "member" ? MEMBER_GUIDE : GUIDE} onGo={goMain} /> : tool === "share" ? FRESH ? <div style={{ marginTop: 14, fontSize: 14 }}>從頭試用不會連到大家的資料，所以這裡不能共用。</div> : loaded && <SharePanel shared={shared} teams={teams} /> : backupBox}
         </div>
       )}
 
@@ -1162,7 +1172,7 @@ export default function RotationBoard() {
             </button>
           </div>}
 
-          {!SYNC_ENABLED && loaded && <SharePanel shared={shared} teams={teams} />}
+          {!SYNC_ENABLED && !FRESH && loaded && <SharePanel shared={shared} teams={teams} />}
 
           {backupBox}
         </div>
