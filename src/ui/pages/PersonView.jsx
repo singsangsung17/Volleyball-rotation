@@ -3,6 +3,8 @@ import { C, BODY } from "../../foundation/constants.js";
 import { playerRecord, rankPlayers } from "../../domain/match/quick.js";
 import { btn, title, hint, pick, field } from "../theme.js";
 import { PlayerForm } from "../components/PlayerForm.jsx";
+import { WishPick } from "./WishPick.jsx";
+import { AblePick } from "./AblePick.jsx";
 import { PersonSkills } from "./PersonSkills.jsx";
 import { TrendPanel } from "./TrendPanel.jsx";
 import { StarBalls } from "../components/StarBalls.jsx";
@@ -11,7 +13,7 @@ const head = { ...title, fontSize: 15, marginTop: 20, marginBottom: 8 };
 const box = { background: C.paper, borderRadius: 10, padding: "8px 10px" };
 const COLS = [["sets", "局數"], ["kill", "打下"], ["gift", "能改"], ["net", "打下減能改"], ["lost", "難球"]];
 
-export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy, locked = false, seeOnly = null, onPatch, onRemove, onItem }) {
+export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy, locked = false, seeOnly = null, onPatch, onRemove, onItem, onWish }) {
   const [editing, setEditing] = useState(false);
   const [listing, setListing] = useState(false);
   const [armed, setArmed] = useState(false);
@@ -21,8 +23,9 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy,
   const step = (d) => go(roster[(at + d + roster.length) % roster.length].id);
   const keep = locked ? null : keepWhy(e.id);
   const hidden = !!seeOnly && e.id !== seeOnly;
+  const own = e.id === seeOnly;
   const facts = [
-    ["背號", e.number], ["第一志願", e.wish1], ["第二志願", e.wish2], ["慣用手", e.hand],
+    ["背號", e.number], ...(own ? [] : [["第一志願", e.wish1], ["第二志願", e.wish2]]), ["慣用手", e.hand],
     ...BODY.map(([k, label]) => [label, e[k]]),
   ];
   const rec = playerRecord(e.id, sets);
@@ -39,7 +42,7 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy,
           <button onClick={() => setListing(!listing)} aria-expanded={listing} aria-label={`換人，現在是 ${e.name}`}
             style={{ ...btn, border: "none", background: "none", padding: 0, color: C.ink }}>
             <span style={{ fontSize: 26, fontWeight: 800 }}>{e.name || "還沒有名字"}</span>
-            <sub style={{ fontSize: 13, color: C.muted, marginLeft: 6 }}>{at + 1}/{roster.length}</sub>
+            <sub style={{ fontSize: 14, color: C.muted, marginLeft: 6 }}>{at + 1}/{roster.length}</sub>
           </button>
         </div>
         <button onClick={() => step(1)} aria-label="下一位" style={btn}>→</button>
@@ -52,6 +55,7 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy,
         </div>
       )}
 
+      {own && onWish && <WishPick key={e.id} player={e} onWish={(f) => onWish(e.id, f)} />}
       <div className="flex items-center justify-between" style={{ marginTop: 14, marginBottom: 8 }}>
         <div style={{ ...title, fontSize: 15 }}>資料</div>
         {!editing && !locked && (
@@ -74,14 +78,16 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy,
         <div style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(auto-fill, minmax(105px, 1fr))" }}>
           {facts.slice(0, hidden ? 1 : facts.length).map(([l, v]) => (
             <div key={l} style={box}>
-              <div style={{ fontSize: 12, color: C.muted }}>{l}</div>
+              <div style={{ fontSize: 14, color: C.muted }}>{l}</div>
               <div style={{ fontSize: 16, fontWeight: 800 }}>{v === null || v === undefined || v === "" ? "—" : v}</div>
             </div>
           ))}
         </div>
       )}
+      {!editing && !hidden && !own && e.wishAt && <div style={{ color: C.muted, fontSize: 12, marginTop: 4 }}>志願 {new Date(e.wishAt).toLocaleDateString("zh-TW", { month: "numeric", day: "numeric" })} 改過</div>}
+      {!editing && !seeOnly && !locked && <AblePick player={e} onPick={(able) => onPatch(e.id, { able })} />}
       {!hidden && <label style={{ display: "block", marginTop: 12 }}>
-        <span style={{ display: "block", fontSize: 12.5, fontWeight: 700, marginBottom: 4 }}>一句話</span>
+        <span style={{ display: "block", fontSize: 14, fontWeight: 700, marginBottom: 4 }}>一句話</span>
         <input value={e.note || ""} maxLength={100} readOnly={locked} onChange={(ev) => onPatch(e.id, { note: ev.target.value })}
           placeholder="例如：最近發球變穩了" style={{ ...field, width: "100%", boxSizing: "border-box" }} />
       </label>}
@@ -96,7 +102,7 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy,
           <div style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(auto-fill, minmax(92px, 1fr))" }}>
             {COLS.map(([k, l]) => (
               <div key={k} style={box}>
-                <div style={{ fontSize: 12, color: C.muted }}>{l}</div>
+                <div style={{ fontSize: 14, color: C.muted }}>{l}</div>
                 <div style={{ fontSize: 22, fontWeight: 800 }}>{rec.total[k]}</div>
               </div>
             ))}
@@ -108,7 +114,7 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy,
           <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
               <thead>
-                <tr style={{ color: C.muted, fontSize: 12 }}>
+                <tr style={{ color: C.muted, fontSize: 14 }}>
                   <th style={{ ...cell, textAlign: "left" }}>比賽</th>
                   {COLS.map(([k, l]) => <th key={k} style={cell}>{l}</th>)}
                 </tr>

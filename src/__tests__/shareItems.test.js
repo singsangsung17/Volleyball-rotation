@@ -64,6 +64,29 @@ describe("分享的資料：拆開和合回去", () => {
   });
 });
 
+describe("學妹自己改志願", () => {
+  const me = { id: "m2", role: "member", playerId: "p1" };
+  const wished = (w, at) => { const t = team(); t.roster[0] = { ...t.roster[0], ...w, wishAt: at }; return t; };
+  it("只送得出自己的；伺服器只收自己的，別的隊員看不到", () => {
+    const t = wished({ wish1: "大砲", wish2: "攔中" }, 5);
+    t.roster[1] = { ...t.roster[1], wish1: "自由", wishAt: 5 };
+    const items = toItems({ ...state(), teams: [t] }, "t1", me);
+    expect(Object.keys(items).filter((k) => splitKey(k).kind === "wish")).toEqual(["wish:p1"]);
+    const it1 = { kind: "wish", id: "p1", body: items["wish:p1"] };
+    const two = { ...it1, id: "p2" };
+    expect([isChange(it1), canWrite(me, it1), canWrite(me, two), canWrite(me, { ...it1, body: null }), canSee(me, it1), canSee(me, two)]).toEqual([true, true, false, false, true, false]);
+    expect(canWrite({ ...me, role: "coach", playerId: null }, it1)).toBe(false);
+  });
+  it("管理員收到新志願；舊的個人資料晚到也不會蓋掉", () => {
+    const got = putTeams([team()], [{ key: "wish:p1", body: { wish1: "攔中", wish2: "", at: 9 } }], where);
+    expect(got[0].roster[0]).toMatchObject({ wish1: "攔中", wishAt: 9, height: 170 });
+    const late = putTeams(got, [{ key: "body:p1", body: { wish1: "舉球", wish2: "大砲", height: 171 } }], where);
+    expect(late[0].roster[0]).toMatchObject({ wish1: "攔中", wish2: "", height: 171, wishAt: 9 });
+    const fresh = putTeams([], listOf(toItems({ ...state(), teams: late }, "t1", captain)), where);
+    expect(fresh[0].roster[0]).toMatchObject({ wish1: "攔中", wishAt: 9, height: 171 });
+  });
+});
+
 describe("同一局有兩份", () => {
   const rec = (startedAt, setNo, n, us) => ({ teamId: "t1", gameId: "g1", setNo, startedAt, us, them: 20, rallies: Array(n).fill({}) });
   it("比分和數據只算球數多的那一份，一樣多就算先記的", () => {

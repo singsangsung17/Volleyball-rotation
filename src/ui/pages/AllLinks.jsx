@@ -4,7 +4,7 @@ import { share } from "../../data/share.js";
 import { btn, primary, field, hint } from "../theme.js";
 import { linkOf } from "../invite.js";
 
-const red = { color: C.red, fontSize: 13, fontWeight: 700 };
+const red = { color: C.red, fontSize: 14, fontWeight: 700 };
 
 const textOf = (teamName, made) => [
   `「${teamName}」一起更新的連結`,
@@ -52,7 +52,7 @@ export function AllLinks({ rest, waiting, teamName, made, setMade, disabled, onB
         <>
           <div style={{ fontWeight: 800 }}>一次拿大家的連結</div>
           {old.length > 0 && (
-            <label className="flex items-center gap-2" style={{ fontSize: 13, marginTop: 6, lineHeight: 1.6 }}>
+            <label className="flex items-center gap-2" style={{ fontSize: 14, marginTop: 6, lineHeight: 1.6 }}>
               <input type="checkbox" checked={renew} disabled={!!going} onChange={(ev) => setRenew(ev.target.checked)} />
               <span>還沒打開連結的 {old.length} 個人也換一條新的，之前傳給他們的會不能用</span>
             </label>
@@ -72,7 +72,7 @@ export function AllLinks({ rest, waiting, teamName, made, setMade, disabled, onB
             {typeof navigator.share === "function" && <button onClick={() => { navigator.share({ text: all }).catch(() => {}); }} style={btn}>傳出去</button>}
           </div>
           {copied === "fail" && <div role="alert" style={{ ...red, marginTop: 8 }}>這個瀏覽器不讓我複製。點下面的框，全選再複製。</div>}
-          <textarea readOnly value={all} rows={5} aria-label="全部的名字和連結" onFocus={(ev) => ev.target.select()} style={{ ...field, marginTop: 8, fontSize: 12, resize: "vertical" }} />
+          <textarea readOnly value={all} rows={5} aria-label="全部的名字和連結" onFocus={(ev) => ev.target.select()} style={{ ...field, marginTop: 8, fontSize: 14, resize: "vertical" }} />
           {made.map((x) => (
             <div key={x.key} className="flex items-center gap-2" style={{ borderTop: `1px solid ${C.edge}`, padding: "6px 0", marginTop: 4 }}>
               <b style={{ flex: 1 }}>{x.name}</b>

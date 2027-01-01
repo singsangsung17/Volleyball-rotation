@@ -15,10 +15,14 @@ const NAMES = ["甲", "乙", "丙", "丁", "戊", "己", "庚"];
 const openApp = async () => { render(<RotationBoard />); await flush(); };
 const makeTeam = async () => {
   await openApp();
-  fireEvent.change(screen.getByPlaceholderText("隊伍名稱"), { target: { value: "新隊" } });
-  press("＋ 建立隊伍");
-  fill("一次貼多個名字", NAMES.join(" "));
-  press("一次新增");
+  fill("隊名", "新隊");
+  press("下一步");
+  fill("全隊的名字", NAMES.join(" "));
+  press("下一步");
+  press("星期二");
+  press("完成");
+  press("球員");
+  press("＋ 新增");
 };
 const fillCourt = async () => {
   await flush(900);

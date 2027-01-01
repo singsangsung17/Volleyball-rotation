@@ -30,6 +30,32 @@ export const LINEUP = keyOf("lineup", "main");
 
 const PRACTICE = ["plan", "leave", "day", "pub"];
 export const isPracticeKind = (kind) => PRACTICE.includes(kind);
+const isDate = (id) => /^\d{4}-\d\d-\d\d$/.test(id);
+export const partId = (part, date) => `${part}@${date}`;
+const MOST = 3;
+const splitDay = (date, { teams = [], drills, ready, ...rest }) => [
+  ...Array.from({ length: MOST }, (_, i) => [partId(`squad${i + 1}`, date), teams[i] || { off: true }]),
+  ...(drills ? [[partId("drills", date), { list: drills }]] : []),
+  ...(ready ? [[partId("ready", date), ready]] : []),
+  [date, rest],
+];
+const joinDay = (days, id, body) => {
+  if (!id.includes("@")) {
+    if (!isDate(id) || body.teams) return { ...days, [id]: body };
+    const { teams = [], drills, ready } = days[id] || {};
+    return { ...days, [id]: { teams, ...(drills ? { drills } : {}), ...(ready ? { ready } : {}), ...body } };
+  }
+  const [part, date] = id.split("@");
+  const day = { teams: [], ...(days[date] || {}) };
+  if (part === "drills") return { ...days, [date]: { ...day, drills: body.list } };
+  if (part === "ready") return { ...days, [date]: { ...day, ready: body } };
+  const at = Number(part.slice(5)) - 1;
+  if (body.off) return day.teams.length > at ? { ...days, [date]: { ...day, teams: day.teams.slice(0, at) } } : days;
+  const teams = [...day.teams];
+  while (teams.length < at) teams.push({ ids: [], lineup: body.lineup, note: "" });
+  teams[at] = body;
+  return { ...days, [date]: { ...day, teams } };
+};
 const practiceItems = (practice, me) => {
   const out = {};
   if (!practice) return out;
@@ -37,7 +63,8 @@ const practiceItems = (practice, me) => {
   [["leave", practice.leaves], ["day", practice.days], ["pub", practice.pubs]].forEach(([kind, all]) =>
     Object.entries(all || {}).forEach(([id, body]) => {
       if (kind === "leave" && me.role === "member" && id !== me.playerId) return;
-      if (kind === "day" && me.role === "member") return;
+      if (kind === "day" && (me.role === "member" || id.includes("@"))) return;
+      if (kind === "day" && isDate(id)) { splitDay(id, body).forEach(([part, x]) => { out[keyOf("day", part)] = x; }); return; }
       out[keyOf(kind, id)] = body;
     }));
   return out;
@@ -48,7 +75,8 @@ const putPractice = (practice, items) => {
     const { kind, id } = splitKey(key);
     if (!body) return;
     if (kind === "plan") { out.plan = body; return; }
-    const box = { leave: "leaves", day: "days", pub: "pubs" }[kind];
+    if (kind === "day") { out.days = joinDay(out.days || {}, id, body); return; }
+    const box = { leave: "leaves", pub: "pubs" }[kind];
     out[box] = { ...(out[box] || {}), [id]: body };
   });
   return out;
@@ -74,8 +102,10 @@ export const toItems = ({ teams, sets, games, match }, teamId, me) => {
   const out = {};
   if (me.role === "captain") {
     out[keyOf("roster", "main")] = { list: team.roster.map((e) => ({ id: e.id, name: e.name || "", number: Number.isInteger(e.number) ? e.number : null })) };
-    team.roster.forEach((e) => { out[keyOf("body", e.id)] = omit(e, [...PUBLIC, ...PLACED]); });
+    team.roster.forEach((e) => { out[keyOf("body", e.id)] = omit(e, [...PUBLIC, ...PLACED, "wishAt", "able"]); });
+    team.roster.filter((e) => e.able).forEach((e) => { out[keyOf("able", e.id)] = e.able; });
   }
+  team.roster.filter((e) => e.wishAt && (me.role === "captain" || e.id === me.playerId)).forEach((e) => { out[keyOf("wish", e.id)] = { wish1: e.wish1 || "", wish2: e.wish2 || "", at: e.wishAt }; });
   out[LINEUP] = lineupOf(team);
   Object.assign(out, practiceItems(team.practice, me));
   games.filter((g) => g.teamId === teamId).forEach((g) => { out[keyOf("game", g.id)] = clean(g); });
@@ -105,7 +135,7 @@ export const wearLineup = (team, body) => {
 };
 
 export const putTeams = (teams, items, { teamId, teamName }) => {
-  const mine = items.filter(({ key }) => ["roster", "body", "lineup", ...PRACTICE].includes(splitKey(key).kind));
+  const mine = items.filter(({ key }) => ["roster", "body", "wish", "able", "lineup", ...PRACTICE].includes(splitKey(key).kind));
   const had = teams.some((t) => t.id === teamId);
   if (had && !mine.length) return teams;
   const base = had ? teams.find((t) => t.id === teamId) : { ...newTeam(teamName), id: teamId };
@@ -116,7 +146,13 @@ export const putTeams = (teams, items, { teamId, teamName }) => {
   });
   pick("body").forEach(({ key, body }) => {
     const { id } = splitKey(key);
-    team = { ...team, roster: team.roster.map((e) => (e.id === id && body ? { ...Object.fromEntries([...PUBLIC, ...PLACED].filter((k) => k in e).map((k) => [k, e[k]])), ...body } : e)) };
+    team = { ...team, roster: team.roster.map((e) => (e.id === id && body ? { ...Object.fromEntries([...PUBLIC, ...PLACED].filter((k) => k in e).map((k) => [k, e[k]])), ...body, ...(e.able ? { able: e.able } : {}), ...(e.wishAt ? { wish1: e.wish1, wish2: e.wish2, wishAt: e.wishAt } : {}) } : e)) };
+  });
+  pick("wish").filter((x) => x.body).forEach(({ key, body }) => {
+    team = { ...team, roster: team.roster.map((e) => (e.id === splitKey(key).id ? { ...e, wish1: body.wish1, wish2: body.wish2, wishAt: body.at } : e)) };
+  });
+  pick("able").filter((x) => x.body).forEach(({ key, body }) => {
+    team = { ...team, roster: team.roster.map((e) => (e.id === splitKey(key).id ? { ...e, able: body } : e)) };
   });
   pick("lineup").filter((x) => x.body).forEach(({ body }) => { team = wearLineup(team, body); });
   const plans = mine.filter(({ key }) => isPracticeKind(splitKey(key).kind));

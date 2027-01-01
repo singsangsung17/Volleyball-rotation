@@ -3,7 +3,7 @@ import { C } from "../../foundation/constants.js";
 import { QUICK, TEAM, QUICK_WIN, QUICK_LOSE, firstChoices, waitingFor, needsName } from "../../domain/match/quick.js";
 import { onCourt } from "../../domain/rotation/rotation.js";
 import { serveRun } from "../../domain/match/court.js";
-import { btn, primary, hint } from "../theme.js";
+import { SOFT_EDGE, btn, primary, hint } from "../theme.js";
 
 export function QuickRecord({ match, lineupAt, liberoId, roster, server, said, skipped, onSkip, onSub, onFix, undoLabel, onResult, onWho, onFirst, onUndo, onStar }) {
   const [others, setOthers] = useState(-1);
@@ -74,7 +74,7 @@ export function QuickRecord({ match, lineupAt, liberoId, roster, server, said, s
           {first && last.serving ? (
             <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(3, 1fr)" }}>
               {firstChoices(last).map(([k, l]) => (
-                <button key={k} onClick={() => onFirst(k)} style={{ ...btn, minHeight: 68, fontSize: 17, fontWeight: 800, border: `2px solid ${C.ink}` }}>{l}</button>
+                <button key={k} onClick={() => onFirst(k)} style={{ ...btn, minHeight: 68, fontSize: 17, fontWeight: 800, border: `2px solid ${SOFT_EDGE}` }}>{l}</button>
               ))}
             </div>
           ) : (
@@ -89,7 +89,7 @@ export function QuickRecord({ match, lineupAt, liberoId, roster, server, said, s
             ) : (
               <button key={p.pos} disabled={!asking} onClick={() => onWho(p.id)}
                 style={{ ...btn, minHeight: 68, fontSize: 18, fontWeight: 800, color: C.ink, cursor: asking ? "pointer" : "default",
-                  border: asking ? `2px solid ${C.ink}` : "2px solid transparent" }}>
+                  border: asking ? `2px solid ${SOFT_EDGE}` : "2px solid transparent" }}>
                 {p.name}
               </button>
             )))}
@@ -102,7 +102,7 @@ export function QuickRecord({ match, lineupAt, liberoId, roster, server, said, s
           )}
           {asking && (
             <div className="flex gap-2" style={{ marginTop: 8 }}>
-              {last.end === "usGift" && <button onClick={() => onWho(TEAM)} style={{ ...btn, flex: 1, minHeight: 48, fontWeight: 800, border: `2px solid ${C.ink}` }}>全隊</button>}
+              {last.end === "usGift" && <button onClick={() => onWho(TEAM)} style={{ ...btn, flex: 1, minHeight: 48, fontWeight: 800, border: `2px solid ${SOFT_EDGE}` }}>全隊</button>}
               <button onClick={() => onWho(null)} style={{ ...btn, flex: 1, minHeight: 48, fontWeight: 700 }}>不確定</button>
               {bench.length > 0 && <button onClick={() => setOthers(match.rallies.length)} style={{ ...btn, flex: 1, minHeight: 48, fontWeight: 700 }}>不在上面</button>}
             </div>

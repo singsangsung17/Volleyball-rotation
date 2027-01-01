@@ -7,7 +7,7 @@ import { roleText, isTrial, linkOf } from "../invite.js";
 import { AllLinks } from "./AllLinks.jsx";
 
 const box = { marginTop: 16, paddingTop: 14, borderTop: `1px solid ${C.edge}` };
-const red = { color: C.red, fontSize: 13, fontWeight: 700, marginTop: 8 };
+const red = { color: C.red, fontSize: 14, fontWeight: 700, marginTop: 8 };
 
 function Begin({ teams }) {
   const [setup, setSetup] = useState({ ready: false, problem: null });
@@ -71,7 +71,7 @@ function Begin({ teams }) {
           <Field label="開通碼" need>
             <input type={peek ? "text" : "password"} value={code} onChange={(ev) => { setCode(ev.target.value); setFound(null); }} autoComplete="off" placeholder="你在 Vercel 設定的那一串" style={field} />
           </Field>
-          <label className="flex items-center gap-2" style={{ fontSize: 13 }}>
+          <label className="flex items-center gap-2" style={{ fontSize: 14 }}>
             <input type="checkbox" checked={peek} onChange={(ev) => setPeek(ev.target.checked)} />顯示開通碼
           </label>
           {needMore && (
@@ -112,7 +112,7 @@ function LinkBox({ made, onClose }) {
     <div role="status" style={{ background: "#E3F1E6", borderRadius: 10, padding: 12, marginTop: 10 }}>
       <div style={{ fontWeight: 800 }}>{made.name}的連結</div>
       <div style={hint}>只傳給{made.name}本人，不要貼在群組。關掉後就看不到了，要再拿就換一條新的。</div>
-      <input readOnly value={url} aria-label={`${made.name}的連結`} onFocus={(ev) => ev.target.select()} style={{ ...field, marginTop: 8, fontSize: 13 }} />
+      <input readOnly value={url} aria-label={`${made.name}的連結`} onFocus={(ev) => ev.target.select()} style={{ ...field, marginTop: 8, fontSize: 14 }} />
       <div className="flex gap-2" style={{ marginTop: 8 }}>
         <button onClick={copy} style={primary}>{copied ? "✓ 複製好了" : "複製連結"}</button>
         {typeof navigator.share === "function" && <button onClick={() => { navigator.share({ url }).catch(() => {}); }} style={btn}>傳出去</button>}
@@ -217,7 +217,7 @@ export function SharePanel({ shared, teams }) {
       <div style={{ ...hint, marginTop: 4 }}>「{shared.team.name}」正在共用。你是{shared.me.name}（{roleText(shared.me)}）。</div>
       {shared.me.role === "captain" && <Manage shared={shared} roster={team ? team.roster : []} />}
       <button onClick={() => { if (armed) { setArmed(false); share.leave(); } else setArmed(true); }}
-        style={{ ...btn, border: "none", background: "none", paddingLeft: 0, color: armed ? C.red : C.muted, fontSize: 12, marginTop: 10 }}>
+        style={{ ...btn, border: "none", background: "none", paddingLeft: 0, color: armed ? C.red : C.muted, fontSize: 14, marginTop: 10 }}>
         {armed ? (shared.me.role === "captain" ? "確定停止，要用開通碼才能回來" : "確定停止，要用連結才能回來") : "這台裝置不要再一起更新"}
       </button>
     </div>

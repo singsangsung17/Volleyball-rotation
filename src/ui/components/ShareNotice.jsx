@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { C } from "../../foundation/constants.js";
 import { share } from "../../data/share.js";
 import { roleText } from "../invite.js";
-import { btn, primary, card, title, hint } from "../theme.js";
+import { SOFT_EDGE, btn, primary, card, title, hint } from "../theme.js";
 
-const amber = { ...card, borderColor: "#D9A621", background: "#F6E3A1", marginBottom: 8, padding: 10, fontSize: 13, fontWeight: 700 };
+const amber = { ...card, borderColor: "#D9A621", background: "#F6E3A1", marginBottom: 8, padding: 10, fontSize: 14, fontWeight: 700 };
 
 export function ShareNotice({ shared, refused, onSeen, onManage }) {
   return (
@@ -17,10 +17,10 @@ export function ShareNotice({ shared, refused, onSeen, onManage }) {
         </div>
       )}
       {shared.status === "ok" && (
-        <div className="flex items-center gap-2" style={{ fontSize: 12, color: C.muted, marginBottom: 6 }}>
+        <div className="flex items-center gap-2" style={{ fontSize: 14, color: C.muted, marginBottom: 6 }}>
           <span aria-hidden style={{ width: 8, height: 8, borderRadius: 8, background: C.green }} />
           <span style={{ flex: 1 }}>跟「{shared.team.name}」一起更新・你是{shared.me.name}（{roleText(shared.me)}）</span>
-          {shared.me.role === "captain" && <button onClick={onManage} style={{ ...btn, padding: "3px 9px", fontSize: 12 }}>管理連結</button>}
+          {shared.me.role === "captain" && <button onClick={onManage} style={{ ...btn, padding: "3px 9px", fontSize: 14 }}>管理連結</button>}
         </div>
       )}
       {refused && (
@@ -58,7 +58,7 @@ export function JoinCard({ token, shared, disabled, onDone }) {
   };
   const same = shared.on && who && shared.me.id === who.me.id;
   return (
-    <div role="dialog" aria-label="加入隊伍" className="no-print" style={{ ...card, borderColor: C.ink, borderWidth: 2, marginBottom: 12 }}>
+    <div role="dialog" aria-label="加入隊伍" className="no-print" style={{ ...card, borderColor: SOFT_EDGE, borderWidth: 2, marginBottom: 12 }}>
       {!who && !bad && <div style={hint}>正在打開你的連結…</div>}
       {who && (
         <>
@@ -67,18 +67,18 @@ export function JoinCard({ token, shared, disabled, onDone }) {
             你是{roleText(who.me)}。你記的比賽會寫上你的名字，全隊都看得到。這條連結就是你的身分，不要傳給別人。
           </div>
           {who.me.joined && !same && (
-            <div role="alert" style={{ color: C.red, fontSize: 13, fontWeight: 700, marginTop: 8 }}>
+            <div role="alert" style={{ color: C.red, fontSize: 14, fontWeight: 700, marginTop: 8 }}>
               這條連結已經有人用過了。如果那不是你，先不要加入，請管理員換一條新的給你。
             </div>
           )}
           {shared.on && !same && (
-            <div role="alert" style={{ color: C.red, fontSize: 13, fontWeight: 700, marginTop: 8 }}>
+            <div role="alert" style={{ color: C.red, fontSize: 14, fontWeight: 700, marginTop: 8 }}>
               這台裝置現在是{shared.me.name}（{roleText(shared.me)}）。按下去會換成{who.me.name}，還沒傳出去的資料會用{who.me.name}的名字送出。
             </div>
           )}
         </>
       )}
-      {bad && <div role="alert" style={{ color: C.red, fontSize: 13, fontWeight: 700, marginTop: 8 }}>{bad}</div>}
+      {bad && <div role="alert" style={{ color: C.red, fontSize: 14, fontWeight: 700, marginTop: 8 }}>{bad}</div>}
       <div className="flex gap-2" style={{ marginTop: 12 }}>
         {who && <button onClick={join} disabled={busy || disabled} style={{ ...primary, opacity: busy || disabled ? 0.5 : 1 }}>{busy ? "加入中…" : "我是" + who.me.name + "，加入"}</button>}
         {bad && !who && <button onClick={() => { setBad(null); setTurn(turn + 1); }} style={btn}>再試一次</button>}

@@ -1,7 +1,7 @@
 import { C } from "../../foundation/constants.js";
 import { onCourt } from "../../domain/rotation/rotation.js";
 import { PARTS, choicesOf, followed, noteLabel, partDone } from "../../domain/match/parts.js";
-import { btn, primary, card, hint } from "../theme.js";
+import { SOFT_EDGE, btn, primary, card, hint } from "../theme.js";
 
 export function PartRecord({ match, lineup, liberoId, roster, server, undoLabel, onNote, onEnd, onUndo, onSub, onFix, onSave }) {
   const { part } = match;
@@ -41,7 +41,7 @@ export function PartRecord({ match, lineup, liberoId, roster, server, undoLabel,
         <div style={{ textAlign: "center", fontSize: 17, fontWeight: 800, marginBottom: 8 }}>{serve ? "我們發球，對方一傳呢？" : part === "recv" ? "誰接發？接得怎麼樣？" : part === "atk" ? "誰攻擊？" : "誰攔網？"}</div>
         {serve ? (
           <div style={{ display: "grid", gap: 8, gridTemplateColumns: "1fr 1fr" }}>
-            {choicesOf(match).map(([k, l]) => <button key={k} aria-pressed={notes.some((n) => n.kind === k)} onClick={() => onNote({ who: server ? server.id : null, kind: k, serve: true })} style={{ ...btn, minHeight: 60, fontSize: 17, fontWeight: 800, border: `2px solid ${C.ink}`, ...(notes.some((n) => n.kind === k) ? { background: C.ink, color: C.paper } : {}) }}>{l}</button>)}
+            {choicesOf(match).map(([k, l]) => <button key={k} aria-pressed={notes.some((n) => n.kind === k)} onClick={() => onNote({ who: server ? server.id : null, kind: k, serve: true })} style={{ ...btn, minHeight: 60, fontSize: 17, fontWeight: 800, border: `2px solid ${SOFT_EDGE}`, ...(notes.some((n) => n.kind === k) ? { background: C.ink, color: C.paper } : {}) }}>{l}</button>)}
           </div>
         ) : (
           <div style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(3, 1fr)", padding: 8, borderRadius: 12, background: C.court }}>
@@ -63,7 +63,7 @@ export function PartRecord({ match, lineup, liberoId, roster, server, undoLabel,
         {[["換人", onSub], ["比分不對", onFix]].map(([l, run]) => <button key={l} disabled={notes.length > 0} onClick={run} style={{ ...btn, flex: 1, minHeight: 46, fontWeight: 700, opacity: notes.length ? 0.4 : 1 }}>{l}</button>)}
       </div></>}
       {undo}
-      {before.length > 0 && <div style={{ ...card, padding: 12 }}>{before.map(({ ra, i }) => <div key={i} style={{ fontSize: 13.5, lineHeight: 1.9 }}>第 {i + 1} 球・<b style={{ color: ra.won ? C.green : C.red }}>{ra.won ? "我們得分" : "對方得分"}</b>・{say(ra.notes || [])}</div>)}</div>}
+      {before.length > 0 && <div style={{ ...card, padding: 12 }}>{before.map(({ ra, i }) => <div key={i} style={{ fontSize: 14, lineHeight: 1.9 }}>第 {i + 1} 球・<b style={{ color: ra.won ? C.green : C.red }}>{ra.won ? "我們得分" : "對方得分"}</b>・{say(ra.notes || [])}</div>)}</div>}
     </div>
   );
 }

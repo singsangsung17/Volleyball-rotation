@@ -52,7 +52,7 @@ const status = () => {
 
 const spotsOf = (svg) => Object.fromEntries([...svg.querySelectorAll("text")].map((t) => {
   const c = t.parentNode.querySelector("circle");
-  return [t.textContent, [Number(c.getAttribute("cx")) / 100, (Number(c.getAttribute("cy")) - 30) / 100]];
+  return [t.textContent, [Number(c.getAttribute("cx")) / 100, (Number(c.getAttribute("cy")) - 30) / 100].map((n) => +n.toFixed(4))];
 }));
 
 const SHAPES = {
@@ -96,10 +96,11 @@ afterEach(() => {
 });
 
 describe("開始一場比賽", () => {
-  it.each([["先發球", 0], ["先接發球", 1]])("%s：記錄畫面的站位和全圖第一輪一樣", async (start, scene) => {
+  it.each([["先發球", "發球"], ["先接發球", "接發"]])("%s：記錄畫面的站位和全圖第一輪一樣", async (start, scene) => {
     await openMatch();
-    press("陣容"); press("六輪全圖");
-    const want = spotsOf(courts()[scene]);
+    press("陣容"); press("看六輪全圖");
+    press(scene);
+    const want = Object.fromEntries([...courts()[0].querySelectorAll("g[data-x]")].map((g) => [g.textContent, [Number(g.dataset.x), Number(g.dataset.y)].map((n) => +n.toFixed(4))]));
     expect(Object.keys(want).sort()).toEqual([...NAMES].sort());
     press("比賽");
     startDraw(start);

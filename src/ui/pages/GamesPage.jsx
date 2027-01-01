@@ -4,18 +4,18 @@ import { GAME_KINDS, BEST_OF, BEST_LABEL, dateOf, gameProblem, setProblem, setsO
 import { needsName } from "../../domain/match/quick.js";
 import { setId } from "../../data/shareItems.js";
 import { ReviewPanel } from "./ReviewPanel.jsx";
-import { TrendPanel } from "./TrendPanel.jsx";
 import { practiceOf } from "../../domain/practice/practice.js";
-import { btn, primary, card, field, title, hint, pick } from "../theme.js";
+import { SOFT_EDGE, act, btn, primary, card, field, flat, note, sub, title, hint, pick } from "../theme.js";
 import { onCourt } from "../../domain/rotation/rotation.js";
 import { Field } from "../components/Field.jsx";
+import { Row } from "../components/Row.jsx";
 import { ImportList } from "./ImportList.jsx";
 import { PartsCard } from "./PartsCard.jsx";
 import { PARTS, mainOf } from "../../domain/match/parts.js";
 import { ResultPanel } from "./ResultPanel.jsx";
 
 const gridStyle = { display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" };
-const alertStyle = { color: C.red, fontSize: 13, fontWeight: 700, marginTop: 8 };
+const alertStyle = { color: C.red, fontSize: 14, fontWeight: 700, marginTop: 8 };
 
 function GameForm({ start, submitLabel, onSubmit, onCancel }) {
   const [d, setD] = useState(start);
@@ -59,9 +59,9 @@ function GameForm({ start, submitLabel, onSubmit, onCancel }) {
 
 const ROLES = [["all", "全部"], ["score", "只記比分"], ...Object.entries(PARTS).map(([k, x]) => [k, `只記${x.label}`])];
 
-function StartSet({ game, sets: every, parts, lives, team, canReopen, onStart, onLineup }) {
+function StartSet({ want, game, sets: every, parts, lives, team, canReopen, onStart, onLineup }) {
   const sets = every.filter((x) => (x.squad || 0) === (team.squadNo || 0));
-  const [what, setWhat] = useState("all");
+  const [what, setWhat] = useState(want);
   const part = PARTS[what] ? what : null;
   const going = lives.find((x) => x.gameId === game.id && !x.part && !x.hand);
   const done = sets.filter((x) => x.gameId === game.id).map((x) => x.setNo)
@@ -103,7 +103,7 @@ function StartSet({ game, sets: every, parts, lives, team, canReopen, onStart, o
         {!bad && !going && <button onClick={() => setTuning(!tuning)} aria-expanded={wide} style={btn}>{wide ? "收起設定" : "改設定或分工記"}</button>}
       </div>
       {wide && <>
-      <div style={{ fontSize: 12.5, fontWeight: 700, margin: "10px 0 4px" }}>這支手機記什麼</div>
+      <div style={{ fontSize: 14, fontWeight: 700, margin: "10px 0 4px" }}>這支手機記什麼</div>
       <div role="group" aria-label="這支手機記什麼" className="flex gap-1 flex-wrap">
         {ROLES.map(([k, l]) => <button key={k} onClick={() => { setWhat(k); setTyped(null); }} aria-pressed={what === k} style={{ ...pick(what === k), minHeight: 44 }}>{l}</button>)}
       </div>
@@ -113,7 +113,7 @@ function StartSet({ game, sets: every, parts, lives, team, canReopen, onStart, o
           <input type="number" min="1" max={game.bestOf} value={typed === null ? auto : typed} onChange={(ev) => setTyped(ev.target.value)} style={field} />
         </Field>
         {what === "all" && <div>
-          <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 4 }}>怎麼記</div>
+          <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 4 }}>怎麼記</div>
           <div className="flex gap-1">
             <button onClick={() => setInput("quick")} aria-pressed={input === "quick"} style={pick(input === "quick")}>按兩下</button>
             <button onClick={() => setInput("draw")} aria-pressed={input === "draw"} style={pick(input === "draw")}>用畫的</button>
@@ -182,7 +182,7 @@ const signText = (s) => (s ? `${s.by} 記的・${s.editor ? `${s.editor} ` : ""}
 
 function Lives({ list, free, busy, onGrab }) {
   return list.map((x) => (x.hand ? (
-    <div key={x.id} role="status" className="flex items-center gap-2 flex-wrap" style={{ ...card, padding: 12, borderColor: C.ink }}>
+    <div key={x.id} role="status" className="flex items-center gap-2 flex-wrap" style={{ ...card, padding: 12, borderColor: SOFT_EDGE }}>
       <div style={{ flex: 1, minWidth: 180, fontWeight: 700 }}>
         {x.who} 把「{x.name}」第 {x.setNo} 局交出來了，現在 {x.us}：{x.them}
         {!free && <div style={hint}>先把你正在記的那一局結束，才能接。</div>}
@@ -196,8 +196,7 @@ function Lives({ list, free, busy, onGrab }) {
   )));
 }
 
-export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreate, onPatch, onRemove, onStart, onResume, onLineup, onRemoveSet, onWho, onStar, onImport, onReopen, onNames, canReopen, onAlign, sign = () => null, may = () => true, lives = [], hand = null, busy = false, onGrab, onTakeBack, role = "captain", myId = null, onPractice, parts = [], onRepair }) {
-  const [trend, setTrend] = useState(false);
+export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreate, onPatch, onRemove, onStart, onResume, onLineup, onRemoveSet, onWho, onStar, onImport, onReopen, onNames, formal, onFormal, canReopen, onAlign, sign = () => null, may = () => true, lives = [], hand = null, busy = false, onGrab, onTakeBack, role = "captain", myId = null, onPractice, parts = [], onRepair, want = "all" }) {
   const [creating, setCreating] = useState(false);
   const [more, setMore] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -211,7 +210,7 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
   const danger = (key) => ({ ...btn, color: armed === key ? "#fff" : C.red, background: armed === key ? C.red : C.panel });
   const free = !match && !hand;
   const handed = hand && (
-    <div role="status" className="flex items-center gap-2 flex-wrap" style={{ ...card, borderColor: C.ink }}>
+    <div role="status" className="flex items-center gap-2 flex-wrap" style={{ ...card, borderColor: SOFT_EDGE }}>
       <div style={{ flex: 1, minWidth: 180, fontWeight: 700 }}>
         「{hand.name}」第 {hand.setNo} 局交出去了，等別人接。
         <div style={hint}>請接的人打開「比賽」，按「我接著記」。</div>
@@ -278,7 +277,7 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
             </div>
             {isLive && <button onClick={onResume} style={primary}>繼續記</button>}
           </div>
-        ) : <StartSet key={`${game.id}-${list.length}`} game={game} sets={sets} parts={parts} lives={lives} canReopen={canReopen} team={team} onStart={onStart} onLineup={onLineup} />}
+        ) : <StartSet key={`${game.id}-${list.length}-${want}`} want={want} game={game} sets={sets} parts={parts} lives={lives} canReopen={canReopen} team={team} onStart={onStart} onLineup={onLineup} />}
         <PartsCard parts={parts.filter((x) => x.gameId === game.id)} counted={counted} roster={team.roster} seeOnly={role === "member" ? myId || "none" : null}
           may={(x) => may("set", setId(x))} signOf={(x) => (sign("set", setId(x)) || {}).by} canReopen={(x) => !match && canReopen(x)} onReopen={onReopen} onRemove={onRemoveSet} onRepair={onRepair} />
         <ResultPanel seeOnly={role === "member" ? myId || "none" : null} sets={list} tagOf={(x) => { const s = twin(x) && sign("set", setId(x)); return `${x.squad ? `・第 ${x.squad} 隊` : ""}${s ? `（${s.by}）` : ""}`; }} onWho={onWho} onStar={onStar}
@@ -289,35 +288,44 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
   }
 
   const wins = mine.filter((g) => !sets.some((x) => x.gameId === g.id && x.squad)).map((g) => gameScore(sets, g.id));
-  if (trend) {
-    return (
-      <div style={{ display: "grid", gap: 12 }}>
-        <button onClick={() => setTrend(false)} style={{ ...btn, minHeight: 44 }}>← 所有比賽</button>
-        <TrendPanel sets={sets.filter((x) => x.teamId === team.id)} games={mine} heading="全隊的趨勢" />
-      </div>
-    );
-  }
+  const today = dateOf();
+  const lineupText = [
+    "先到「球員」加滿 6 個人",
+    "還沒排，記比賽前排好就可以",
+    formal.empty === 6 ? "還沒排，記比賽前排好就可以" : `還有 ${formal.empty} 格沒排人`,
+    `6 個人都排好了，${MODE_LABEL[formal.mode] || formal.mode}`,
+  ][formal.at];
+  const coming = mine.filter((g) => {
+    const s = gameScore(sets, g.id);
+    const some = setsOf(sets, g.id).length > 0;
+    return g.date >= today && Math.max(s.us, s.them) <= g.bestOf / 2 && !(some && g.kind === "練習賽");
+  }).reverse();
+  const played = mine.filter((g) => !coming.includes(g));
+  const open = (id) => { setOpenId(id); window.scrollTo(0, 0); };
+  const scoreOf = (g) => {
+    if (!setsOf(sets, g.id).length) return "";
+    const s = gameScore(sets, g.id);
+    return <>{s.us !== s.them && <span style={{ fontSize: 14, marginRight: 8, color: s.us > s.them ? C.green : C.red }}>{s.us > s.them ? "贏" : "輸"}</span>}{s.us}：{s.them}</>;
+  };
+  const row = (g) => <Row key={g.id} name={g.name} text={<span style={note}>{vs(g)}</span>} right={scoreOf(g)} onClick={() => open(g.id)} />;
   return (
     <div style={{ display: "grid", gap: 12 }}>
       {handed}
       <Lives list={lives} free={free} busy={busy} onGrab={onGrab} />
-      {role !== "member" && sets.some((x) => x.teamId === team.id) && <button onClick={() => setTrend(true)} style={{ ...btn, minHeight: 44, fontWeight: 700 }}>看全隊的趨勢</button>}
       {isLive && (
-        <div className="flex items-center gap-2 flex-wrap" style={{ ...card, borderColor: C.ink }}>
+        <div className="flex items-center gap-2 flex-wrap" style={{ ...card, borderColor: SOFT_EDGE }}>
           <div style={{ flex: 1, fontWeight: 700 }}>正在記「{match.name}」第 {match.setNo} 局，{match.us}：{match.them}</div>
           <button onClick={onResume} style={primary}>繼續記</button>
         </div>
       )}
-      <div style={card}>
-        <div className="flex items-center justify-between">
-          <div>
-            <div style={title}>比賽</div>
-            {wins.length > 0 && <div style={hint}>{wins.length} 場，贏 {wins.filter((w) => w.us > w.them).length} 場、輸 {wins.filter((w) => w.us < w.them).length} 場</div>}
-          </div>
+      <div style={flat}>
+        {(role === "member" || formal.at < 3) && <Row name="正式陣容" text={<span style={note}>{formal.own ? "你自己試排的，只有你看得到" : lineupText}</span>} onClick={onFormal} />}
+        <div className="flex items-center justify-between flex-wrap" style={{ marginTop: 18, gap: 8 }}>
+          <h2 style={{ ...sub, margin: 0 }}>下一場</h2>
           {!creating && !importing && (
-            <div className="flex gap-1 flex-wrap" style={{ justifyContent: "flex-end" }}>
-              <button onClick={() => { setCreating(true); setTold(null); }} style={primary}>＋ 新增比賽</button>
-              {role !== "member" && <button onClick={() => setMore(!more)} aria-label="比賽的更多功能" aria-expanded={more} style={{ ...btn, fontWeight: 800 }}>⋯</button>}
+            <div className="flex gap-1">
+              <button onClick={() => { setCreating(true); setTold(null); }} style={{ ...btn, minHeight: 44, fontSize: 15 }}>＋ 新增比賽</button>
+              {role !== "member" && <button onClick={() => setMore(!more)} aria-label="比賽的更多功能" aria-expanded={more} style={{ ...btn, minHeight: 44, minWidth: 44, fontWeight: 800 }}>⋯</button>}
             </div>
           )}
         </div>
@@ -333,24 +341,17 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
           <ImportList team={team} games={games} onCancel={() => setImporting(false)}
             onImport={(plan) => { onImport(plan.games); setImporting(false); setTold(`匯入好了：新增 ${plan.made} 場${plan.filled ? `，另外 ${plan.filled} 場補上影片` : ""}。點一場進去，就能邊看影片邊記。`); }} />
         )}
-        {told && <div role="status" style={{ marginTop: 10, padding: 10, borderRadius: 10, background: "#E3F1E6", fontSize: 13.5, fontWeight: 700 }}>{told}</div>}
-        {mine.length === 0 && !creating && !importing && <div style={{ ...hint, marginTop: 10 }}>還沒有比賽。先新增一場，填名稱和日期，再開始記第 1 局。</div>}
-        {mine.map((g) => {
-          const s = gameScore(sets, g.id);
-          return (
-            <button key={g.id} onClick={() => setOpenId(g.id)} className="flex items-center gap-2"
-              style={{ ...btn, width: "100%", textAlign: "left", marginTop: 10, padding: "12px 14px" }}>
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ display: "block", fontSize: 16, fontWeight: 800 }}>{g.name}</span>
-                <span style={hint}>{vs(g)}</span>
-              </span>
-              <span style={{ fontSize: 13, fontWeight: 700, color: s.us > s.them ? C.green : s.us < s.them ? C.red : C.muted }}>
-                {s.us > s.them ? "贏" : s.us < s.them ? "輸" : ""}
-              </span>
-              <span style={{ fontSize: 20, fontWeight: 800 }}>{s.us}：{s.them}</span>
-            </button>
-          );
-        })}
+        {told && <div role="status" style={{ marginTop: 10, padding: 10, borderRadius: 10, background: "#E3F1E6", fontSize: 14, fontWeight: 700 }}>{told}</div>}
+        {!coming.length && !creating && !importing && <div style={{ ...note, marginTop: 8 }}>{mine.length ? "還沒有下一場。" : "還沒有比賽。按「＋ 新增比賽」，填名稱和日期。"}</div>}
+        {coming.slice(0, 1).map(row)}
+        {coming.length > 0 && <button onClick={() => open(coming[0].id)} style={{ ...act, marginTop: 12 }}>記這場比賽</button>}
+        {coming.length > 1 && <h2 style={sub}>之後的</h2>}
+        {coming.slice(1).map(row)}
+        {played.length > 0 && <div className="flex items-baseline" style={{ gap: 10, marginTop: 24 }}>
+          <h2 style={{ ...sub, margin: 0 }}>打過的</h2>
+          {wins.some((w) => w.us !== w.them) && <span style={note}>贏 {wins.filter((w) => w.us > w.them).length} 場，輸 {wins.filter((w) => w.us < w.them).length} 場</span>}
+        </div>}
+        {played.map(row)}
       </div>
     </div>
   );

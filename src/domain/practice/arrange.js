@@ -1,0 +1,336 @@
+import { MODE_LABEL, MODE_TURN } from "../../foundation/constants.js";
+import { PRESETS, EMPTY_COURT, rotateTeam, slotRoleAt, switchMode } from "../team/team.js";
+import { guardRole, wearSeats } from "../team/seats.js";
+import { POSITIONS } from "../team/ability.js";
+import { leaveOf } from "./practice.js";
+import { lastNext } from "./review.js";
+import { isWaiting } from "./jobs.js";
+import { dayOf, lastDay, squadsOn } from "./squads.js";
+
+const SIX = 6;
+const MOST = 3;
+const SIDES = "砲背(雙)";
+const LEFT = "砲中(雙)";
+const MIDS = ["攔中", "副攻"];
+const ORDER = [1, 0, 2, 3];
+const CAN = 2;
+
+const known = (e) => !!(e.role || e.wish1 || e.wish2 || Object.values(e.able || {}).some(Boolean));
+const exact = (e, pos) => {
+  const mark = (e.able || {})[pos];
+  if (mark) return mark === CAN ? 3 : 1;
+  const marked = Object.values(e.able || {}).some(Boolean);
+  const guess = e.role === pos ? 2.5 : e.wish1 === pos ? 2 : e.wish2 === pos ? 1.5 : 0;
+  return marked ? Math.min(guess, 0.5) : guess;
+};
+export const fitOf = (e, pos) => {
+  if (!known(e)) return 0.2;
+  const twin = pos === "副攻" ? exact(e, "攔中") * 0.8 : pos === "攔中" ? Math.min(exact(e, "副攻") * 0.8, 0.9) : 0;
+  return Math.max(exact(e, pos), twin);
+};
+const wishOf = (e, pos) => (e.wish1 === pos ? 2 : e.wish2 === pos ? 1 : 0);
+const powerAt = (e, pos, levelOf) => POSITIONS[pos].need.reduce((n, k) => n + ORDER[levelOf(e.id, k) || 0], 0) / POSITIONS[pos].need.length;
+const power = (e, levelOf) => Math.max(...Object.keys(POSITIONS).filter((p) => fitOf(e, p) >= 1).map((p) => powerAt(e, p, levelOf)), 0);
+
+const LEARN = "練舉";
+const PLAN = [SIDES, "單舉", MODE_TURN];
+const marked = (e) => Object.values(e.able || {}).some(Boolean);
+const canPlay = (e, pos) => {
+  if (pos === LEARN) return canPlay(e, "舉球") || (e.able || {}).舉球 > 0;
+  if (pos === "副攻" && canPlay(e, "攔中")) return true;
+  return marked(e) ? e.able[pos] === CAN : [e.role, e.wish1, e.wish2].includes(pos);
+};
+const slotsOf = (mode) => {
+  const seq = [...PRESETS[mode]];
+  if (mode === SIDES) seq[seq.lastIndexOf("舉球")] = LEARN;
+  return Object.keys(POSITIONS).concat(LEARN).flatMap((pos) => seq.filter((x) => x === pos));
+};
+export const missing = (people, slots) => {
+  const holds = new Map();
+  const seatAt = (i, seen) => people.some((e) => {
+    if (seen.has(e) || !canPlay(e, slots[i])) return false;
+    seen.add(e);
+    if (holds.has(e) && !seatAt(holds.get(e), seen)) return false;
+    holds.set(e, i);
+    return true;
+  });
+  return slots.filter((_, i) => !seatAt(i, new Set()));
+};
+const lackOf = (people, mode) => (mode === MODE_TURN ? [] : missing(people, slotsOf(mode)));
+export const planFor = (people, usual) => {
+  const ok = (m) => !!PRESETS[m] && !lackOf(people, m).length;
+  return { usual, mode: ok(usual) ? usual : PLAN.find(ok), lack: lackOf(people, PRESETS[usual] ? usual : SIDES) };
+};
+
+const rankAt = (people, pos, fun, levelOf) => {
+  const sure = (e) => [1.5, 1].filter((x) => fitOf(e, pos) >= x).length;
+  const keys = (e) => (fun ? [wishOf(e, pos), sure(e), powerAt(e, pos, levelOf)] : [sure(e), powerAt(e, pos, levelOf), wishOf(e, pos)]);
+  return people.map((e) => ({ e, k: [...keys(e), fitOf(e, pos)] })).filter(({ e }) => fitOf(e, pos) > 0)
+    .sort((a, b) => a.k.reduce((d, v, i) => d || b.k[i] - v, 0)).map(({ e }) => e);
+};
+
+const fill = (people, mode, fun, levelOf) => {
+  const seq = PRESETS[mode];
+  const need = { 自由: 1 };
+  seq.forEach((r) => { need[r] = (need[r] || 0) + 1; });
+  const got = {};
+  let left = people;
+  const todo = Object.keys(need).filter((p) => p !== "舉球");
+  const waits = (done, n) => slotsOf(mode).filter((x) => (x === LEARN ? "舉球" : x) !== done && !got[x === LEARN ? "舉球" : x]).concat(Array(n).fill(done === "舉球" && mode === SIDES ? LEARN : done));
+  const take = (pos) => {
+    const mine = [];
+    while (mine.length < need[pos]) {
+      const after = pos === "自由" ? waits(pos, 0) : waits(pos, need[pos] - mine.length - 1);
+      const now = missing(left, pos === "自由" ? after : after.concat(pos)).length;
+      const ranked = rankAt(left, pos, fun, levelOf);
+      const e = fun ? ranked[0] : ranked.find((x) => missing(left.filter((y) => y !== x), after).length <= now);
+      if (!e) break;
+      mine.push(e);
+      left = left.filter((x) => x !== e);
+    }
+    got[pos] = mine;
+  };
+  take("舉球");
+  while (todo.length) {
+    const spare = (pos) => left.filter((e) => fitOf(e, pos) >= 1).length - need[pos] + (pos === "自由" ? 0.5 : 0);
+    todo.sort((a, b) => spare(a) - spare(b));
+    take(todo.shift());
+  }
+  return got;
+};
+
+const seat = (got, mode, levelOf) => {
+  const court = [...EMPTY_COURT];
+  const seq = PRESETS[mode];
+  const slots = (r) => seq.map((x, i) => (x === r ? i : -1)).filter((i) => i >= 0);
+  const strong = (list, pos) => [...list].sort((a, b) => powerAt(b, pos, levelOf) - powerAt(a, pos, levelOf));
+  const put = (list, at) => list.forEach((e, i) => { court[at[i]] = e.id; });
+  put(got.舉球, slots("舉球"));
+  put(strong(got.大砲, "大砲"), slots("大砲"));
+  const [ace] = slots("大砲");
+  MIDS.filter((r) => got[r]).forEach((r) => {
+    const near = (i) => Math.min(Math.abs(i - ace), SIX - Math.abs(i - ace));
+    put(strong(got[r], r).reverse(), slots(r).sort((a, b) => near(a) - near(b)));
+  });
+  return court;
+};
+
+const total = (court, scoreOf) => court.reduce((n, id, i) => n + (id ? scoreOf(id) : -1) * (SIX - i), 0);
+const serveFirst = (lineup, scoreOf) => {
+  const { court, mode } = lineup;
+  const flip = (list, zones) => list.map((id, i) => (zones.includes(i) ? list[(i + 3) % SIX] : id));
+  const free = mode === MODE_TURN ? [court]
+    : [court, ...(PRESETS[mode][3] === "舉球" ? [flip(court, [0, 3])] : []), ...(mode === "單舉" ? [flip(court, [1, 2, 4, 5])] : [])];
+  const first = (c) => (c[0] ? scoreOf(c[0]) : -1);
+  let best = null;
+  free.forEach((list) => {
+    let t = { ...lineup, court: list };
+    for (let k = 0; k < SIX; k += 1) {
+      const gain = best ? first(t.court) - first(best.court) || total(t.court, scoreOf) - total(best.court, scoreOf) : 1;
+      if (gain > 1e-9) best = t;
+      t = rotateTeam(t, 1);
+    }
+  });
+  return best;
+};
+
+const turnCourt = (people) => {
+  const court = [...EMPTY_COURT];
+  const setters = people.filter((e) => fitOf(e, "舉球") >= 1.5);
+  const order = setters.length === 2 ? [0, 3, 1, 2, 4, 5] : [0, 2, 4, 1, 3, 5];
+  [...setters, ...people.filter((e) => !setters.includes(e))].slice(0, SIX).forEach((e, i) => { court[order[i]] = e.id; });
+  return court;
+};
+
+export const lineupFor = (base, mode, court, liberoId = null) => {
+  const sameShape = base.mode === mode;
+  const who = {};
+  court.forEach((id, z) => { if (id) who[id] = { role: slotRoleAt(PRESETS[mode], z, 0), ...(liberoId && PRESETS[mode][z] === guardRole(mode) ? { libero: true } : {}) }; });
+  return {
+    ...base, mode, slotRot: 0, court, liberoId, who, pri: {}, tweaks: sameShape ? rotateTeam({ court: EMPTY_COURT, tweaks: base.tweaks }, -(base.slotRot || 0)).tweaks : {},
+    recvMode: mode === LEFT && (!base.recvMode || base.recvMode === "R5") ? "R3" : base.recvMode || "R5",
+  };
+};
+
+const makeTeam = (people, mode, fun, levelOf, base, note, scoreOf = () => 0) => {
+  if (mode === MODE_TURN) {
+    const court = turnCourt([...people].sort((a, b) => scoreOf(b.id) - scoreOf(a.id)));
+    return { ids: court.filter(Boolean), lineup: serveFirst(lineupFor(base, mode, court), scoreOf), note };
+  }
+  const got = fill(people, mode, fun, levelOf);
+  const court = seat(got, mode, levelOf);
+  const libero = got.自由[0] ? got.自由[0].id : null;
+  return { ids: [...court.filter(Boolean), ...(libero ? [libero] : [])], lineup: serveFirst(lineupFor(base, mode, court, libero), scoreOf), note };
+};
+
+const usualOf = (practice, roster, date, formal) => {
+  const d = lastDay(practice, date);
+  const last = d && practice.days[d].goal !== "fun" ? practice.days[d].teams[0].lineup.mode : null;
+  if (!last || !PRESETS[formal] || last === formal) return last || formal || null;
+  const came = roster.filter((e) => e.name && !leaveOf(practice, e.id, d));
+  return lackOf(came, formal).length ? formal : last;
+};
+
+const played = (practice, date) => {
+  const d = lastDay(practice, date);
+  return d ? practice.days[d].teams.flatMap((t) => [...(t.lineup.court || []), t.lineup.liberoId]).filter(Boolean) : [];
+};
+const rotateBack = (lineup) => lineup.court.map((_, i) => lineup.court[(i - lineup.slotRot + SIX) % SIX]);
+const funTeams = (people, practice, date, levelOf, base, note, scoreOf) => {
+  const n = Math.min(MOST, Math.max(1, Math.floor(people.length / SIX)));
+  const on = played(practice, date);
+  const first = [...people].sort((a, b) => on.includes(a.id) - on.includes(b.id)).slice(0, n * SIX);
+  const squads = Array.from({ length: n }, () => []);
+  const wants = first.filter((e) => e.wish1 === "舉球");
+  const pairs = wants.slice(0, Math.floor(wants.length / 2) * 2).slice(0, n * 2);
+  pairs.forEach((e, i) => squads[Math.floor(i / 2)].push(e));
+  const rest = first.filter((e) => !pairs.includes(e));
+  const sets = (e) => (fitOf(e, "舉球") >= 1.5 ? 1 : 0);
+  const sum = (s, f) => s.reduce((k, e) => k + f(e), 0);
+  [...rest].sort((a, b) => sets(b) - sets(a) || power(b, levelOf) - power(a, levelOf)).forEach((e) => {
+    const open = squads.filter((s) => s.length < SIX);
+    open.sort((a, b) => (sets(e) ? sum(a, sets) - sum(b, sets) : 0) || a.length - b.length || sum(a, (x) => power(x, levelOf)) - sum(b, (x) => power(x, levelOf)));
+    open[0].push(e);
+  });
+  return squads.map((s) => {
+    if (s.filter((e) => e.wish1 === "舉球").length < 2) return makeTeam(s, MODE_TURN, true, levelOf, base, note, scoreOf);
+    const six = makeTeam(s, SIDES, true, levelOf, base, note);
+    const court = rotateBack(six.lineup);
+    s.filter((e) => !court.includes(e.id)).forEach((e) => { court[court.indexOf(null)] = e.id; });
+    return { ids: court.filter(Boolean), lineup: serveFirst(lineupFor(base, SIDES, court), scoreOf), note };
+  });
+};
+
+const comers = (practice, roster, date) => {
+  const { teams, record } = squadsOn(practice, roster, date);
+  const here = new Set([...teams.flatMap((t) => t.ids), ...record.filter(isWaiting).map((r) => r.id)]);
+  return roster.filter((e) => here.has(e.id) && e.name);
+};
+const byPower = (people, levelOf) => [...people].sort((a, b) => power(b, levelOf) - power(a, levelOf));
+export const planOn = (practice, roster, date, lineup) => {
+  const people = comers(practice, roster, date);
+  return { ...planFor(people, usualOf(practice, roster, date, lineup.mode)), people };
+};
+
+export const arrange = (practice, roster, date, lineup, goal, levelOf, scoreOf = () => 0) => {
+  const day = dayOf(practice, date);
+  const note = (day.teams[0] || {}).note || lastNext(practice);
+  const clean = { ...lineup, tweaks: lineup.tweaks || {} };
+  const { people, mode } = planOn(practice, roster, date, lineup);
+  if (goal === "fun") return funTeams(people, practice, date, levelOf, clean, note, scoreOf);
+  const d = lastDay(practice, date);
+  const last = d && practice.days[d].goal !== "fun" ? practice.days[d].teams[0].lineup : {};
+  const base = last.mode === mode && last.recvMode ? { ...clean, recvMode: last.recvMode } : clean;
+  return [makeTeam(byPower(people, levelOf), mode, false, levelOf, base, note, scoreOf)];
+};
+export const secondTeam = (roster, teams, off, levelOf, scoreOf = () => 0) => {
+  const people = off.map((id) => roster.find((e) => e.id === id)).filter(Boolean);
+  const base = { ...teams[0].lineup, tweaks: {} };
+  return makeTeam(byPower(people, levelOf), planFor(people, base.mode).mode, false, levelOf, base, teams[0].note, scoreOf);
+};
+
+const QUICK = [LEFT, "中砲(雙)", "砲中背(雙)", "單舉"];
+const ENOUGH = 30;
+const SHAKY = 0.3;
+const STEADY = 0.15;
+const lackText = (lack) => [...new Set(lack.map((x) => (x === LEARN ? "舉球" : x)))]
+  .map((pos) => `${lack.filter((x) => (x === LEARN ? "舉球" : x) === pos).length} 個${pos}`).join("、");
+export const adviceOf = ({ people, usual, mode, lack }, lineup, missOf) => {
+  const name = (m) => MODE_LABEL[m];
+  if (lineup.mode === mode && usual !== mode) {
+    if (people.length < SIX) return `這次只有 ${people.length} 個人，先排${name(mode)}。`;
+    if (!people.some((e) => fitOf(e, "舉球") >= 1)) return "還不知道誰會舉球，先排輪舉。到「球員」點人，勾會打的位置，就會照位置排。";
+    if (usual) return `平常打 ${name(usual)}，這次少 ${lackText(lack)}，先排 ${name(mode)}。`;
+    return lack.length ? `要打 ${name(SIDES)}還少 ${lackText(lack)}，先排 ${name(mode)}。` : `還沒有平常打的陣形，先排 ${name(mode)}。`;
+  }
+  const passers = lineup.court.filter((id) => id && !["舉球", ...(lineup.mode === LEFT ? ["攔中"] : []), ...(lineup.mode === "單舉" ? ["副攻"] : [])].includes(((lineup.who || {})[id] || {}).role));
+  const all = [...passers, lineup.liberoId].filter(Boolean).map(missOf);
+  const n = all.reduce((k, x) => k + x.total, 0);
+  const rate = n >= ENOUGH ? all.reduce((k, x) => k + x.part, 0) / n : null;
+  if (rate === null) return null;
+  const ten = `接發球每 10 球失誤 ${Math.round(rate * 100) / 10} 球`;
+  if (rate >= SHAKY && QUICK.includes(lineup.mode) && !lackOf(people, SIDES).length) return `${ten}，偏多，可以先打 ${name(SIDES)}。`;
+  if (rate <= STEADY && lineup.mode === SIDES && !lackOf(people, LEFT).length) return `${ten}，很穩，可以試 ${name(LEFT)}。`;
+  return null;
+};
+
+export const firstLineup = (team, mode, levelOf, scoreOf) => {
+  const people = team.roster.filter((e) => e.name && known(e));
+  const { lineup } = makeTeam(people, mode, false, levelOf, {}, "", scoreOf);
+  return wearSeats(team, mode, lineup.court, lineup.liberoId, lineup.slotRot);
+};
+
+const seatedIn = (t) => [...(t.lineup.court || []), t.lineup.liberoId].filter(Boolean);
+const trim = (t) => ({ ...t, ids: seatedIn(t) });
+export const keepTeams = (practice, date, teams, goal) => {
+  const day = dayOf(practice, date);
+  const was = day.goal || "game";
+  const kept = was !== goal && day.teams.length ? { ...(day.kept || {}), [was]: day.teams } : day.kept;
+  return { ...practice, days: { ...practice.days, [date]: { ...day, teams, goal, ...(kept ? { kept } : {}) } } };
+};
+export const goalOf = (practice, date) => dayOf(practice, date).goal || "game";
+export const isArranged = (practice, date) => dayOf(practice, date).teams.some((t) => seatedIn(t).length);
+export const holdTeams = (practice, roster, date, lineup, levelOf, scoreOf) => {
+  const goal = goalOf(practice, date);
+  const teams = isArranged(practice, date) ? dayOf(practice, date).teams.map(trim) : arrange(practice, roster, date, lineup, goal, levelOf, scoreOf);
+  return keepTeams(practice, date, teams, goal);
+};
+export const setGoal = (practice, roster, date, lineup, goal, levelOf, scoreOf) => {
+  const p = holdTeams(practice, roster, date, lineup, levelOf, scoreOf);
+  if (goalOf(p, date) === goal) return p;
+  return keepTeams(p, date, (dayOf(p, date).kept || {})[goal] || arrange(p, roster, date, lineup, goal, levelOf, scoreOf), goal);
+};
+
+const reseat = (t, court, liberoId) => {
+  const { lineup } = t;
+  const who = {};
+  court.forEach((id, z) => {
+    const role = PRESETS[lineup.mode] ? slotRoleAt(PRESETS[lineup.mode], z, lineup.slotRot) : ((lineup.who || {})[lineup.court[z]] || {}).role;
+    if (id) who[id] = { ...(role ? { role } : {}), ...(liberoId && role && role === guardRole(lineup.mode) ? { libero: true } : {}) };
+  });
+  return trim({ ...t, lineup: { ...lineup, court, liberoId: liberoId || null, who, pri: {} } });
+};
+export const swapPeople = (teams, a, b) => {
+  const flip = (id) => (id === a ? b : id === b ? a : id);
+  return teams.map((t) => reseat(t, t.lineup.court.map(flip), flip(t.lineup.liberoId)));
+};
+export const placeAt = (teams, id, i, z) => teams.map((t, j) => reseat(t,
+  t.lineup.court.map((x, k) => (j === i && k === z ? id : x === id ? null : x)),
+  j === i && z === "libero" ? id : t.lineup.liberoId === id ? null : t.lineup.liberoId));
+
+const patchAt = (teams, i, fn) => teams.map((t, j) => (j === i ? fn(t) : t));
+export const turnSquad = (teams, i) => patchAt(teams, i, (t) => ({ ...t, lineup: rotateTeam(t.lineup, 1) }));
+const shapeOf = ({ mode, court, liberoId, slotRot }) => ({ mode, court: mode === MODE_TURN ? rotateBack({ court, slotRot: slotRot || 0 }) : court, liberoId: liberoId || null });
+const originOf = (t) => {
+  const { from } = t;
+  const now = shapeOf(t.lineup);
+  if (!from || from.shape.mode !== now.mode) return t;
+  const was = { ...t, lineup: from.lineup };
+  if (now.mode !== MODE_TURN) return [...now.court, now.liberoId].join() === [...from.shape.court, from.shape.liberoId].join() ? was : t;
+  const first = [...from.lineup.court, from.lineup.liberoId];
+  const came = now.court.filter((id) => id && !from.shape.court.includes(id) && !first.includes(id));
+  const gone = from.shape.court.filter((id) => id && !now.court.includes(id));
+  const swap = (id) => (id && gone.includes(id) && came[gone.indexOf(id)]) || id;
+  return came.length ? reseat(was, from.lineup.court.map(swap), swap(from.lineup.liberoId)) : was;
+};
+const convert = (t, mode, roster, levelOf, scoreOf) => {
+  const { lineup } = t;
+  const people = [...lineup.court, lineup.liberoId].map((id) => roster.find((e) => e.id === id)).filter(Boolean);
+  if (mode === MODE_TURN || lineup.mode === MODE_TURN || !PRESETS[lineup.mode]) {
+    const next = makeTeam(people, mode, false, levelOf, lineup, t.note, scoreOf);
+    const court = [...next.lineup.court];
+    const out = mode === MODE_TURN ? [] : people.filter((e) => !court.includes(e.id) && e.id !== next.lineup.liberoId);
+    out.forEach((e) => { const z = court.indexOf(null); if (z >= 0) court[z] = e.id; });
+    return reseat({ ...t, lineup: next.lineup }, court, next.lineup.liberoId);
+  }
+  const { court, slotRot } = switchMode({ ...lineup, roster: [] }, mode);
+  return reseat({ ...t, lineup: { ...lineupFor(lineup, mode, court, lineup.liberoId), slotRot: slotRot || 0 } }, court, lineup.liberoId);
+};
+export const changeMode = (teams, i, mode, roster, levelOf, scoreOf) => patchAt(teams, i, (t) => {
+  if (t.lineup.mode === mode) return t;
+  const first = { ...originOf(t) };
+  delete first.from;
+  if (first.lineup.mode === mode) return trim(first);
+  const next = convert(first, mode, roster, levelOf, scoreOf);
+  return first.lineup.mode ? { ...next, from: { lineup: first.lineup, shape: shapeOf(next.lineup) } } : next;
+});

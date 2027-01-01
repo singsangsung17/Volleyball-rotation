@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { C, ROLE_LIST, BODY } from "../../foundation/constants.js";
+import { C, WISHES, BODY } from "../../foundation/constants.js";
 import { btn, primary, field } from "../theme.js";
 import { Field } from "./Field.jsx";
 
-const WISHES = [...ROLE_LIST, "自由"];
 const HANDS = ["右手", "左手"];
 const EMPTY = { name: "", number: "", wish1: "", wish2: "", hand: "", ...Object.fromEntries(BODY.map(([k]) => [k, ""])) };
 
@@ -58,7 +57,7 @@ export function PlayerForm({ player, roster, submitLabel, onSubmit, onCancel }) 
           <Field key={k} label={label}><input value={d[k]} onChange={set(k)} style={field} /></Field>
         ))}
       </div>
-      {err && <div role="alert" style={{ color: C.red, fontSize: 13, fontWeight: 700, marginTop: 8 }}>{err}</div>}
+      {err && <div role="alert" style={{ color: C.red, fontSize: 14, fontWeight: 700, marginTop: 8 }}>{err}</div>}
       <div className="flex gap-2" style={{ marginTop: 12 }}>
         <button type="submit" style={primary}>{submitLabel}</button>
         {onCancel && <button type="button" onClick={onCancel} style={btn}>取消</button>}

@@ -4,7 +4,7 @@ import { QUICK, TEAM, groupOf, whoOf, summaryOf, conclusionOf } from "../../doma
 import { countedSets } from "../../domain/match/game.js";
 import { clock } from "../../domain/match/match.js";
 import { videoIdOf, canAlign, isAligned, replayFrom } from "../../domain/match/video.js";
-import { btn, card, title, hint, pick, field } from "../theme.js";
+import { ACCENT, btn, card, title, hint, pick, field } from "../theme.js";
 import { ClipPlayer } from "../components/ClipPlayer.jsx";
 
 const TILES = [
@@ -69,8 +69,8 @@ export function ResultPanel({ sets, seeOnly = null, onWho, onStar, tagOf = () =>
       <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(135px, 1fr))" }}>
         {TILES.map(([k, col]) => (
           <button key={k} onClick={() => toggle(k, s.groups[k])} aria-label={`${QUICK[k].label} ${s.groups[k].length} 分`}
-            style={{ ...btn, textAlign: "left", borderColor: open && open.key === k ? C.ink : C.edge }}>
-            <span style={{ display: "block", fontSize: 13, fontWeight: 700 }}>{QUICK[k].label}</span>
+            style={{ ...btn, textAlign: "left", borderColor: open && open.key === k ? ACCENT : C.edge }}>
+            <span style={{ display: "block", fontSize: 14, fontWeight: 700 }}>{QUICK[k].label}</span>
             <span style={{ display: "block", fontSize: 30, fontWeight: 800, color: col }}>{s.groups[k].length}</span>
             <span style={{ display: "block", height: 6, borderRadius: 3, background: C.paper }}>
               <span style={{ display: "block", height: 6, borderRadius: 3, background: col, width: `${(s.groups[k].length / most) * 100}%` }} />
@@ -91,19 +91,19 @@ export function ResultPanel({ sets, seeOnly = null, onWho, onStar, tagOf = () =>
       )}
 
       {films.map(({ x, done }) => (
-        <div key={x._i} className="flex items-center gap-2 flex-wrap" style={{ marginTop: 10, fontSize: 13 }}>
+        <div key={x._i} className="flex items-center gap-2 flex-wrap" style={{ marginTop: 10, fontSize: 14 }}>
           <span style={{ flex: 1, minWidth: 160 }}>{done ? `第 ${x.setNo} 局的影片對好時間了。` : `第 ${x.setNo} 局有影片，對一次時間，就能直接跳到每一球。`}</span>
           <button onClick={() => { setWatch(null); setLined(null); setLining({ i: x._i, ri: x.rallies.findIndex((ra) => ra.at) }); }} aria-label={`第 ${x.setNo} 局${done ? "重新對時間" : "對時間"}`} style={{ ...btn, fontWeight: 700 }}>{done ? "重新對時間" : "對時間"}</button>
         </div>
       ))}
-      {lined && <div role="status" style={{ marginTop: 10, padding: 10, borderRadius: 10, background: "#E3F1E6", fontSize: 13.5, fontWeight: 700 }}>{lined}</div>}
+      {lined && <div role="status" style={{ marginTop: 10, padding: 10, borderRadius: 10, background: "#E3F1E6", fontSize: 14, fontWeight: 700 }}>{lined}</div>}
       {line && (
         <ClipPlayer key={`line-${line.x._i}`} clip={line.clip} from={0} markLabel="就是這裡" onClose={() => setLining(null)}
           onMark={(sec, length) => { onAlign(line.x._i, lining.ri, line.clip, sec, length); setLining(null); setLined("對好了。點 ★ 標記的球，再按「▶ 看」，影片就會跳到那一球。差太多的話，按「重新對時間」。"); }}>
           <div style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.7 }}>
             把影片播到第 {line.x.setNo} 局第 {lining.ri + 1} 球打完、比分變成 {scoreAt(line.x, lining.ri)} 的時候，按「就是這裡」。
           </div>
-          <label style={{ fontSize: 13 }}>這一球沒拍到，換一球來對
+          <label style={{ fontSize: 14 }}>這一球沒拍到，換一球來對
             <select value={lining.ri} onChange={(ev) => setLining({ ...lining, ri: Number(ev.target.value) })} style={{ ...field, marginTop: 4 }}>
               {line.x.rallies.map((ra, i) => ra.at && <option key={i} value={i}>第 {i + 1} 球，{scoreAt(line.x, i)}{ra.star ? " ★" : ""}</option>)}
             </select>
@@ -124,7 +124,7 @@ export function ResultPanel({ sets, seeOnly = null, onWho, onStar, tagOf = () =>
             const g = groupOf(ra);
             const canFix = ra._set.input !== "draw" && QUICK[g].ask && (!seeOnly || mayAlign(ra._set));
             return (
-              <div key={`${ra._set._i}-${ra._ri}`} className="flex items-center gap-2 flex-wrap" style={{ fontSize: 13, padding: "5px 0", borderTop: `1px solid ${C.edge}` }}>
+              <div key={`${ra._set._i}-${ra._ri}`} className="flex items-center gap-2 flex-wrap" style={{ fontSize: 14, padding: "5px 0", borderTop: `1px solid ${C.edge}` }}>
                 <button onClick={() => onStar(ra._set._i, ra._ri)} aria-pressed={!!ra.star} aria-label={`標記第 ${ra._set.setNo} 局第 ${ra._ri + 1} 球`}
                   style={{ ...btn, border: "none", background: "none", padding: "2px 6px", fontSize: 20, lineHeight: 1, color: ra.star ? "#D9A621" : C.muted }}>{ra.star ? "★" : "☆"}</button>
                 <span>第 {ra._set.setNo} 局第 {ra._ri + 1} 球</span>
@@ -155,7 +155,7 @@ export function ResultPanel({ sets, seeOnly = null, onWho, onStar, tagOf = () =>
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
             <thead>
-              <tr style={{ color: C.muted, fontSize: 12 }}>
+              <tr style={{ color: C.muted, fontSize: 14 }}>
                 <th style={{ textAlign: "left", padding: "6px 0" }}>名字</th>
                 <th style={{ textAlign: "right" }}>打下</th><th style={{ textAlign: "right" }}>能改</th>
                 <th style={{ textAlign: "right" }}>打下減能改</th><th style={{ textAlign: "right" }}>難球</th>
@@ -180,9 +180,9 @@ export function ResultPanel({ sets, seeOnly = null, onWho, onStar, tagOf = () =>
       <div style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(auto-fit, minmax(92px, 1fr))" }}>
         {s.rots.map((r, i) => (
           <div key={i} style={{ background: C.paper, borderRadius: 10, padding: "8px 10px" }}>
-            <div style={{ fontSize: 12, color: C.muted }}>第 {i + 1} 輪</div>
+            <div style={{ fontSize: 14, color: C.muted }}>第 {i + 1} 輪</div>
             <div style={{ fontWeight: 800 }}>得 {r.won}・失 {r.lost}</div>
-            <div style={{ fontSize: 12, fontWeight: 700, color: r.won > r.lost ? C.green : r.won < r.lost ? C.red : C.muted }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: r.won > r.lost ? C.green : r.won < r.lost ? C.red : C.muted }}>
               {r.won === r.lost ? "平手" : r.won > r.lost ? `淨贏 ${r.won - r.lost}` : `淨輸 ${r.lost - r.won}`}
             </div>
           </div>

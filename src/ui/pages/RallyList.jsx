@@ -18,10 +18,10 @@ export function RallyList({ match, roster, busy, onChange, onDrop, onAdd, onServ
   const swapsAt = (at) => subs.filter((s) => s.at === at).reverse().map((s) => (
     <div key={`s${s.k}`} style={{ marginTop: 6, padding: "4px 10px", borderRadius: 10, background: C.paper }}>
       <div className="flex items-center gap-2">
-        <span style={{ flex: 1, fontSize: 13.5, fontWeight: 700 }}>換人：{nameOf(s.in)} 換 {nameOf(s.out)}</span>
+        <span style={{ flex: 1, fontSize: 14, fontWeight: 700 }}>換人：{nameOf(s.in)} 換 {nameOf(s.out)}</span>
         <button disabled={busy} onClick={() => setStuck(onUnswap(s.k) ? null : s.k)} aria-label={`拿掉換人：${nameOf(s.in)} 換 ${nameOf(s.out)}`} style={{ ...btn, padding: "6px 10px", color: C.red, opacity: busy ? 0.5 : 1 }}>按錯了，拿掉</button>
       </div>
-      {stuck === s.k && <div role="alert" style={{ fontSize: 13, fontWeight: 700, color: C.red }}>後面還有換人跟這一次有關，先拿掉後面的。</div>}
+      {stuck === s.k && <div role="alert" style={{ fontSize: 14, fontWeight: 700, color: C.red }}>後面還有換人跟這一次有關，先拿掉後面的。</div>}
     </div>
   ));
   const rows = match.rallies.map((ra, i) => {
@@ -45,7 +45,7 @@ export function RallyList({ match, roster, busy, onChange, onDrop, onAdd, onServ
     <div style={{ marginTop: 14, borderTop: `1px solid ${C.edge}`, paddingTop: 12 }}>
       <div style={{ ...title, fontSize: 16 }}>記過的球</div>
       <div style={hint}>記錯了，點那一球就能改。比分、輪次和發球的人會跟著重算。</div>
-      {busy && <div style={{ fontSize: 13, fontWeight: 700, color: C.warn }}>先把現在這一球記完，才能改前面的。</div>}
+      {busy && <div style={{ fontSize: 14, fontWeight: 700, color: C.warn }}>先把現在這一球記完，才能改前面的。</div>}
       {!rows.length && <div style={{ ...hint, marginTop: 6 }}>還沒有記球。</div>}
       {swapsAt(rows.length)}
       {list.map(({ ra, i, us: a, them: b }) => {
@@ -68,11 +68,11 @@ export function RallyList({ match, roster, busy, onChange, onDrop, onAdd, onServ
             </div>
             {on && (
               <div style={{ padding: "4px 10px 12px", display: "grid", gap: 10 }}>
-                <div style={{ fontSize: 13, fontWeight: 700 }}>這一球是</div>
+                <div style={{ fontSize: 14, fontWeight: 700 }}>這一球是</div>
                 {kinds(ra.end, (kind) => { if (kind !== ra.end) onChange(i, { end: kind }); })}
                 {!quick && ra.marks.length > 0 && <div style={hint}>改了結果，這一球畫的記號會拿掉。</div>}
                 {QUICK[ra.end] && QUICK[ra.end].ask && (
-                  <label style={{ fontSize: 13, fontWeight: 700 }}>{QUICK[ra.end].ask}
+                  <label style={{ fontSize: 14, fontWeight: 700 }}>{QUICK[ra.end].ask}
                     <select aria-label={`第 ${i + 1} 球是誰`} value={ra.who || ""} onChange={(ev) => onChange(i, { who: ev.target.value || null })} style={{ ...field, marginTop: 4 }}>
                       <option value="">不確定</option>
                       {k === "usGift" && <option value={TEAM}>全隊</option>}
@@ -83,7 +83,7 @@ export function RallyList({ match, roster, busy, onChange, onDrop, onAdd, onServ
                 )}
                 {quick && (
                   <div>
-                    <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 4 }}>{ra.serving ? "我們的發球，對方一傳呢？" : "誰接發？接得怎麼樣？"}</div>
+                    <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 4 }}>{ra.serving ? "我們的發球，對方一傳呢？" : "誰接發？接得怎麼樣？"}</div>
                     <div className="flex gap-1 flex-wrap">
                       {[...firstChoices(ra), ["none", "不確定"]].map(([f, l]) => (
                         <button key={f} onClick={() => onChange(i, { first: f, firstBy: f === "none" ? null : ra.firstBy || null })} aria-pressed={(ra.first || "none") === f} style={pick((ra.first || "none") === f)}>{l}</button>
@@ -107,7 +107,7 @@ export function RallyList({ match, roster, busy, onChange, onDrop, onAdd, onServ
                 </div>
                 {adding !== null && (
                   <div role="group" aria-label="補一球" style={{ padding: 8, borderRadius: 10, background: C.paper }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>漏掉的那一球是</div>
+                    <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 6 }}>漏掉的那一球是</div>
                     {kinds(null, (kind) => { onAdd(adding, kind); setOpen(adding); setAdding(null); })}
                   </div>
                 )}

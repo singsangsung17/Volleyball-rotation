@@ -2,7 +2,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, within, fireEvent, cleanup, act } from "@testing-library/react";
 import RotationBoard from "../App.jsx";
-import { STORAGE_KEY } from "../data/storage.js";
+import { STORAGE_KEY, STORAGE_V } from "../data/storage.js";
+import { DEFAULT_TEAMS } from "../domain/team/team.js";
 import { videoIdOf, startOf, resumeAt, alignSets, canAlign, replayFrom } from "../domain/match/video.js";
 
 const ID = "abcdefghijk";
@@ -26,20 +27,18 @@ class FakePlayer {
   destroy() { this.log.push("destroy"); }
 }
 
+const seed = () => {
+  const [demo] = DEFAULT_TEAMS;
+  const team = { ...demo, court: demo.roster.slice(0, 6).map((e) => e.id) };
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: STORAGE_V, teams: [team], activeId: null, match: null, sets: [], games: [] }));
+};
 const start = async (video, how = "按兩下") => {
-  render(<RotationBoard />);
-  await flush();
-  press("進入");
-  await flush(900);
-  const d = saved();
-  d.teams[0].court = d.teams[0].roster.slice(0, 6).map((e) => e.id);
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(d));
-  cleanup();
+  seed();
   render(<RotationBoard />);
   await flush();
   if (screen.queryByRole("button", { name: "進入" })) press("進入");
   press("陣容");
-  press("4-2 兩邊");
+  fireEvent.change(screen.getByLabelText("陣形"), { target: { value: "砲背(雙)" } });
   press("比賽");
   press("＋ 新增比賽");
   fireEvent.change(screen.getByLabelText(/比賽名稱/), { target: { value: "系際盃" } });
@@ -140,6 +139,7 @@ describe("影片連結", () => {
   });
 
   it("一句話備註存得起來", async () => {
+    seed();
     render(<RotationBoard />);
     await flush();
     press("進入");
