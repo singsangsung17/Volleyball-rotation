@@ -37,10 +37,17 @@ describe("趨勢", () => {
     expect(sameRounds(sets).map(([ra]) => ra.rot)).toEqual([0, 0, 2, 3]);
     expect(sameRounds(sets.slice(0, 1))[0][0].rot).toBe(1);
   });
+  it("每一輪只加跟最後一局同一組先發、同一種陣形的局", () => {
+    const six = ["p1", "p2", "p3", "p4", "p5", "p6"];
+    const list = [day(3, 4, 1, { mode: "輪舉" }), day(4, 9, 1, { mode: "單舉", court: [...six.slice(0, 5), "z"] }), day(4, 2, 0, { mode: "砲中(雙)", setNo: 2 }), day(5, 5, 0, { mode: "輪舉", court: [...six.slice(1), "p1"] })];
+    const { rots, sets: n, balls } = rotationTrend(eventsOf(list, games));
+    expect([n, balls, rots.reduce((a, r) => a + r.net, 0)]).toEqual([2, 10, 8]);
+    expect(rotationTrend([])).toMatchObject({ sets: 0, balls: 0 });
+  });
   it("練習分兩隊算同一次，每一輪只加最近 3 次", () => {
     const two = [day(5, 5, 0, { squad: 1 }), day(5, 3, 2, { squad: 2 })];
     expect(eventsOf(two, games)[0].sets).toHaveLength(2);
-    expect(rotationTrend(eventsOf(sets, games))[0].net).toBe(16);
+    expect(rotationTrend(eventsOf(sets, games)).rots[0].net).toBe(16);
   });
 });
 

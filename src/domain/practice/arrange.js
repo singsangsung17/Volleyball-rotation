@@ -1,4 +1,4 @@
-import { MODE_LABEL, MODE_TURN } from "../../foundation/constants.js";
+import { MODE_B2, MODE_LABEL, MODE_TURN } from "../../foundation/constants.js";
 import { PRESETS, EMPTY_COURT, rotateTeam, slotRoleAt, switchMode } from "../team/team.js";
 import { guardRole, wearSeats } from "../team/seats.js";
 import { POSITIONS } from "../team/ability.js";
@@ -129,22 +129,43 @@ const seat = (got, mode, strength) => {
 };
 
 const total = (court, scoreOf) => court.reduce((n, id, i) => n + (id ? scoreOf(id) : -1) * (SIX - i), 0);
+const TINY = 1e-9;
+const first = (court, scoreOf) => (court[0] ? scoreOf(court[0]) : -1);
 const serveFirst = (lineup, scoreOf) => {
   const { court, mode } = lineup;
   const flip = (list, zones) => list.map((id, i) => (zones.includes(i) ? list[(i + 3) % SIX] : id));
   const free = mode === MODE_TURN ? [court]
     : [court, ...(PRESETS[mode][3] === "舉球" ? [flip(court, [0, 3])] : []), ...(mode === "單舉" ? [flip(court, [1, 2, 4, 5])] : [])];
-  const first = (c) => (c[0] ? scoreOf(c[0]) : -1);
   let best = null;
   free.forEach((list) => {
     let t = { ...lineup, court: list };
     for (let k = 0; k < SIX; k += 1) {
-      const gain = best ? first(t.court) - first(best.court) || total(t.court, scoreOf) - total(best.court, scoreOf) : 1;
-      if (gain > 1e-9) best = t;
+      const gain = best ? first(t.court, scoreOf) - first(best.court, scoreOf) || total(t.court, scoreOf) - total(best.court, scoreOf) : 1;
+      if (gain > TINY) best = t;
       t = rotateTeam(t, 1);
     }
   });
   return best;
+};
+
+const seatsOf = (t) => ({
+  court: t.court, liberoId: t.liberoId, backSets: t.mode === MODE_B2,
+  roles: t.court.map((_, z) => slotRoleAt(PRESETS[t.mode], z, t.slotRot)),
+  libs: t.court.flatMap((id, z) => (id && t.who[id].libero ? [z] : [])),
+});
+const bestSeats = (lineup, scoreOf, chanceOf) => {
+  const seq = PRESETS[lineup.mode];
+  const flip = (list, z) => list.map((id, i) => (i % 3 === z ? list[(i + 3) % SIX] : id));
+  const courts = [0, 1, 2].filter((z) => seq[z] === seq[z + 3]).reduce((all, z) => [...all, ...all.map((c) => flip(c, z))], [lineup.court]);
+  const start = (court) => {
+    let [t, top] = [{ ...lineup, court }, null];
+    for (let k = 0; k < SIX; k += 1) {
+      if (!top || first(t.court, scoreOf) - first(top.court, scoreOf) > TINY) top = t;
+      t = rotateTeam(t, 1);
+    }
+    return top;
+  };
+  return courts.map(start).map((t) => ({ t, chance: chanceOf(seatsOf(t)) })).reduce((a, b) => (b.chance - a.chance > TINY ? b : a)).t;
 };
 
 const turnCourt = (people) => {
@@ -172,17 +193,18 @@ const sixOf = (people, strength) => {
   const sets = (e) => (fitOf(e, "舉球") >= 1.5 ? 1 : 0);
   return [...people].sort((a, b) => sets(b) - sets(a) || bestOf(b, strength) - bestOf(a, strength)).slice(0, SIX);
 };
-const makeTeam = (people, mode, fun, levelOf, base, note, scoreOf = () => 0, valueOf = null) => {
-  const strength = valueOf && !fun ? (e, pos) => valueOf(e.id, pos) : (e, pos) => powerAt(e, pos, levelOf);
+const makeTeam = (people, mode, fun, levelOf, base, note, scoreOf = () => 0, values = null) => {
+  const strength = values && !fun ? (e, pos) => values.valueOf(e.id, pos) : (e, pos) => powerAt(e, pos, levelOf);
   if (mode === MODE_TURN) {
-    const six = valueOf && !fun ? sixOf(people, strength) : people;
+    const six = values && !fun ? sixOf(people, strength) : people;
     const court = turnCourt([...six].sort((a, b) => scoreOf(b.id) - scoreOf(a.id)));
     return { ids: court.filter(Boolean), lineup: serveFirst(lineupFor(base, mode, court), scoreOf), note };
   }
   const got = fill(people, mode, fun, strength);
   const court = seat(got, mode, strength);
   const libero = got.自由[0] ? got.自由[0].id : null;
-  return { ids: [...court.filter(Boolean), ...(libero ? [libero] : [])], lineup: serveFirst(lineupFor(base, mode, court, libero), scoreOf), note };
+  const planned = lineupFor(base, mode, court, libero);
+  return { ids: [...court.filter(Boolean), ...(libero ? [libero] : [])], lineup: values && values.chanceOf && !fun ? bestSeats(planned, scoreOf, values.chanceOf) : serveFirst(planned, scoreOf), note };
 };
 
 const usualOf = (practice, roster, date, formal) => {
@@ -234,7 +256,7 @@ export const planOn = (practice, roster, date, lineup) => {
   return { ...planFor(people, usualOf(practice, roster, date, lineup.mode)), people };
 };
 
-export const arrange = (practice, roster, date, lineup, goal, levelOf, scoreOf = () => 0, valueOf = null) => {
+export const arrange = (practice, roster, date, lineup, goal, levelOf, scoreOf = () => 0, values = null) => {
   const day = dayOf(practice, date);
   const note = (day.teams[0] || {}).note || lastNext(practice);
   const clean = { ...lineup, tweaks: lineup.tweaks || {} };
@@ -243,14 +265,14 @@ export const arrange = (practice, roster, date, lineup, goal, levelOf, scoreOf =
   const d = lastDay(practice, date);
   const last = d && practice.days[d].goal !== "fun" ? practice.days[d].teams[0].lineup : {};
   const base = last.mode === mode && last.recvMode ? { ...clean, recvMode: last.recvMode } : clean;
-  return [makeTeam(byPower(people, levelOf), mode, false, levelOf, base, note, scoreOf, valueOf)];
+  return [makeTeam(byPower(people, levelOf), mode, false, levelOf, base, note, scoreOf, values)];
 };
-export const secondTeam = (roster, teams, off, levelOf, scoreOf = () => 0, valueOf = null) => {
+export const secondTeam = (roster, teams, off, levelOf, scoreOf = () => 0, values = null) => {
   const people = off.map((id) => roster.find((e) => e.id === id)).filter(Boolean);
   const base = { ...teams[0].lineup, tweaks: {} };
   delete base.moved;
   delete base.why;
-  return makeTeam(byPower(people, levelOf), planFor(people, base.mode).mode, false, levelOf, base, teams[0].note, scoreOf, valueOf);
+  return makeTeam(byPower(people, levelOf), planFor(people, base.mode).mode, false, levelOf, base, teams[0].note, scoreOf, values);
 };
 
 const QUICK = [LEFT, "中砲(雙)", "砲中背(雙)", "單舉"];
@@ -278,9 +300,9 @@ export const adviceOf = ({ people, usual, mode, lack }, lineup, missOf) => {
   return null;
 };
 
-export const firstLineup = (team, mode, levelOf, scoreOf, valueOf = null) => {
+export const firstLineup = (team, mode, levelOf, scoreOf, values = null) => {
   const people = team.roster.filter((e) => e.name && known(e));
-  const { lineup } = makeTeam(people, mode, false, levelOf, {}, "", scoreOf, valueOf);
+  const { lineup } = makeTeam(people, mode, false, levelOf, {}, "", scoreOf, values);
   return wearSeats(team, mode, lineup.court, lineup.liberoId, lineup.slotRot);
 };
 
@@ -294,15 +316,15 @@ export const keepTeams = (practice, date, teams, goal) => {
 };
 export const goalOf = (practice, date) => dayOf(practice, date).goal || "game";
 export const isArranged = (practice, date) => dayOf(practice, date).teams.some((t) => seatedIn(t).length);
-export const holdTeams = (practice, roster, date, lineup, levelOf, scoreOf, valueOf) => {
+export const holdTeams = (practice, roster, date, lineup, levelOf, scoreOf, values) => {
   const goal = goalOf(practice, date);
-  const teams = isArranged(practice, date) ? dayOf(practice, date).teams.map(trim) : arrange(practice, roster, date, lineup, goal, levelOf, scoreOf, valueOf);
+  const teams = isArranged(practice, date) ? dayOf(practice, date).teams.map(trim) : arrange(practice, roster, date, lineup, goal, levelOf, scoreOf, values);
   return keepTeams(practice, date, teams, goal);
 };
-export const setGoal = (practice, roster, date, lineup, goal, levelOf, scoreOf, valueOf) => {
-  const p = holdTeams(practice, roster, date, lineup, levelOf, scoreOf, valueOf);
+export const setGoal = (practice, roster, date, lineup, goal, levelOf, scoreOf, values) => {
+  const p = holdTeams(practice, roster, date, lineup, levelOf, scoreOf, values);
   if (goalOf(p, date) === goal) return p;
-  return keepTeams(p, date, (dayOf(p, date).kept || {})[goal] || arrange(p, roster, date, lineup, goal, levelOf, scoreOf, valueOf), goal);
+  return keepTeams(p, date, (dayOf(p, date).kept || {})[goal] || arrange(p, roster, date, lineup, goal, levelOf, scoreOf, values), goal);
 };
 
 const reseat = (t, court, liberoId) => {
@@ -337,11 +359,11 @@ const originOf = (t) => {
   const swap = (id) => (id && gone.includes(id) && came[gone.indexOf(id)]) || id;
   return came.length ? reseat(was, from.lineup.court.map(swap), swap(from.lineup.liberoId)) : was;
 };
-const convert = (t, mode, roster, levelOf, scoreOf, valueOf) => {
+const convert = (t, mode, roster, levelOf, scoreOf, values) => {
   const { lineup } = t;
   const people = [...lineup.court, lineup.liberoId].map((id) => roster.find((e) => e.id === id)).filter(Boolean);
   if (mode === MODE_TURN || lineup.mode === MODE_TURN || !PRESETS[lineup.mode]) {
-    const next = makeTeam(people, mode, false, levelOf, lineup, t.note, scoreOf, valueOf);
+    const next = makeTeam(people, mode, false, levelOf, lineup, t.note, scoreOf, values);
     const court = [...next.lineup.court];
     const out = mode === MODE_TURN ? [] : people.filter((e) => !court.includes(e.id) && e.id !== next.lineup.liberoId);
     out.forEach((e) => { const z = court.indexOf(null); if (z >= 0) court[z] = e.id; });
@@ -350,11 +372,11 @@ const convert = (t, mode, roster, levelOf, scoreOf, valueOf) => {
   const { court, slotRot } = switchMode({ ...lineup, roster: [] }, mode);
   return reseat({ ...t, lineup: { ...lineupFor(lineup, mode, court, lineup.liberoId), slotRot: slotRot || 0 } }, court, lineup.liberoId);
 };
-export const changeMode = (teams, i, mode, roster, levelOf, scoreOf, valueOf) => patchAt(teams, i, (t) => {
+export const changeMode = (teams, i, mode, roster, levelOf, scoreOf, values) => patchAt(teams, i, (t) => {
   if (t.lineup.mode === mode) return t;
   const first = { ...originOf(t) };
   delete first.from;
   if (first.lineup.mode === mode) return trim(first);
-  const next = convert(first, mode, roster, levelOf, scoreOf, valueOf);
+  const next = convert(first, mode, roster, levelOf, scoreOf, values);
   return first.lineup.mode ? { ...next, from: { lineup: first.lineup, shape: shapeOf(next.lineup) } } : next;
 });

@@ -10,7 +10,7 @@ export function TrendPanel({ sets, games, playerId = null, heading = "趨勢" })
   const [open, setOpen] = useState(null);
   const events = eventsOf(sets, games, only);
   const rows = playerId ? personTrend(playerId, events) : teamTrend(events);
-  const rots = playerId ? null : rotationTrend(events);
+  const rounds = playerId ? null : rotationTrend(events);
   return (
     <div role="group" aria-label={heading} style={card}>
       <div style={title}>{heading}</div>
@@ -28,11 +28,12 @@ export function TrendPanel({ sets, games, playerId = null, heading = "趨勢" })
           {open === r.key && <div style={{ ...hint, marginTop: 6 }}>{r.dots.length ? r.dots.map((d) => <div key={d.id}>{dayText(d.date)} {d.name}：{d.part}／{d.total} 球，{d.pct}%</div>) : "還沒有記到這一項。"}<div>最近和之前都要有 {ENOUGH} 球才比。</div></div>}
         </div>
       ))}
-      {rots && events.length > 0 && (
+      {rounds && events.length > 0 && (
         <div style={{ borderTop: `1px solid ${C.edge}`, marginTop: 10, paddingTop: 10 }}>
           <b style={{ fontSize: 15 }}>每一輪，得分減失分</b> <span style={hint}>最近 {RECENT} 次</span>
+          <div style={hint}>只算跟最後一局同一組先發、同一種陣形的 {rounds.sets} 局，共 {rounds.balls} 球。</div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 6, marginTop: 8 }}>
-            {rots.map((r, i) => <div key={i} style={{ background: C.paper, borderRadius: 8, padding: "6px 0", textAlign: "center" }}><div style={{ fontSize: 11, color: C.muted }}>第 {i + 1} 輪</div><b style={{ fontSize: 17, color: r.net < 0 ? C.red : C.ink }}>{r.net > 0 ? `+${r.net}` : r.net}</b><div style={{ fontSize: 10.5, color: C.muted }}>{r.won}：{r.lost}</div></div>)}
+            {rounds.rots.map((r, i) => <div key={i} style={{ background: C.paper, borderRadius: 8, padding: "6px 0", textAlign: "center" }}><div style={{ fontSize: 11, color: C.muted }}>第 {i + 1} 輪</div><b style={{ fontSize: 17, color: r.net < 0 ? C.red : C.ink }}>{r.net > 0 ? `+${r.net}` : r.net}</b><div style={{ fontSize: 10.5, color: C.muted }}>{r.won}：{r.lost}</div></div>)}
           </div>
         </div>
       )}

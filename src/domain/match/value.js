@@ -1,5 +1,6 @@
 import { groupOf, whoOf } from "./quick.js";
 import { courtAt, liberoSlot, playingAt, settersAt } from "./court.js";
+import { chanceOf } from "./chance.js";
 import { serveOf, receiveOf } from "./skill.js";
 import { FRONT } from "../../foundation/constants.js";
 
@@ -75,14 +76,15 @@ export const valuesOf = (roster, sets, workOf = noWork) => {
   const made = rows.map((r) => {
     const peers = rows.filter((x) => x.spot === r.spot);
     const mate = (part, total) => mean(peers, part, total);
-    const serve = rallyAfterServe(pull(r.ace, r.serves, KEEP.ace, team.ace), pull(r.err, r.serves, KEEP.err, team.err), pull(r.broke, r.landed, KEEP.brk, team.brk));
+    const [ace, err, brk] = [pull(r.ace, r.serves, KEEP.ace, team.ace), pull(r.err, r.serves, KEEP.err, team.err), pull(r.broke, r.landed, KEEP.brk, team.brk)];
+    const attack = pull(r.kill, r.front, KEEP.kill, mate("kill", "front")) - mate("kill", "front");
+    const gift = pull(r.gift, r.court, KEEP.gift, all("gift", "court")) - all("gift", "court");
+    const setting = pull(r.setWon, r.set, KEEP.set, all("setWon", "set")) - all("setWon", "set");
     const good = pull(r.good, r.rated, KEEP.good, mate("good", "rated"));
     const miss = pull(r.miss, r.takes, KEEP.miss, mate("miss", "takes"));
     return {
-      ...r, serve, receive: good * odds.neat + Math.max(0, 1 - good - miss) * odds.rough,
-      attack: pull(r.kill, r.front, KEEP.kill, mate("kill", "front")) - mate("kill", "front"),
-      gift: pull(r.gift, r.court, KEEP.gift, all("gift", "court")) - all("gift", "court"),
-      setting: pull(r.setWon, r.set, KEEP.set, all("setWon", "set")) - all("setWon", "set"),
+      ...r, serve: rallyAfterServe(ace, err, brk), receive: good * odds.neat + Math.max(0, 1 - good - miss) * odds.rough, attack, gift, setting,
+      rate: { ace, err, brk, good, miss, attack, gift, setting },
     };
   });
   const level = (key, total) => {
@@ -106,8 +108,10 @@ export const valuesOf = (roster, sets, workOf = noWork) => {
       unseen: fresh * UNKNOWN,
     };
   };
+  const blank = { ace: team.ace, err: team.err, brk: team.brk, good: 0, miss: 0, attack: 0, gift: 0, setting: 0 };
   return {
     partsOf,
+    chanceOf: (seats) => chanceOf(seats, (id) => (by[id] ? by[id].rate : blank), odds),
     valueOf: (id, pos) => Object.values(partsOf(id, pos)).reduce((n, v) => n + v, 0),
     seen: (id) => !!by[id] && by[id].court > 0,
   };

@@ -808,7 +808,7 @@ export default function RotationBoard() {
   const valuesNow = () => valuesOf(roster, ownSets(), (e, key) => tallyTrend(e, key).now);
   const servingNow = () => {
     const counted = ownSets();
-    return servingOf(roster, (id) => { const { ok, point } = serveOf(id, counted); return { total: ok.total, point: point.part, miss: ok.total - ok.part }; });
+    return servingOf(roster, (id) => { const { ok, point, good } = serveOf(id, counted); const quick = serveOf(id, counted.filter((x) => x.input === "quick")); return { total: ok.total, point: point.part, miss: ok.total - ok.part, broke: good.part - quick.point.part, landed: quick.ok.part - quick.point.part }; });
   };
   const missNow = () => { const counted = ownSets(); return (id) => receiveOf(id, counted).miss; };
   const applyPreset = (key) => { if (key !== teamMode) changeShape((t) => switchMode(t, key), null, "陣形"); };
@@ -1238,7 +1238,7 @@ export default function RotationBoard() {
       )}
 
       {/* ① 名單 */}
-      {team && tab === "lineup" && choosing && <ModePick onPick={(k) => patchTeam((t) => firstLineup(t, k, levels(), servingNow().scoreOf, valuesNow().valueOf))} />}
+      {team && tab === "lineup" && choosing && <ModePick onPick={(k) => patchTeam((t) => firstLineup(t, k, levels(), servingNow().scoreOf, valuesNow()))} />}
       {team && tab === "lineup" && !choosing && (
         <LineupPanel key={team.id} team={team} onTeam={patchTeam} onMode={applyPreset} onSheet={() => setTab("sheet")} news={newsText(team)} onNews={() => openNews("lineup")} onMore={() => setTab("setup")} onPlayers={() => goMain("players")}
           onBack={openGame || viewRole === "member" ? () => { setTrying(false); setTab("match"); } : null} />

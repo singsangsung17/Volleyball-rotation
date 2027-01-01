@@ -109,6 +109,13 @@ describe("系統先排一版", () => {
     expect(t.scoreOf("f")).toBeGreaterThan(t.scoreOf("e"));
     expect([t.sayOf("d"), t.sayOf("f")]).toEqual(["最近 3 次練習發 20 球，進 18 球", null]);
   });
+  it("發球分數加上破壞一傳，得分和失誤還是比較重", () => {
+    const game = { a: { total: 40, point: 8, miss: 4, broke: 20, landed: 28 }, b: { total: 40, point: 8, miss: 4, broke: 2, landed: 28 }, c: { total: 40, point: 16, miss: 4, broke: 2, landed: 20 } };
+    const s = servingOf(["a", "b", "c"].map((id) => mk(id, "大砲")), (id) => game[id]);
+    expect(s.scoreOf("a")).toBeGreaterThan(s.scoreOf("b"));
+    expect(s.scoreOf("c")).toBeGreaterThan(s.scoreOf("a"));
+    expect(s.sayOf("a")).toBe("比賽發 40 球，得 8 分、破壞一傳 20 球、失誤 4 球");
+  });
   it("一傳只提醒不換陣形；不到 30 球不說話", () => {
     const plan = planOn(practiceOf({}), quick, D, { mode: LEFT });
     const [t] = go(quick, "game", () => 0, { court: [], mode: LEFT });

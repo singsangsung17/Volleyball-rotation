@@ -6,6 +6,7 @@ import { arrange, changeMode, firstLineup } from "../domain/practice/arrange.js"
 import { practiceOf } from "../domain/practice/practice.js";
 import { publish } from "../domain/practice/squads.js";
 import { reasonOf } from "../domain/practice/reason.js";
+import { chanceOf, winSet } from "../domain/match/chance.js";
 import { valuesOf } from "../domain/match/value.js";
 import { tallyTrend } from "../domain/practice/tally.js";
 
@@ -22,7 +23,7 @@ const fixed = (table, unseen = []) => {
   const partsOf = (id) => ({ serve: 0, receive: 0, attack: table[id] || 0, gift: 0, setting: 0, unseen: 0 });
   return { partsOf, valueOf: (id) => table[id] || 0, seen: (id) => !unseen.includes(id) };
 };
-const go = (people, values, lineup = { court: [], mode: LEFT }, goal = "game") => arrange(practiceOf({}), people, D, lineup, goal, () => 0, () => 0, values.valueOf);
+const go = (people, values, lineup = { court: [], mode: LEFT }, goal = "game") => arrange(practiceOf({}), people, D, lineup, goal, () => 0, () => 0, values);
 const hitters = (t) => t.lineup.court.filter((id) => t.lineup.who[id].role === "大砲").sort();
 afterEach(cleanup);
 
@@ -66,6 +67,34 @@ describe("每局幾分", () => {
   });
 });
 
+describe("站位全部算一次", () => {
+  const blank = { ace: 0.1, err: 0.1, brk: 0.3, good: 0.5, miss: 0.1, attack: 0, gift: 0, setting: 0 };
+  const odds = { broke: 0.55, plain: 0.4, neat: 0.6, rough: 0.5 };
+  const rates = { x1: { attack: 0.2 }, m1: { attack: 0.15 }, s1: { setting: 0.1 }, x2: { ace: 0.3 } };
+  const scored = (who, seen = []) => ({ ...fixed({}), chanceOf: (t) => { const won = chanceOf(t, (id) => ({ ...blank, ...who[id] }), odds); seen.push([t.court.join(), won]); return won; } });
+  const score = (id) => (id === "x2" ? 1 : 0);
+  const plan = (mode, people, values) => arrange(practiceOf({}), people, D, { court: [], mode }, "game", () => 0, score, values)[0].lineup;
+  it("選勝率最高的站法，同位置還是對角，最會發球的先發", () => {
+    [LEFT, "單舉"].forEach((mode) => {
+      const people = mode === "單舉" ? [...roster, mk("o1", "副攻")] : roster;
+      const seen = [];
+      const t = plan(mode, people, scored(rates, seen));
+      const chances = new Map(seen);
+      expect(chances.size).toBe(4);
+      expect(new Set(seen.map(([, won]) => won.toFixed(6))).size).toBeGreaterThan(1);
+      expect(chances.get(t.court.join())).toBeCloseTo(Math.max(...chances.values()));
+      expect(t.court[0]).toBe("x2");
+      expect(t.who[t.court[3]].role).toBe("大砲");
+    });
+  });
+  it("大家都一樣強就兩邊一樣，發球和接發都比較強就會贏比較多", () => {
+    const even = winSet(Array.from({ length: 6 }, () => ({ serve: 0.5, receive: 0.5 })));
+    expect(even.serveFirst).toBeCloseTo(0.5);
+    expect(even.receiveFirst).toBeCloseTo(0.5);
+    expect(winSet(Array.from({ length: 6 }, () => ({ serve: 0.45, receive: 0.65 }))).serveFirst).toBeGreaterThan(0.6);
+  });
+});
+
 describe("練比賽照每局幾分選人", () => {
   it("差 0.3 分以上選分數高的；差不到就照志願", () => {
     const people = roster.map((e) => (e.id === "x3" ? { ...e, wish1: "攔中", wish2: "大砲", able: { 大砲: 2 } } : { ...e, able: { [e.wish1]: 2 } }));
@@ -81,12 +110,12 @@ describe("練比賽照每局幾分選人", () => {
     const all = Array.from({ length: 8 }, (_, i) => mk(`p${i}`, "大砲"));
     const [t] = go(all, fixed({ p6: 1, p7: 1 }), { court: [] });
     expect([t.lineup.mode, t.ids.length, t.ids.includes("p6"), t.ids.includes("p7")]).toEqual(["輪舉", 6, true, true]);
-    const first = firstLineup({ roster, court: [], tweaks: {} }, LEFT, () => 0, () => 0, fixed({ x3: 1, x2: 0.5 }).valueOf);
+    const first = firstLineup({ roster, court: [], tweaks: {} }, LEFT, () => 0, () => 0, fixed({ x3: 1, x2: 0.5 }));
     expect([first.court.includes("x3"), first.court.includes("x1")]).toEqual([true, false]);
   });
   it("換陣形再換回來，人和位置都一樣", () => {
-    const v = fixed({ x3: 1, x2: 0.5 }).valueOf;
-    const start = go(roster, { valueOf: v });
+    const v = fixed({ x3: 1, x2: 0.5 });
+    const start = go(roster, v);
     const back = ["輪舉", LEFT].reduce((ts, m) => changeMode(ts, 0, m, roster, () => 0, () => 0, v), start);
     expect(back[0]).toEqual(start[0]);
   });
