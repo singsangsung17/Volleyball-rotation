@@ -170,6 +170,7 @@ function Lives({ list, free, busy, onGrab }) {
 export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreate, onPatch, onRemove, onStart, onResume, onLineup, onRemoveSet, onWho, onStar, onImport, onReopen, onNames, canReopen, onAlign, sign = () => null, may = () => true, lives = [], hand = null, busy = false, onGrab, onTakeBack, role = "captain", myId = null, onPractice }) {
   const [trend, setTrend] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [more, setMore] = useState(false);
   const [importing, setImporting] = useState(false);
   const [told, setTold] = useState(null);
   const [editing, setEditing] = useState(false);
@@ -184,7 +185,7 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
     <div role="status" className="flex items-center gap-2 flex-wrap" style={{ ...card, borderColor: C.ink }}>
       <div style={{ flex: 1, minWidth: 180, fontWeight: 700 }}>
         「{hand.name}」第 {hand.setNo} 局交出去了，等別人接。
-        <div style={hint}>請接的人打開「③ 比賽」，按「我接著記」。</div>
+        <div style={hint}>請接的人打開「比賽」，按「我接著記」。</div>
       </div>
       <button disabled={busy || !!match} onClick={onTakeBack} style={{ ...btn, opacity: busy || match ? 0.4 : 1 }}>拿回來自己記</button>
     </div>
@@ -284,11 +285,12 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
           </div>
           {!creating && !importing && (
             <div className="flex gap-1 flex-wrap" style={{ justifyContent: "flex-end" }}>
-              <button onClick={() => { setImporting(true); setTold(null); }} style={btn}>匯入播放清單</button>
               <button onClick={() => { setCreating(true); setTold(null); }} style={primary}>＋ 新增比賽</button>
+              {role !== "member" && <button onClick={() => setMore(!more)} aria-label="比賽的更多功能" aria-expanded={more} style={{ ...btn, fontWeight: 800 }}>⋯</button>}
             </div>
           )}
         </div>
+        {more && !creating && !importing && role !== "member" && <button onClick={() => { setMore(false); setImporting(true); setTold(null); }} style={{ ...btn, width: "100%", minHeight: 46, marginTop: 10 }}>匯入播放清單</button>}
         {creating && (
           <div style={{ marginTop: 14 }}>
             <GameForm submitLabel="建立比賽" onCancel={() => setCreating(false)}

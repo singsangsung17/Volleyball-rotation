@@ -6,6 +6,7 @@ const putDay = (practice, date, day) => ({ ...practice, days: { ...practice.days
 
 const freeName = (i) => `第 ${i + 1} 隊`;
 export const lastDay = (practice, date) => Object.keys(practice.days).filter((d) => d < date && practice.days[d].teams && practice.days[d].teams.length).sort().pop() || null;
+export const nextSquadDay = (practice, from) => Object.keys(practice.days).filter((d) => d >= from && /^\d/.test(d) && practice.days[d].teams && practice.days[d].teams.length).sort()[0] || null;
 
 export const setCount = (practice, date, n, lineup) => {
   const day = dayOf(practice, date);

@@ -32,7 +32,7 @@ const fillCourt = async () => {
 const startSet = async () => {
   await makeTeam();
   await fillCourt();
-  press("③ 比賽");
+  press("比賽");
   press("＋ 新增比賽");
   fill(/比賽名稱/, "系際盃");
   press("建立比賽");
@@ -88,8 +88,7 @@ describe("球員資料", () => {
 
   it("編輯和刪除，刪除要按兩次", async () => {
     await makeTeam();
-    press(/^換人/);
-    press("庚");
+    press("看庚");
     press("改 庚 的名字和資料");
     fireEvent.change(screen.getAllByLabelText(/^名字/)[1], { target: { value: "壬" } });
     press("存起來");
@@ -105,7 +104,7 @@ describe("看人、看項目、看位置", () => {
   const edit = (name, wish1) => {
     person(name);
     press(`改 ${name} 的名字和資料`);
-    fireEvent.change(screen.getAllByLabelText("第一志願")[1], { target: { value: wish1 } });
+    fireEvent.change(screen.getAllByLabelText("第一志願").at(-1), { target: { value: wish1 } });
     press("存起來");
   };
   const rowNames = () => screen.getAllByRole("button", { name: /^看 / }).map((b) => b.getAttribute("aria-label").slice(2));
@@ -123,7 +122,7 @@ describe("看人、看項目、看位置", () => {
     }
     press("結束並存檔");
     press("還沒打完，確定結束");
-    press("① 球員");
+    press("球員"); press("看甲");
     ["甲", "乙", "丙", "丁"].forEach((n) => edit(n, "自由"));
     press("看項目");
     const items = [...screen.getByRole("group", { name: "選一個項目" }).children].map((x) => x.textContent);
@@ -148,7 +147,7 @@ describe("看人、看項目、看位置", () => {
     press("沒破壞");
     press("結束並存檔");
     press("還沒打完，確定結束");
-    press("① 球員");
+    press("球員"); press("看甲");
     expect(screen.queryByText(/在場上 \d 號位/)).toBe(null);
     press("改 甲 的名字和資料");
     const last = (label, value) => fireEvent.change(screen.getAllByLabelText(label).pop(), { target: { value } });
@@ -177,7 +176,7 @@ describe("看人、看項目、看位置", () => {
     press("乙");
     press("結束並存檔");
     press("還沒打完，確定結束");
-    press("① 球員");
+    press("球員"); press("看甲");
     const cells = () => [...screen.getByRole("table").querySelectorAll("tbody td")].slice(1).map((x) => x.textContent);
     expect(cells()).toEqual(["1", "2", "1", "1", "0"]);
     expect(screen.getByText(/系際盃/)).toBeTruthy();
@@ -219,24 +218,24 @@ describe("看人、看項目、看位置", () => {
   it("名字列平常收起來，顯示第幾位，防守範圍存得起來也畫在防守圖上", async () => {
     await makeTeam();
     await fillCourt();
-    press("② 陣容");
+    press("陣容");
     press("4-2 兩邊");
-    press("① 球員");
+    press("球員"); press("看甲");
     expect(screen.queryByRole("group", { name: "選一個人" })).toBe(null);
     expect(screen.queryByText(/你覺得/)).toBe(null);
     expect(screen.getByText("1/7")).toBeTruthy();
     press("下一位");
     expect(screen.getByText("2/7")).toBeTruthy();
     press("兩步");
-    press("④ 全圖");
+    press("陣容"); press("六輪全圖");
     expect(document.querySelectorAll("circle.reach").length).toBeGreaterThan(0);
     expect(document.querySelector("circle.reach").getAttribute("r")).toBe("22");
     await flush(900);
     expect(saved().teams.find((x) => x.name === "新隊").roster[1].steps).toBe(2);
-    press("① 球員");
+    press("球員"); press("看甲");
     press("下一位");
     press("三步");
-    press("④ 全圖");
+    press("陣容"); press("六輪全圖");
     expect([...document.querySelectorAll("circle.reach")].map((x) => x.getAttribute("r"))).toContain("27");
   });
 });
@@ -244,37 +243,37 @@ describe("看人、看項目、看位置", () => {
 describe("排陣容", () => {
   it("自由球員也畫防守範圍：沒設定先畫兩步，設定了照本人的", async () => {
     await makeTeam();
-    press("② 陣容");
+    press("陣容");
     await fillCourt();
-    press("② 陣容");
+    press("陣容");
     press("4-2 兩邊");
     expect(screen.queryByText(/產生輪轉/)).toBe(null);
     fireEvent.pointerDown(document.querySelectorAll('button[style*="absolute"]')[0]);
     fireEvent.pointerUp(document.querySelectorAll('button[style*="absolute"]')[0]);
     press("替自由 L");
     const radii = () => [...new Set([...document.querySelectorAll("circle.reach")].map((x) => x.getAttribute("r")))];
-    press("④ 全圖");
+    press("陣容"); press("六輪全圖");
     expect(radii()).toEqual(["22"]);
-    press("② 陣容");
+    press("陣容");
     const box = screen.getAllByRole("combobox").find((x) => x.textContent.includes("未指定"));
     fireEvent.change(box, { target: { value: box.options[1].value } });
-    press("① 球員");
+    press("球員"); press("看甲");
     press(/^換人/);
     press("庚");
     press("三步");
-    press("④ 全圖");
+    press("陣容"); press("六輪全圖");
     expect(radii()).toEqual(["27"]);
   });
 
   it("沒選陣形會提醒，選了就不提醒；自由球員和場上的人不會重複", async () => {
     await makeTeam();
-    press("② 陣容");
+    press("陣容");
     expect(screen.getByRole("note").textContent).toContain("先選陣形，再排人");
     press("4-2 兩邊");
     expect(screen.queryByRole("note")).toBe(null);
     await flush(900);
     await fillCourt();
-    press("② 陣容");
+    press("陣容");
     const box = screen.getAllByRole("combobox").find((x) => x.textContent.includes("未指定"));
     expect([...box.options].map((o) => o.textContent)).toEqual(["未指定（圖上顯示 L）", "庚"]);
     fireEvent.change(box, { target: { value: box.options[1].value } });
@@ -292,7 +291,7 @@ describe("排陣容", () => {
 
   it("排上場的人不再出現在下面", async () => {
     await makeTeam();
-    press("② 陣容");
+    press("陣容");
     tapZone(1);
     expect(listed()).toEqual(NAMES);
     press("甲");
@@ -305,7 +304,7 @@ describe("排陣容", () => {
     await makeTeam();
     fill("一次貼多個名字", Array.from({ length: 5 }, (_, i) => `新${i + 1}`).join(" "));
     press("一次新增");
-    press("② 陣容");
+    press("陣容");
     tapZone(1);
     expect(screen.queryByRole("button", { name: "新4" })).toBe(null);
     expect(screen.getByText(/還有 2 人沒顯示/)).toBeTruthy();
@@ -320,7 +319,7 @@ describe("排陣容", () => {
 describe("開比賽", () => {
   it("沒填比賽名稱不能建立，陣容沒排滿不能開始", async () => {
     await makeTeam();
-    press("③ 比賽");
+    press("比賽");
     press("＋ 新增比賽");
     press("建立比賽");
     expect(screen.getByRole("alert").textContent).toBe("請填比賽名稱");
@@ -399,7 +398,7 @@ describe("現場記分", () => {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(d));
     cleanup();
     await openApp();
-    press("③ 比賽");
+    press("比賽");
     press("＋ 新增比賽");
     fill(/比賽名稱/, "系際盃");
     press("建立比賽");

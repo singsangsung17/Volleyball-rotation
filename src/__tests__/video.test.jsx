@@ -38,9 +38,9 @@ const start = async (video, how = "按兩下") => {
   render(<RotationBoard />);
   await flush();
   if (screen.queryByRole("button", { name: "進入" })) press("進入");
-  press("② 陣容");
+  press("陣容");
   press("4-2 兩邊");
-  press("③ 比賽");
+  press("比賽");
   press("＋ 新增比賽");
   fireEvent.change(screen.getByLabelText(/比賽名稱/), { target: { value: "系際盃" } });
   fireEvent.change(screen.getByLabelText("影片連結"), { target: { value: video } });
@@ -142,7 +142,7 @@ describe("影片連結", () => {
     render(<RotationBoard />);
     await flush();
     press("進入");
-    press("① 球員");
+    press("球員"); fireEvent.click(screen.getAllByRole("button", { name: /^看.*/ }).find((b) => b.textContent.includes("›")));
     fireEvent.change(screen.getByLabelText("一句話"), { target: { value: "發球變穩了" } });
     await flush(900);
     expect(saved().teams[0].roster[0].note).toBe("發球變穩了");

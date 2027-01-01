@@ -34,7 +34,7 @@ const stored = () => JSON.parse(window.localStorage.getItem(KEY));
 const open = async (data) => {
   window.localStorage.setItem(KEY, JSON.stringify(data || save()));
   render(<App />);
-  await screen.findByText("切換隊伍");
+  await screen.findByRole("navigation");
 };
 beforeEach(() => { window.localStorage.clear(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(2027, 0, 1, 12)); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -42,7 +42,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 describe("9 個 bug", () => {
   it("1. 打開舊的一局又不改了，原本的紀錄還在；改完存檔只有一份", async () => {
     await open();
-    press("③ 比賽");
+    press("比賽");
     press(/系際盃/);
     press("打開第 1 局來改");
     press("不改了");
@@ -59,17 +59,17 @@ describe("9 個 bug", () => {
     press("練習");
     press("看大家看到的樣子");
     press("看第 1 隊怎麼站");
-    press("切換隊伍");
+    press("更多"); press("切換隊伍");
     expect(screen.getByText("選擇隊伍")).toBeTruthy();
   });
   it("3. 排過練習的陣容再建新隊，新隊的陣容存得進去", async () => {
     await open();
     press("練習");
     press("第 1 隊的陣容和提醒");
-    press("切換隊伍");
+    press("更多"); press("切換隊伍");
     fireEvent.change(screen.getByPlaceholderText("隊伍名稱"), { target: { value: "新隊" } });
     press("＋ 建立隊伍");
-    press("② 陣容");
+    press("陣容");
     press(/^4-2 舉中砲$/);
     await waitFor(() => expect(stored().teams[1].mode).toBe("中砲(雙)"), { timeout: 3000 });
   });
@@ -77,14 +77,14 @@ describe("9 個 bug", () => {
     await open();
     press("練習");
     press("第 1 隊的陣容和提醒");
-    press("③ 比賽");
+    press("比賽");
     press(/系際盃/);
     expect(screen.getByText("記第 2 局")).toBeTruthy();
     expect(within(screen.getByLabelText("場上六個人")).queryByText("庚")).toBe(null);
   });
   it("5. 兩隊各記一份，寫得出是哪一隊，不說是重複", async () => {
     await open();
-    press("③ 比賽");
+    press("比賽");
     press(/兩隊/);
     expect(screen.getByText("第 1 隊・第 1 局")).toBeTruthy();
     expect(screen.getByText("第 2 隊・第 1 局")).toBeTruthy();

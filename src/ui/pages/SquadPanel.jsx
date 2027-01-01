@@ -5,18 +5,29 @@ import { btn, primary, card, field, title, hint, pick } from "../theme.js";
 
 const chip = { ...btn, minHeight: 42, fontSize: 15, fontWeight: 700 };
 
-export function SquadPanel({ practice, roster, date, lineup, manage, onPractice, onLineup }) {
-  const [open, setOpen] = useState(null);
+export function PublishCard({ practice, roster, date, onPractice }) {
   const [copied, setCopied] = useState(null);
-  const { teams, record } = squadsOn(practice, roster, date);
-  const nameOf = (id) => (roster.find((e) => e.id === id) || {}).name || "？";
   const state = pubState(practice, roster, date);
   const pub = practice.pubs[date];
-  const change = (fn) => { setCopied(null); onPractice(fn); };
   const copy = async () => {
     const text = pubText(pub, date, roster);
     try { await navigator.clipboard.writeText(text); setCopied("ok"); } catch { setCopied(text); }
   };
+  return (
+    <div style={card}>
+      <div style={hint}>{state === "none" ? "還沒發布，大家只看到「還在排」。" : state === "same" ? "已經發布，大家看得到。" : "發布以後又改過，大家看到的還是舊的。"}</div>
+      <button disabled={state === "same"} onClick={() => { setCopied(null); onPractice((p) => publish(p, roster, date)); }} style={{ ...primary, width: "100%", minHeight: 50, fontSize: 16, marginTop: 8, opacity: state === "same" ? 0.4 : 1 }}>{state === "none" ? "發布給大家看" : state === "same" ? "✓ 發布好了" : "再發布一次"}</button>
+      {pub && <button onClick={copy} style={{ ...btn, width: "100%", minHeight: 44, marginTop: 8 }}>{copied === "ok" ? "✓ 複製好了" : "複製文字貼到群組"}</button>}
+      {copied && copied !== "ok" && <textarea readOnly rows={5} value={copied} aria-label="發布的文字" style={{ ...field, marginTop: 8 }} />}
+    </div>
+  );
+}
+
+export function SquadPanel({ practice, roster, date, lineup, manage, onPractice, onLineup }) {
+  const [open, setOpen] = useState(null);
+  const { teams, record } = squadsOn(practice, roster, date);
+  const nameOf = (id) => (roster.find((e) => e.id === id) || {}).name || "？";
+  const change = onPractice;
   const nameChip = (id, key) => <button key={key + id} disabled={!manage} aria-pressed={open === id} onClick={() => setOpen(open === id ? null : id)} style={{ ...chip, ...(open === id ? pick(true) : {}) }}>{nameOf(id)}</button>;
   const mover = open && roster.some((e) => e.id === open) && (
     <div role="group" aria-label={`${nameOf(open)}在哪一隊`} style={{ background: C.paper, borderRadius: 10, padding: 10, marginTop: 8 }}>
@@ -66,14 +77,7 @@ export function SquadPanel({ practice, roster, date, lineup, manage, onPractice,
           {inTeam < 0 && mover}
         </div>
       )}
-      {manage && teams.length > 0 && (
-        <div style={card}>
-          <div style={hint}>{state === "none" ? "還沒發布，大家只看到「還在排」。" : state === "same" ? "已經發布，大家看得到。" : "發布以後又改過，大家看到的還是舊的。"}</div>
-          <button disabled={state === "same"} onClick={() => change((p) => publish(p, roster, date))} style={{ ...primary, width: "100%", minHeight: 50, fontSize: 16, marginTop: 8, opacity: state === "same" ? 0.4 : 1 }}>{state === "none" ? "發布給大家看" : state === "same" ? "✓ 發布好了" : "再發布一次"}</button>
-          {pub && <button onClick={copy} style={{ ...btn, width: "100%", minHeight: 44, marginTop: 8 }}>{copied === "ok" ? "✓ 複製好了" : "複製文字貼到群組"}</button>}
-          {copied && copied !== "ok" && <textarea readOnly rows={5} value={copied} aria-label="發布的文字" style={{ ...field, marginTop: 8 }} />}
-        </div>
-      )}
+      {manage && teams.length > 0 && <PublishCard practice={practice} roster={roster} date={date} onPractice={onPractice} />}
     </>
   );
 }

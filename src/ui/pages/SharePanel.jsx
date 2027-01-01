@@ -3,7 +3,7 @@ import { C } from "../../foundation/constants.js";
 import { share } from "../../data/share.js";
 import { btn, primary, field, title, hint } from "../theme.js";
 import { Field } from "../components/Field.jsx";
-import { ROLE_NAME, roleText, isTrial, linkOf } from "../invite.js";
+import { roleText, isTrial, linkOf } from "../invite.js";
 import { AllLinks } from "./AllLinks.jsx";
 
 const box = { marginTop: 16, paddingTop: 14, borderTop: `1px solid ${C.edge}` };

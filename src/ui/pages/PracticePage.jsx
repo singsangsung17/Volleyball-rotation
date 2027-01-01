@@ -81,7 +81,7 @@ function MyLeave({ practice, dates, playerId, onLeave }) {
   );
 }
 
-export function PracticePage({ team, games, me, start = null, lineup, onPractice, onGames, onLineup, onOpen }) {
+export function PracticePage({ team, games, me, start = null, lineup, onPractice, onGames, onLineup, onOpen, own = false, onFormal }) {
   const [today] = useState(() => dateOf());
   const [planning, setPlanning] = useState(false);
   const [peek, setPeek] = useState(false);
@@ -97,10 +97,20 @@ export function PracticePage({ team, games, me, start = null, lineup, onPractice
   const onLeave = (id, d, away) => onPractice((p) => setLeave(p, id, d, away ? { ...by, own: !!me && me.playerId === id } : null));
   const top = <Countdown plan={plan} game={game} today={today} manage={manage} onGames={onGames} />;
   if (planning && manage) return <div style={{ display: "grid", gap: 12 }}>{top}<PlanEditor plan={plan} today={today} dates={dates} onPlan={(next) => onPractice((p) => ({ ...p, plan: next }))} onClose={() => setPlanning(false)} /></div>;
+  const formal = onFormal && (
+    <div style={card}>
+      <div style={title}>{own ? "你試排的陣容" : "平常的陣容"}</div>
+      <div className="flex gap-2" style={{ marginTop: 10 }}>
+        <button onClick={() => onFormal("flow")} style={{ ...btn, flex: 1, minHeight: 46 }}>一球一球走</button>
+        <button onClick={() => onFormal("sheet")} style={{ ...btn, flex: 1, minHeight: 46 }}>六輪全圖和試排</button>
+      </div>
+    </div>
+  );
   if (!date) {
     return (
       <div style={{ display: "grid", gap: 12 }}>{top}
         <div style={card}><b>還沒有排練習日</b>{manage ? <button onClick={() => setPlanning(true)} style={{ ...primary, display: "block", marginTop: 10, minHeight: 46 }}>排練習日</button> : <div style={hint}>管理員排好以後，會出現在這裡。</div>}</div>
+        {!manage && formal}
       </div>
     );
   }
@@ -110,8 +120,8 @@ export function PracticePage({ team, games, me, start = null, lineup, onPractice
     </select>
   );
   const pubbed = (id) => <PubPanel pub={practice.pubs[date]} roster={team.roster} playerId={id} onOpen={(i, k) => onOpen(date, i, k)} />;
-  if (peek) return <div style={{ display: "grid", gap: 12 }}><button onClick={() => setPeek(false)} style={{ ...btn, minHeight: 44 }}>← 回到管理</button>{top}{picker}{pubbed(me && me.playerId)}</div>;
-  if (me && me.role === "member") return <div style={{ display: "grid", gap: 12 }}>{top}{picker}{pubbed(me.playerId)}<MyLeave practice={practice} dates={dates} playerId={me.playerId} onLeave={onLeave} /></div>;
+  if (peek) return <div style={{ display: "grid", gap: 12 }}><button onClick={() => setPeek(false)} style={{ ...btn, minHeight: 44 }}>← 回到管理</button>{top}{picker}{pubbed(me && me.playerId)}{formal}</div>;
+  if (me && me.role === "member") return <div style={{ display: "grid", gap: 12 }}>{top}{picker}{pubbed(me.playerId)}{formal}<MyLeave practice={practice} dates={dates} playerId={me.playerId} onLeave={onLeave} /></div>;
   const away = awayOn(practice, people, date);
   const later = dates.map((d) => [d, awayOn(practice, people, d).length]).filter(([d, n]) => d !== date && n);
   return (
