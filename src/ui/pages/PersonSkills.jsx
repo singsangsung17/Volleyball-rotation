@@ -40,7 +40,7 @@ function Lines({ label, list, nameOf, tail }) {
 
 export function PersonSkills({ e, roster, sets, levelOf, alone = false, onPatch, onItem }) {
   const nameOf = (id) => (roster.find((x) => x.id === id) || {}).name || "已刪除的球員";
-  const level = (k) => (!onItem ? <Level v={levelOf(e.id, k)} /> : (
+  const level = (k) => (alone ? null : !onItem ? <Level v={levelOf(e.id, k)} /> : (
     <button onClick={() => onItem(k)} aria-label={`看${abilityOf(k).name}排名`} style={{ ...btn, border: "none", background: "none", padding: 0 }}>
       <Level v={levelOf(e.id, k)} />
     </button>
@@ -74,10 +74,10 @@ export function PersonSkills({ e, roster, sets, levelOf, alone = false, onPatch,
     ),
     iq: <div style={hint}>還沒有算法，先當作不確定。</div>,
     std: steady.length === 0 ? <div style={hint}>還沒有比賽記錄。</div> : (
-      <ol aria-label="比賽穩定度排名" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+      <ol aria-label={alone ? "比賽穩定度" : "比賽穩定度排名"} style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {steady.map((x) => (
           <li key={x.id} className="flex items-center gap-2" style={{ padding: "6px 8px", borderRadius: 8, fontSize: 14, background: x.id === e.id ? C.edge : "none" }}>
-            <span style={{ width: 24, color: C.muted }}>{x.rank}</span>
+            {!alone && <span style={{ width: 24, color: C.muted }}>{x.rank}</span>}
             <b style={{ flex: 1 }}>{nameOf(x.id)}</b>
             <span>能改 {x.gift} 顆<span style={{ color: C.muted }}>・{x.sets} 局</span></span>
           </li>
@@ -90,7 +90,7 @@ export function PersonSkills({ e, roster, sets, levelOf, alone = false, onPatch,
       {ORDER.map((k) => (["iq", "std"].includes(k) ? (
         <details key={k} style={{ borderTop: `1px solid ${C.edge}`, padding: "12px 0" }}>
           <summary style={{ ...title, fontSize: 15, cursor: "pointer" }}>{abilityOf(k).name}</summary>
-          <div style={{ margin: "10px 0" }}>{level(k)}</div>
+          {!alone && <div style={{ margin: "10px 0" }}>{level(k)}</div>}
           {body[k]}
         </details>
       ) : (
@@ -101,14 +101,14 @@ export function PersonSkills({ e, roster, sets, levelOf, alone = false, onPatch,
           {body[k]}
         </section>
       )))}
-      <div className="flex gap-1 flex-wrap" style={{ borderTop: `1px solid ${C.edge}`, paddingTop: 12 }}>
+      {!alone && <div className="flex gap-1 flex-wrap" style={{ borderTop: `1px solid ${C.edge}`, paddingTop: 12 }}>
         {ABILITIES.filter((a) => !ORDER.includes(a.k)).map((a) => (
           <button key={a.k} disabled={!onItem} onClick={() => onItem(a.k)} aria-label={`看${a.name}排名`} className="flex items-center gap-1"
             style={{ ...btn, padding: "4px 5px 4px 10px" }}>
             {a.name}<Level v={levelOf(e.id, a.k)} />
           </button>
         ))}
-      </div>
+      </div>}
     </div>
   );
 }

@@ -195,7 +195,7 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
     const list = setsOf(sets, game.id);
     const score = gameScore(sets, game.id);
     const counted = countedSets(list);
-    const twin = (x) => list.filter((y) => y.setNo && y.setNo === x.setNo).length > 1;
+    const twin = (x) => list.filter((y) => y.setNo && y.setNo === x.setNo && (y.squad || 0) === (x.squad || 0)).length > 1;
     return (
       <div style={{ display: "grid", gap: 12 }}>
         <div style={card}>
@@ -220,7 +220,7 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
           )}
           {list.map((x) => (
             <div key={x._i} className="flex items-center gap-2 flex-wrap" style={{ borderTop: `1px solid ${C.edge}`, marginTop: 10, paddingTop: 10 }}>
-              <span style={{ fontWeight: 800 }}>第 {x.setNo} 局</span>
+              <span style={{ fontWeight: 800 }}>{x.squad ? `第 ${x.squad} 隊・` : ""}第 {x.setNo} 局</span>
               <span style={{ fontSize: 17, fontWeight: 800, color: x.us > x.them ? C.green : x.us < x.them ? C.red : C.ink }}>{x.us}：{x.them}</span>
               <span style={{ ...hint, flex: 1, minWidth: 90 }}>
                 {x.rallies.length} 球{x.input === "draw" ? "・用畫的" : ""}
@@ -249,9 +249,9 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
             {isLive && <button onClick={onResume} style={primary}>繼續記</button>}
           </div>
         ) : <StartSet key={`${game.id}-${list.length}`} game={game} sets={sets} team={team} onStart={onStart} onLineup={onLineup} />}
-        <ResultPanel seeOnly={role === "member" ? myId || "none" : null} sets={list} tagOf={(x) => { const s = twin(x) && sign("set", setId(x)); return s ? `（${s.by}）` : ""; }} onWho={onWho} onStar={onStar}
+        <ResultPanel seeOnly={role === "member" ? myId || "none" : null} sets={list} tagOf={(x) => { const s = twin(x) && sign("set", setId(x)); return `${x.squad ? `・第 ${x.squad} 隊` : ""}${s ? `（${s.by}）` : ""}`; }} onWho={onWho} onStar={onStar}
           videoOf={(x) => videoFor(game, x.setNo) || x.video || ""} onAlign={onAlign} mayAlign={(x) => may("set", setId(x))} />
-        {list.length > 0 && <ReviewPanel gameId={game.id} sets={list} practice={practiceOf(team)} role={role} onPractice={onPractice} />}
+        {list.length > 0 && <ReviewPanel gameId={game.id} date={game.date} sets={list} practice={practiceOf(team)} role={role} onPractice={onPractice} />}
       </div>
     );
   }

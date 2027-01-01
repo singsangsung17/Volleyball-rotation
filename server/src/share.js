@@ -1,6 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { SHARE_TABLES } from "./shareSchema.js";
-import { ROLES, KEPT, canSee, canWrite, cleanBody, isChange, sameBody } from "./shareRules.js";
+import { ROLES, KEPT, canSee, canWrite, cleanBody, isChange, onlyStars, sameBody } from "./shareRules.js";
 
 export const CODE_MIN = 16;
 const PAGE_ROWS = 200;
@@ -203,7 +203,8 @@ export class ShareService {
     const rejected = [];
     for (const c of changes) {
       const [[old]] = await cx.query("SELECT * FROM shared_item WHERE team_id = ? AND kind = ? AND item_id = ?", [me.teamId, c.kind, c.id]);
-      if (!canWrite(me, c, old && old.author_id)) { rejected.push(c); continue; }
+      const starred = !!old && onlyStars(c.kind, parse(old.body), c.body);
+      if (!starred && !canWrite(me, c, old && old.author_id)) { rejected.push(c); continue; }
       const body = c.body === null ? null : cleanBody(c.kind, c.body);
       if (old ? sameBody(parse(old.body), body) : body === null) continue;
       seq += 1;
@@ -214,7 +215,7 @@ export class ShareService {
         });
       }
       if (old) {
-        await cx.query("UPDATE shared_item SET body = ?, seq = ?, editor_id = ?, updated_at = ? WHERE team_id = ? AND kind = ? AND item_id = ?", [value, seq, me.id, now, me.teamId, c.kind, c.id]);
+        await cx.query("UPDATE shared_item SET body = ?, seq = ?, editor_id = ?, updated_at = ? WHERE team_id = ? AND kind = ? AND item_id = ?", [value, seq, starred ? old.editor_id : me.id, starred ? old.updated_at : now, me.teamId, c.kind, c.id]);
       } else {
         await cx.query("INSERT INTO shared_item SET ?", {
           team_id: me.teamId, kind: c.kind, item_id: c.id, body: value, seq, author_id: me.id, editor_id: me.id, updated_at: now,

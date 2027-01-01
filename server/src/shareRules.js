@@ -19,6 +19,10 @@ export const canWrite = (me, item, authorId) => {
   return KEPT.includes(item.kind) && (!authorId || authorId === me.id);
 };
 
+const bare = (x) => ({ ...x, rallies: x.rallies.map((ra) => { const next = { ...ra }; delete next.star; return next; }) });
+export const onlyStars = (kind, old, body) => kind === "set" && !!old && !!body && Array.isArray(old.rallies) && Array.isArray(body.rallies)
+  && sameBody(bare(old), bare(body));
+
 const text = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
 
 export const cleanBody = (kind, body) => {

@@ -117,6 +117,22 @@ describe.skipIf(!URL_DB)("大家一起更新（真的資料庫）", () => {
     expect([by("set:g1|1"), by("set:g1|100"), by("set:g1|200")]).toEqual(["管理員", "甲", "乙"]);
   });
 
+  it("隊員可以幫別人記的球標星星，大家都看得到，署名不變", async () => {
+    const mark = (d, on) => d.set2({ sets: d.state.sets.map((x) => (x.us === 25 ? { ...x, rallies: x.rallies.map((ra, i) => { const next = { ...ra, star: true }; if (i || !on) delete next.star; return next; }) } : x)) });
+    const star = (d) => !!d.state.sets.find((x) => x.us === 25).rallies[0].star;
+    const sign = () => { const { by, editor, at } = cap.share.get().meta["set:g1|1"]; return { by, editor, at }; };
+    const before = sign();
+    mark(a, true);
+    await a.share.go();
+    await Promise.all([cap.share.go(), b.share.go()]);
+    expect([a, b, cap].map(star)).toEqual([true, true, true]);
+    expect(sign()).toEqual(before);
+    mark(a, false);
+    await a.share.go();
+    await Promise.all([cap.share.go(), b.share.go()]);
+    expect([a, b, cap].map(star)).toEqual([false, false, false]);
+  });
+
   it("隊員改不了別人記的，會變回原本的；管理員可以改，舊的留一份", async () => {
     expect(b.share.mayEdit("set", "g1|100")).toBe(false);
     await b.set({ sets: b.state.sets.map((x) => (x.startedAt === 100 ? { ...x, us: 99 } : x)) });

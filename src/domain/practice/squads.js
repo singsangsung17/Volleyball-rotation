@@ -36,6 +36,11 @@ export const cutLineup = (lineup, ids) => ({
   liberoId: ids.includes(lineup.liberoId) ? lineup.liberoId : null,
 });
 
+export const fullSquad = (practice, roster, date, i) => {
+  const t = dayOf(practice, date).teams[i];
+  return t && { ...t, lineup: cutLineup(t.lineup, t.ids.filter((id) => roster.some((e) => e.id === id))) };
+};
+
 export const squadsOn = (practice, roster, date) => {
   const day = dayOf(practice, date);
   const here = (id) => roster.some((e) => e.id === id) && !leaveOf(practice, id, date);
