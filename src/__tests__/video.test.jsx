@@ -161,6 +161,7 @@ describe("影片連結", () => {
     press("還沒打完，確定結束");
     await flush(900);
     expect(screen.queryByRole("button", { name: /對時間/ })).toBe(null);
+    press("這場比賽的更多功能");
     press("改資料");
     fireEvent.change(screen.getByLabelText("影片連結"), { target: { value: `https://youtu.be/${ID}` } });
     press("存起來");

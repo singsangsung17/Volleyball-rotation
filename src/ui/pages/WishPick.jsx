@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { WISHES } from "../../foundation/constants.js";
-import { choose, note, title } from "../theme.js";
+import { btn, choose, flat, note, title } from "../theme.js";
 
 export function WishPick({ player, onWish }) {
   const [saved, setSaved] = useState(false);
@@ -24,6 +24,23 @@ export function WishPick({ player, onWish }) {
         </div>
       ))}
       <div role="status" style={{ ...note, minHeight: 24, marginTop: 6 }}>{saved ? "✓ 改好了" : ""}</div>
+    </div>
+  );
+}
+
+export function WishLine({ player, onWish }) {
+  const [open, setOpen] = useState(false);
+  const has = [["第一志願", player.wish1], ["第二志願", player.wish2]].filter(([, v]) => v);
+  return (
+    <div style={flat}>
+      <div className="flex items-center" style={{ gap: 10 }}>
+        <div style={{ flex: 1 }}>
+          <div style={note}>我想打的位置</div>
+          <b style={{ fontSize: 17 }}>{has.length ? has.map(([l, v]) => `${l} ${v}`).join("，") : "還沒選"}</b>
+        </div>
+        <button aria-expanded={open} aria-label={open ? "收起志願" : "改志願"} onClick={() => setOpen(!open)} style={{ ...btn, minHeight: 44, fontSize: 15 }}>{open ? "收起來" : has.length ? "改" : "選位置"}</button>
+      </div>
+      {open && <WishPick player={player} onWish={onWish} />}
     </div>
   );
 }

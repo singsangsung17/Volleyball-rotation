@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { jobsOf, partnerOf, spotsOf, WHATS } from "../../domain/practice/jobs.js";
 import { drillsOf, squadName, squadsOn } from "../../domain/practice/squads.js";
+import { canFill } from "../../domain/practice/positions.js";
 import { BackHead } from "../components/BackHead.jsx";
 import { act, choose, field, link, note, sub } from "../theme.js";
 
@@ -19,6 +20,7 @@ export function JobPanel({ practice, roster, date, ids, kind, start = null, onBa
   const [plays, setPlays] = useState(old ? !!old.sub : true);
   const [sub2, setSub] = useState(old && old.sub ? old.sub : null);
   const [other, setOther] = useState(false);
+  const [every, setEvery] = useState(false);
   const [what, setWhat] = useState(old && old.what ? old.what : "all");
   const [way, setWay] = useState(start || (had && { learn: "spot", ball: "ball" }[had.do]) || null);
   const [text, setText] = useState(had && had.do === "ball" ? had.note : "");
@@ -27,6 +29,8 @@ export function JobPanel({ practice, roster, date, ids, kind, start = null, onBa
   const spots = spotsOf(t, roster).filter((x) => x.id !== id);
   const nameOf = (x) => (roster.find((e) => e.id === x) || {}).name || "？";
   const seen = spots.some((x) => x.id === who) ? who : null;
+  const mine = spots.filter((x) => x.spot && canFill(roster.find((e) => e.id === id) || {}, x.spot));
+  const less = !every && mine.length > 0 && mine.length < spots.length && (!seen || mine.some((x) => x.id === seen));
   const mate = seen && partnerOf(t, roster, seen);
   const out = spots.some((x) => x.id === sub2) ? sub2 : mate === id ? seen : mate;
   const all = kind === "form" || way === "ball";
@@ -68,14 +72,15 @@ export function JobPanel({ practice, roster, date, ids, kind, start = null, onBa
       {kind === "form" ? null : kind === "learn" ? spot && (
         <>
           <div style={sub}>看誰學</div>
-          <div style={{ ...note, marginBottom: 6 }}>選打同一個位置、最穩的人。</div>
+          <div style={{ ...note, marginBottom: 6 }}>{less ? `先列跟${nameOf(id)}同位置的人，選最穩的。` : "選打同一個位置、最穩的人。"}</div>
           <div role="group" aria-label="看誰學" style={grid(3)}>
-            {spots.map((x) => (
+            {(less ? mine : spots).map((x) => (
               <button key={x.id} aria-pressed={seen === x.id} onClick={() => { setWho(x.id); setSub(null); setOther(false); }} style={{ ...cell(seen === x.id), textAlign: "left" }}>
                 <b style={{ display: "block" }}>{x.spot || "位置還沒定"}</b><span style={{ fontSize: 15, fontWeight: 400 }}>{x.name}</span>
               </button>
             ))}
           </div>
+          {less && <button onClick={() => setEvery(true)} style={{ ...link, minHeight: 44 }}>看別的位置</button>}
           <div style={sub}>這次會上場嗎</div>
           <div role="group" aria-label="這次會上場嗎" style={grid(2)}>
             {[[true, "等一下會換上去"], [false, "整場在場下"]].map(([k, l]) => <button key={l} aria-pressed={plays === k} onClick={() => setPlays(k)} style={cell(plays === k)}>{l}</button>)}

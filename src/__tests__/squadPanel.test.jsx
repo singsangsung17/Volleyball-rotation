@@ -108,7 +108,7 @@ describe("分隊只有一個畫面", () => {
     const pub = now.pubs[D];
     const text = pubText(pub, D, roster);
     expect(focusOf(now, D)).toBe("先喊再動");
-    ["4-2 兩邊", "發球順序：", "要注意：先喊再動"].forEach((x) => expect(text).toContain(x));
+    ["4-2 兩邊", "發球順序：", "先接發：開局先退一格", "要注意：先喊再動"].forEach((x) => expect(text).toContain(x));
     cleanup();
     const { rerender } = render(<PubPanel pub={pub} roster={roster} playerId="小琪" onOpen={() => {}} />);
     expect(screen.getAllByText("4-2 兩邊").length).toBeGreaterThan(0);

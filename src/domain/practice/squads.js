@@ -58,13 +58,19 @@ export const lostOn = (practice, roster, date) => {
 
 export const drillsOf = (practice, date) => dayOf(practice, date).drills || [];
 const putDrills = (practice, date, drills) => putDay(practice, date, { ...dayOf(practice, date), drills });
-export const addDrill = (practice, date, name) => (name && !drillsOf(practice, date).some((d) => d.name === name) ? putDrills(practice, date, [...drillsOf(practice, date), { name, note: "" }]) : practice);
+export const lastNote = (practice, date, name) => Object.keys(practice.days).filter((d) => d < date).sort().reverse()
+  .map((d) => (drillsOf(practice, d).find((x) => x.name === name) || {}).note).find(Boolean) || "";
+export const addDrill = (practice, date, name) => (name && !drillsOf(practice, date).some((d) => d.name === name) ? putDrills(practice, date, [...drillsOf(practice, date), { name, note: lastNote(practice, date, name) }]) : practice);
 export const patchDrill = (practice, date, name, note) => putDrills(practice, date, drillsOf(practice, date).map((d) => (d.name === name ? { ...d, note } : d)));
 export const dropDrill = (practice, date, name) => putDrills(practice, date, drillsOf(practice, date).filter((d) => d.name !== name));
 
 export const FOCUS = "要注意";
 export const focusOf = (practice, date) => (drillsOf(practice, date).find((d) => d.name === FOCUS) || { note: "" }).note;
 export const setFocus = (practice, date, note) => putDrills(practice, date, [...drillsOf(practice, date).filter((d) => d.name !== FOCUS), ...(note.trim() ? [{ name: FOCUS, note }] : [])]);
+export const addFocus = (practice, date, text) => {
+  const had = focusOf(practice, date).trim();
+  return had.includes(text) ? practice : setFocus(practice, date, had ? `${had}\n${text}` : text);
+};
 
 const plain = ({ teams, record, learn, help, drills }) => ({ teams: teams.map(({ ids, lineup, note }) => ({ ids, lineup, note: note || "" })), record, ...(learn && learn.length ? { learn } : {}), ...(help && help.length ? { help } : {}), ...(drills && drills.length ? { drills } : {}) });
 const nowOn = (practice, roster, date) => plain({ ...squadsOn(practice, roster, date), drills: drillsOf(practice, date) });
@@ -106,7 +112,7 @@ export const pubText = (pub, date, roster) => {
     `${dayText(date)}練習`,
     ...((pub.drills || []).some((d) => d.name !== FOCUS) ? [`\n這次練：${pub.drills.filter((d) => d.name !== FOCUS).map((d) => d.name + (d.note ? `（${d.note}）` : "")).join("、")}`] : []),
     ...(pub.drills || []).filter((d) => d.name === FOCUS).map((d) => `\n要注意：${d.note}`),
-    ...pub.teams.map((t, i) => `\n${freeName(i)}${MODE_LABEL[t.lineup.mode] ? `（${MODE_LABEL[t.lineup.mode]}）` : ""}：${t.ids.map(nameOf).join("、") || "還沒排"}${(t.lineup.court || []).length && t.lineup.court.every(Boolean) ? `\n發球順序：${t.lineup.court.map(nameOf).join("、")}` : ""}${t.note ? `\n提醒：${t.note}` : ""}`),
+    ...pub.teams.map((t, i) => `\n${freeName(i)}${MODE_LABEL[t.lineup.mode] ? `（${MODE_LABEL[t.lineup.mode]}）` : ""}：${t.ids.map(nameOf).join("、") || "還沒排"}${(t.lineup.court || []).length && t.lineup.court.every(Boolean) ? `\n發球順序：${t.lineup.court.map(nameOf).join("、")}\n先接發：開局先退一格，拿到發球權轉一格，一樣由${nameOf(t.lineup.court[0])}先發球` : ""}${t.note ? `\n提醒：${t.note}` : ""}`),
     ...(pub.teams.length ? helperLines(pub, roster).map((l) => `\n${l}`) : []),
   ].join("\n");
 };

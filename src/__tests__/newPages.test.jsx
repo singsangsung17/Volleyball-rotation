@@ -100,6 +100,7 @@ describe("球員資料", () => {
   it("編輯和刪除，刪除要按兩次", async () => {
     await makeTeam();
     press("看庚");
+    unfold(/^身體和基本資料/);
     press("改 庚 的名字和資料");
     fireEvent.change(screen.getAllByLabelText(/^名字/)[1], { target: { value: "壬" } });
     press("存起來");
@@ -110,10 +111,12 @@ describe("球員資料", () => {
   });
 });
 
+const unfold = (name) => { const b = screen.getByRole("button", { name }); if (b.getAttribute("aria-expanded") === "false") fireEvent.click(b); };
 describe("看人、看項目、看位置", () => {
   const person = (name) => { press(/^換人/); press(name); };
   const edit = (name, wish1) => {
     person(name);
+    unfold(/^身體和基本資料/);
     press(`改 ${name} 的名字和資料`);
     fireEvent.change(screen.getAllByLabelText("第一志願").at(-1), { target: { value: wish1 } });
     press("存起來");
@@ -160,6 +163,7 @@ describe("看人、看項目、看位置", () => {
     press("還沒打完，確定結束");
     press("球員"); press("看甲");
     expect(screen.queryByText(/在場上 \d 號位/)).toBe(null);
+    unfold(/^身體和基本資料/);
     press("改 甲 的名字和資料");
     const last = (label, value) => fireEvent.change(screen.getAllByLabelText(label).pop(), { target: { value } });
     last(/^名字/, "乙");
@@ -188,6 +192,8 @@ describe("看人、看項目、看位置", () => {
     press("結束並存檔");
     press("還沒打完，確定結束");
     press("球員"); press("看甲");
+    unfold(/^每一場/);
+    unfold(/^比賽的數字/);
     const cells = () => [...screen.getByRole("table").querySelectorAll("tbody td")].slice(1).map((x) => x.textContent);
     expect(cells()).toEqual(["1", "2", "1", "1", "0"]);
     expect(screen.getByText(/系際盃/)).toBeTruthy();
@@ -237,6 +243,7 @@ describe("看人、看項目、看位置", () => {
     expect(screen.getByText("1/7")).toBeTruthy();
     press("下一位");
     expect(screen.getByText("2/7")).toBeTruthy();
+    unfold(/^比賽的數字/);
     press("兩步");
     toSheet();
     expect(document.querySelectorAll("circle.reach").length).toBeGreaterThan(0);
@@ -245,6 +252,7 @@ describe("看人、看項目、看位置", () => {
     expect(saved().teams.find((x) => x.name === "新隊").roster[1].steps).toBe(2);
     press("球員"); press("看甲");
     press("下一位");
+    unfold(/^比賽的數字/);
     press("三步");
     toSheet();
     expect([...document.querySelectorAll("circle.reach")].map((x) => x.getAttribute("r"))).toContain("27");
@@ -272,6 +280,7 @@ describe("排陣容", () => {
     press("球員"); press("看甲");
     press(/^換人/);
     press("庚");
+    unfold(/^比賽的數字/);
     press("三步");
     toSheet();
     expect(radii()).toEqual(["27"]);
@@ -365,6 +374,7 @@ describe("按兩下記分", () => {
     press("結束並存檔");
     press("還沒打完，確定結束");
     expect(button("我們能改 1 分")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^每個人/ }));
     expect(button("庚：我們能改 1 球")).toBeTruthy();
     press("難球 1 分");
     fireEvent.change(screen.getByLabelText("第 1 局第 3 球是誰"), { target: { value: screen.getByRole("option", { name: "乙" }).value } });
@@ -420,7 +430,13 @@ describe("現場記分", () => {
     expect(button("先選誰先發球").disabled).toBe(true);
     expect([...screen.getByLabelText("場上六個人").children].map((x) => x.textContent)).toEqual(["丁", "丙", "乙", "戊", "己", "甲"]);
     press("我們先接發");
-    expect(screen.getByText(/換右上角的乙發球/)).toBeTruthy();
+    const names = (label) => [...screen.getByLabelText(label).children].map((x) => x.textContent);
+    expect([names("場上六個人"), names("轉一格以後")]).toEqual([["丙", "乙", "甲", "丁", "戊", "己"], ["丁", "丙", "乙", "戊", "己", "甲"]]);
+    expect(screen.getByText(/甲第一個發球/)).toBeTruthy();
+    press("用原本的站法");
+    expect(names("場上六個人")).toEqual(["丁", "丙", "乙", "戊", "己", "甲"]);
+    expect(screen.getByText(/乙第一個發球/)).toBeTruthy();
+    press("改成退一格，讓甲第一個發球");
     press("我們先發球");
     expect(screen.getByText(/右下角的甲第一個發球。自由球員庚替乙、戊，一開始會先替戊上場/)).toBeTruthy();
     press("改設定或分工記");
