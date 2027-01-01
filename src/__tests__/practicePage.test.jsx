@@ -10,7 +10,7 @@ const seen = vi.fn();
 const last = () => seen.mock.lastCall[0];
 const Host = ({ me, start }) => {
   const [team, setTeam] = useState(start);
-  return <PracticePage team={team} me={me} games={[{ id: "g", teamId: "t", name: "系際盃", date: "2027-01-09", kind: "正式比賽" }]} onGames={() => {}} onPractice={(fn) => { const practice = fn(practiceOf(team)); seen(practice); setTeam({ ...team, practice }); }} />;
+  return <PracticePage team={team} lineup={{ court: [] }} me={me} games={[{ id: "g", teamId: "t", name: "系際盃", date: "2027-01-09", kind: "正式比賽" }]} onGames={() => {}} onPractice={(fn) => { const practice = fn(practiceOf(team)); seen(practice); setTeam({ ...team, practice }); }} />;
 };
 const press = (name) => fireEvent.click(screen.getByRole("button", { name }));
 const base = { ...newTeam("隊"), id: "t", roster: [newPlayer({ id: "p1", name: "甲" }), newPlayer({ id: "p2", name: "乙" })] };
@@ -67,5 +67,29 @@ describe("練習頁", () => {
     expect(last().leaves).toEqual({ p1: { dates: { "2027-01-05": { id: "m", name: "甲", own: true, at: expect.any(Number) } } } });
     press("會來");
     expect(last().leaves.p1.dates).toEqual({});
+  });
+  it("發給大家以後有人請假，管理層不用點進去就知道少誰，請假的人看到的是請假", () => {
+    const day = "2027-01-02";
+    const far = "2027-01-05";
+    const lineup = { mode: "砲中(雙)", slotRot: 0, court: ["p1", "p2", null, null, null, null], liberoId: null, who: { p1: { role: "舉球" }, p2: { role: "大砲" } } };
+    const teams = [{ ids: ["p1", "p2"], lineup, note: "" }];
+    const pub = { teams, record: [], first: 1, at: 1 };
+    const practice = { ...planned.practice, days: { [day]: { teams }, [far]: { teams } }, pubs: { [day]: pub, [far]: pub }, leaves: { p2: { dates: { [far]: { id: "u", name: "乙", at: 2 } } } } };
+    render(<Host start={{ ...planned, practice }} me={null} />);
+    expect(screen.queryByRole("alert")).toBe(null);
+    expect(screen.getByRole("button", { name: "1/5（二）" }).textContent).toContain("缺人");
+    press("1/5（二）");
+    expect(screen.getByRole("alert").textContent).toBe("乙請假了，第 1 隊少 1 個大砲");
+    expect(screen.queryByRole("button", { name: "再發一次給大家" })).toBe(null);
+    press("去補人");
+    expect(screen.getByRole("group", { name: "第 1 隊" })).toBeTruthy();
+    cleanup();
+    render(<Host start={{ ...planned, practice }} me={{ id: "u", name: "乙", role: "member", playerId: "p2" }} />);
+    expect(document.body.textContent).toContain("你在第 1 隊");
+    press("1/5（二）");
+    expect(document.body.textContent).toContain("你這次請假");
+    expect(document.body.textContent).not.toContain("你在第 1 隊");
+    press("會來");
+    expect(document.body.textContent).toContain("你在第 1 隊");
   });
 });

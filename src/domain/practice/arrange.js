@@ -1,6 +1,6 @@
 import { MODE_LABEL, MODE_TURN } from "../../foundation/constants.js";
 import { PRESETS, EMPTY_COURT, rotateTeam, slotRoleAt, switchMode } from "../team/team.js";
-import { wearSeats } from "../team/seats.js";
+import { guardRole, wearSeats } from "../team/seats.js";
 import { POSITIONS } from "../team/ability.js";
 import { leaveOf } from "./practice.js";
 import { lastNext } from "./review.js";
@@ -145,7 +145,7 @@ const turnCourt = (people) => {
 export const lineupFor = (base, mode, court, liberoId = null) => {
   const sameShape = base.mode === mode;
   const who = {};
-  court.forEach((id, z) => { if (id) who[id] = { role: slotRoleAt(PRESETS[mode], z, 0), ...(liberoId && MIDS.includes(PRESETS[mode][z]) ? { libero: true } : {}) }; });
+  court.forEach((id, z) => { if (id) who[id] = { role: slotRoleAt(PRESETS[mode], z, 0), ...(liberoId && PRESETS[mode][z] === guardRole(mode) ? { libero: true } : {}) }; });
   return {
     ...base, mode, slotRot: 0, court, liberoId, who, pri: {}, tweaks: sameShape ? rotateTeam({ court: EMPTY_COURT, tweaks: base.tweaks }, -(base.slotRot || 0)).tweaks : {},
     recvMode: mode === LEFT && (!base.recvMode || base.recvMode === "R5") ? "R3" : base.recvMode || "R5",
@@ -286,7 +286,7 @@ const reseat = (t, court, liberoId) => {
   const who = {};
   court.forEach((id, z) => {
     const role = PRESETS[lineup.mode] ? slotRoleAt(PRESETS[lineup.mode], z, lineup.slotRot) : ((lineup.who || {})[lineup.court[z]] || {}).role;
-    if (id) who[id] = { ...(role ? { role } : {}), ...(liberoId && MIDS.includes(role) ? { libero: true } : {}) };
+    if (id) who[id] = { ...(role ? { role } : {}), ...(liberoId && role && role === guardRole(lineup.mode) ? { libero: true } : {}) };
   });
   return trim({ ...t, lineup: { ...lineup, court, liberoId: liberoId || null, who, pri: {} } });
 };
@@ -300,9 +300,21 @@ export const placeAt = (teams, id, i, z) => teams.map((t, j) => reseat(t,
 
 const patchAt = (teams, i, fn) => teams.map((t, j) => (j === i ? fn(t) : t));
 export const turnSquad = (teams, i) => patchAt(teams, i, (t) => ({ ...t, lineup: rotateTeam(t.lineup, 1) }));
-export const changeMode = (teams, i, mode, roster, levelOf, scoreOf) => patchAt(teams, i, (t) => {
+const shapeOf = ({ mode, court, liberoId, slotRot }) => ({ mode, court: mode === MODE_TURN ? rotateBack({ court, slotRot: slotRot || 0 }) : court, liberoId: liberoId || null });
+const originOf = (t) => {
+  const { from } = t;
+  const now = shapeOf(t.lineup);
+  if (!from || from.shape.mode !== now.mode) return t;
+  const was = { ...t, lineup: from.lineup };
+  if (now.mode !== MODE_TURN) return [...now.court, now.liberoId].join() === [...from.shape.court, from.shape.liberoId].join() ? was : t;
+  const first = [...from.lineup.court, from.lineup.liberoId];
+  const came = now.court.filter((id) => id && !from.shape.court.includes(id) && !first.includes(id));
+  const gone = from.shape.court.filter((id) => id && !now.court.includes(id));
+  const swap = (id) => (id && gone.includes(id) && came[gone.indexOf(id)]) || id;
+  return came.length ? reseat(was, from.lineup.court.map(swap), swap(from.lineup.liberoId)) : was;
+};
+const convert = (t, mode, roster, levelOf, scoreOf) => {
   const { lineup } = t;
-  if (lineup.mode === mode) return t;
   const people = [...lineup.court, lineup.liberoId].map((id) => roster.find((e) => e.id === id)).filter(Boolean);
   if (mode === MODE_TURN || lineup.mode === MODE_TURN || !PRESETS[lineup.mode]) {
     const next = makeTeam(people, mode, false, levelOf, lineup, t.note, scoreOf);
@@ -313,4 +325,12 @@ export const changeMode = (teams, i, mode, roster, levelOf, scoreOf) => patchAt(
   }
   const { court, slotRot } = switchMode({ ...lineup, roster: [] }, mode);
   return reseat({ ...t, lineup: { ...lineupFor(lineup, mode, court, lineup.liberoId), slotRot: slotRot || 0 } }, court, lineup.liberoId);
+};
+export const changeMode = (teams, i, mode, roster, levelOf, scoreOf) => patchAt(teams, i, (t) => {
+  if (t.lineup.mode === mode) return t;
+  const first = { ...originOf(t) };
+  delete first.from;
+  if (first.lineup.mode === mode) return trim(first);
+  const next = convert(first, mode, roster, levelOf, scoreOf);
+  return first.lineup.mode ? { ...next, from: { lineup: first.lineup, shape: shapeOf(next.lineup) } } : next;
 });

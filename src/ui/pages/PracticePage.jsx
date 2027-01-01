@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { dateOf } from "../../domain/match/game.js";
 import { WEEK, practiceOf, awayOn, comingDates, countLeft, dayText, daysTo, lastLeave, leaveOf, nextGameOf, pastDates, setLeave, weekdayOf } from "../../domain/practice/practice.js";
-import { drillsOf, FOCUS, readyOn, showManagers, pubState, pubText, publish, squadName, squadsOn } from "../../domain/practice/squads.js";
+import { drillsOf, FOCUS, lostOn, readyOn, showManagers, pubState, pubText, publish, squadName, squadsOn } from "../../domain/practice/squads.js";
 import { holdTeams, isArranged } from "../../domain/practice/arrange.js";
 import { isWaiting, setJob } from "../../domain/practice/jobs.js";
 import { TALLY_ITEMS, countOn } from "../../domain/practice/tally.js";
@@ -11,6 +11,7 @@ import { Count, Drills, PlanEditor, TallyForm, WeekPick, WhoComes } from "./Prac
 import { JobPanel } from "./JobPanel.jsx";
 import { PubPanel } from "./PubPanel.jsx";
 import { SquadPanel } from "./SquadPanel.jsx";
+import { C } from "../../foundation/constants.js";
 import { act, choose, field, flat, link, note, plainBtn } from "../theme.js";
 
 const stampText = (x, today) => {
@@ -33,10 +34,24 @@ function DateStrip({ dates, date, today, label, onPick }) {
         return (
           <button key={d} aria-pressed={d === date} aria-label={dayText(d)} onClick={() => onPick(d)} style={{ ...choose(d === date), flex: "1 0 62px", minHeight: 54, padding: "4px 2px" }}>
             <span style={{ display: "block", fontSize: 17 }}>{dayText(d).split("（")[0]}</span>
-            <span style={{ display: "block", fontSize: 14, fontWeight: 400 }}>{label(d) || (n === 0 ? "今天" : n === 1 ? "明天" : n < 0 ? "練過了" : WEEK[weekdayOf(d)])}</span>
+            <span style={{ display: "block", fontSize: 14, fontWeight: 400, ...(label(d) === "缺人" ? { color: C.red, fontWeight: 700 } : {}) }}>{label(d) || (n === 0 ? "今天" : n === 1 ? "明天" : n < 0 ? "練過了" : WEEK[weekdayOf(d)])}</span>
           </button>
         );
       })}
+    </div>
+  );
+}
+
+function Lost({ practice, roster, date, onFix }) {
+  const lost = lostOn(practice, roster, date);
+  const nameOf = (id) => roster.find((e) => e.id === id).name || "？";
+  return (
+    <div style={{ marginTop: 14 }}>
+      <div role="alert" style={{ color: C.red, fontSize: 16, fontWeight: 700, lineHeight: 1.6 }}>
+        {lost.map((x) => <div key={x.id}>{nameOf(x.id)}請假了，{squadName(x.team)}少 1 個{x.role || "人"}</div>)}
+      </div>
+      {practice.pubs[date] && <div style={note}>大家看到的還是原本的隊伍。補好人再發一次。</div>}
+      <button onClick={onFix} style={{ ...act, marginTop: 8 }}>去補人</button>
     </div>
   );
 }
@@ -110,7 +125,7 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
   }
 
   const strip = (label) => <DateStrip dates={dates} date={date} today={today} label={label} onPick={setChosen} />;
-  const pubbed = (id) => <PubPanel pub={practice.pubs[date]} roster={team.roster} playerId={id} onOpen={(i, k) => onOpen(date, i, k)} onRecord={(i, what) => onRecord(date, i, what)} />;
+  const pubbed = (id) => <PubPanel pub={practice.pubs[date]} roster={team.roster} playerId={id} away={!!(id && leaveOf(practice, id, date))} onOpen={(i, k) => onOpen(date, i, k)} onRecord={(i, what) => onRecord(date, i, what)} />;
   if (peek) return <div style={flat}><BackHead text="大家看到的樣子" onBack={() => setPeek(false)} />{top}{strip(() => "")}{pubbed(me && me.playerId)}</div>;
   if (member) {
     const away = me.playerId && leaveOf(practice, me.playerId, date);
@@ -163,17 +178,18 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
   const waiting = record.filter(isWaiting).length;
   const others = [["學習", learn.length], ["練球", help.filter((x) => x.do === "ball").length], ["幫忙練陣型", help.filter((x) => x.do === "form").length], ["記錄", record.length - waiting], ["還沒上場", waiting]].filter(([, n]) => n);
   const counted = TALLY_ITEMS.map(([k, l]) => [l, countOn(people, date, k)]).filter(([, n]) => n);
+  const lostAt = (d) => manage && d >= today && lostOn(practice, team.roster, d).length > 0;
   const main = date < today ? (counted.length ? null : ["tally", "記這次的顆數"]) : !written && !teams.length && !practice.pubs[date] ? ["who", "開始排這次練習"] : null;
   const sent = !main && date >= today && !teams.length && pubState(practice, team.roster, date) === "same";
   const empty = teams.reduce((n, t) => n + t.lineup.court.filter((id) => !id).length, 0);
   return (
     <div style={flat}>
-      {top}{strip(() => "")}
+      {top}{strip((d) => (lostAt(d) ? "缺人" : ""))}
       <Row name="誰會來" text={away.length ? `${away.map((e) => e.name).join("、")}請假` : "沒有人請假"} right={`${people.length - away.length} 人`} stamp={stampText(lastLeave(practice, people, date), today)} onClick={() => go("who")} />
       <Row name="練什麼" text={drills.length ? drills.map((d) => d.name).join("、") : written ? "只寫了要注意什麼" : "還沒寫"} right={drills.length ? `${drills.length} 項` : ""} stamp={drills.length ? stampText(whoDid([`drills@${date}`]), today) : null} onClick={() => go("drills")} />
       <Row name="分隊和站位" text={teams.length ? `${teams.map((t, i) => `${squadName(i)} ${t.ids.length} 人`).join("，")}${others.map(([l, n]) => `，${l} ${n} 人`).join("")}${empty ? "，還缺人" : ""}` : "還沒分隊"} right={teams.length ? `${teams.length} 隊` : ""} stamp={teams.length ? stampText(whoDid([1, 2, 3].map((n) => `squad${n}@${date}`).concat(date)), today) : null} onClick={() => go("squads")} />
       <Row name="記顆數" text={counted.length ? counted.map(([l, n]) => `${l} ${n} 人`).join("，") : "練完再記發球和接發"} right="" onClick={() => go("tally")} />
-      {manage && (main ? <button onClick={() => go(main[0])} style={{ ...act, marginTop: 18 }}>{main[1]}</button>
+      {manage && (lostAt(date) ? <Lost practice={practice} roster={team.roster} date={date} onFix={() => go("squads")} /> : main ? <button onClick={() => go(main[0])} style={{ ...act, marginTop: 18 }}>{main[1]}</button>
         : <Publish key={date} practice={practice} roster={team.roster} date={date} me={me} onPractice={onPractice} onManagers={() => onPractice((p) => showManagers(p, date, by))} />)}
       {manage && sent && <button onClick={() => go("squads")} style={{ ...act, marginTop: 14 }}>練到最後：分隊和站位</button>}
       <div className="flex flex-wrap" style={{ columnGap: 20, marginTop: 6 }}>

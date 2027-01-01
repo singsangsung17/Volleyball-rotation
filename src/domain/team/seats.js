@@ -1,7 +1,7 @@
 import { MODE_TURN, ROLE_LIST } from "../../foundation/constants.js";
 import { syncCourtRoles, PRESETS, slotRoleAt } from "./team.js";
 
-const MIDS = ["攔中", "副攻"];
+export const guardRole = (mode) => ((PRESETS[mode] || []).includes("攔中") ? "攔中" : "副攻");
 
 const reseat = (t, court, liberoId, flagged) => {
   const moved = (id) => t.court.includes(id) || court.includes(id);
@@ -12,7 +12,7 @@ const reseat = (t, court, liberoId, flagged) => {
   });
 };
 const flaggedIn = (t) => t.court.map((id, z) => ((t.roster.find((e) => e.id === id) || {}).libero ? z : -1)).filter((z) => z >= 0);
-const midsIn = (t) => (PRESETS[t.mode] ? t.court.map((_, z) => z).filter((z) => MIDS.includes(slotRoleAt(PRESETS[t.mode], z, t.slotRot))) : []);
+const midsIn = (t) => (PRESETS[t.mode] ? t.court.map((_, z) => z).filter((z) => slotRoleAt(PRESETS[t.mode], z, t.slotRot) === guardRole(t.mode)) : []);
 
 export const swapSeats = (t, a, b) => {
   const flip = (id) => (id === a ? b : id === b ? a : id);

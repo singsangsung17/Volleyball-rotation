@@ -84,6 +84,7 @@ describe("分隊只有一個畫面", () => {
     expect(mode().court[spotOf("小琪")]).toBe("小葵");
     expect(mode().court[spotOf("小葵")]).toBe("小琪");
     expect(mode().court.filter((x, z) => x !== turned[z])).toHaveLength(2);
+    const mine = mode();
     fireEvent.change(screen.getByLabelText("陣形"), { target: { value: "砲中(雙)" } });
     expect(mode().mode).toBe("砲中(雙)");
     expect(mode().recvMode).toBe("R3");
@@ -92,8 +93,7 @@ describe("分隊只有一個畫面", () => {
     expect(mode().court.filter(Boolean)).toHaveLength(6);
     expect(screen.queryByRole("button", { name: "大砲互換" })).toBe(null);
     fireEvent.change(screen.getByLabelText("陣形"), { target: { value: "砲背(雙)" } });
-    expect(new Set(mode().court).size).toBe(6);
-    expect(mode().who[mode().court[0]].role).toBe("舉球");
+    expect(mode()).toEqual(mine);
   });
   it("只有名字、沒有人來，都不會壞", () => {
     render(<Box people={roster.map(({ id, name }) => ({ id, name }))} />);

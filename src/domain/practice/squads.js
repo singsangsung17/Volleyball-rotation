@@ -1,4 +1,5 @@
 import { MODE_LABEL } from "../../foundation/constants.js";
+import { roleOfSeat } from "../team/seats.js";
 import { lastNext } from "./review.js";
 import { dayText, leaveOf } from "./practice.js";
 import { isWaiting, jobsOf, whatText } from "./jobs.js";
@@ -45,6 +46,14 @@ export const squadsOn = (practice, roster, date) => {
   const help = off.filter(helps).map((id) => ({ id, ...jobs[id] }));
   const record = off.filter((id) => !learns(id) && !helps(id)).map((id) => ({ id, note: day.record[id] || "", ...(jobs[id] ? { team: jobs[id].team, what: jobs[id].what } : {}) }));
   return { teams, record, learn, help };
+};
+
+export const lostOn = (practice, roster, date) => {
+  const { teams } = squadsOn(practice, roster, date);
+  return dayOf(practice, date).teams.flatMap((t, team) => teams[team].away.map((id) => {
+    const z = (t.lineup.court || []).indexOf(id);
+    return { id, team, role: z >= 0 ? roleOfSeat(t.lineup, z) : t.lineup.liberoId === id ? "自由" : "" };
+  }));
 };
 
 export const drillsOf = (practice, date) => dayOf(practice, date).drills || [];

@@ -60,13 +60,15 @@ function Writer({ r, pub, nameOf, onRecord }) {
   );
 }
 
-export function PubPanel({ pub, roster, playerId, onOpen, onRecord = () => {} }) {
+export function PubPanel({ pub, roster, playerId, away = false, onOpen, onRecord = () => {} }) {
   if (!pub) return <div style={{ marginTop: 16 }}><b style={{ fontSize: 18 }}>這次的隊伍還在排</b><div style={note}>排好發布以後，會出現在這裡。</div></div>;
   const nameOf = (id) => (roster.find((e) => e.id === id) || {}).name || "";
-  const mine = pub.teams.map((t, i) => ({ t, i })).filter(({ t }) => t.ids.includes(playerId));
-  const rec = pub.record.find((r) => r.id === playerId);
-  const help = (pub.help || []).find((x) => x.id === playerId);
-  const learn = (pub.learn || []).find((x) => x.id === playerId);
+  const mine = pub.teams.map((t, i) => ({ t, i })).filter(({ t }) => !away && t.ids.includes(playerId));
+  const jobIn = (list) => (away ? null : (list || []).find((x) => x.id === playerId));
+  const rec = jobIn(pub.record);
+  const help = jobIn(pub.help);
+  const learn = jobIn(pub.learn);
+  const placed = away && [...pub.teams.flatMap((t) => t.ids), ...[pub.record, pub.help, pub.learn].flatMap((l) => (l || []).map((x) => x.id))].includes(playerId);
   const spot = ({ t }) => {
     const slot = t.lineup.court.indexOf(playerId);
     const role = (t.lineup.who[playerId] || {}).role;
@@ -76,6 +78,7 @@ export function PubPanel({ pub, roster, playerId, onOpen, onRecord = () => {} })
   return (
     <>
       {pub.at !== pub.first && <div role="note" style={{ ...note, marginTop: 12 }}>隊伍在 {clock(pub.at)} 改過，這是最新的。</div>}
+      {away && <div><div style={big}>你這次請假</div>{placed && <div style={{ fontSize: 16 }}>原本有排你，管理員會再找人補。</div>}</div>}
       {mine.map((x) => (
         <div key={x.i}>
           <div style={big}>你在{squadName(x.i)}</div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adviceOf, arrange, fitOf, planFor, planOn, secondTeam } from "../domain/practice/arrange.js";
+import { adviceOf, arrange, changeMode, fitOf, planFor, planOn, secondTeam, swapPeople, turnSquad } from "../domain/practice/arrange.js";
 import { practiceOf, setLeave } from "../domain/practice/practice.js";
 import { servingOf } from "../domain/practice/serving.js";
 import { slotRoleAt, PRESETS } from "../domain/team/team.js";
@@ -156,5 +156,43 @@ describe("會打只有管理層看得到", () => {
     const own = { role: "member", playerId: "s1" };
     expect([canSee(own, item), canWrite(own, item), canSee({ role: "captain" }, item), canWrite({ role: "captain" }, item), canWrite({ role: "coach" }, item)]).toEqual([false, false, true, true, false]);
     expect(cleanBody("able", { 舉球: 2, 大砲: 9 })).toEqual({ 舉球: 2 });
+  });
+});
+
+describe("換陣形再換回來", () => {
+  const start = () => go(quick, "game", () => 0, { court: [], mode: LEFT });
+  const to = (teams, ...modes) => modes.reduce((ts, m) => changeMode(ts, 0, m, quick, () => 0, () => 0), teams);
+  it("中間經過輪舉也一樣，換回來就是原本的樣子", () => {
+    const first = start();
+    const [direct] = to(first, "單舉");
+    const [around] = to(first, "輪舉", "單舉");
+    expect(around.lineup).toEqual(direct.lineup);
+    expect(around.lineup.court.every(Boolean)).toBe(true);
+    expect(at(around, "大砲").sort()).toEqual(at(first[0], "大砲").sort());
+    expect(to(first, "輪舉", "單舉", LEFT)[0]).toEqual(first[0]);
+    expect(to(first, "砲背(雙)", "輪舉", "單舉", LEFT)[0]).toEqual(first[0]);
+  });
+  it("在輪舉換了人或輪轉，換回來時新的人站被換的人的位置", () => {
+    const first = start();
+    const out = at(first[0], "大砲")[0];
+    const turned = turnSquad(to(first, "輪舉"), 0);
+    const on = turned[0].lineup.court.includes(out);
+    const gone = on ? out : turned[0].lineup.court[0];
+    const [back] = to(swapPeople(turned, gone, "x3"), LEFT);
+    expect(back.ids.sort()).toEqual(first[0].ids.map((id) => (id === gone ? "x3" : id)).sort());
+    expect((back.lineup.who.x3 || {}).role).toBe((first[0].lineup.who[gone] || {}).role);
+  });
+  it("在單舉對調過，就從改過的開始換", () => {
+    const one = to(start(), "單舉");
+    const [a, b] = [at(one[0], "大砲")[0], at(one[0], "攔中")[0]];
+    const [back] = to(swapPeople(one, a, b), LEFT);
+    expect([back.lineup.who[a].role, back.lineup.who[b].role]).toEqual(["攔中", "大砲"]);
+  });
+  it("單舉的自由球員只替攔中；兩邊替副攻", () => {
+    const guards = (t) => t.lineup.court.filter((id) => t.lineup.who[id].libero).sort();
+    const [one] = to(start(), "單舉");
+    expect(guards(one)).toEqual(at(one, "攔中").sort());
+    const [sides] = to(start(), "砲背(雙)");
+    expect(guards(sides)).toEqual(at(sides, "副攻").sort());
   });
 });
