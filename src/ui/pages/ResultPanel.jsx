@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { C } from "../../foundation/constants.js";
 import { QUICK, TEAM, groupOf, whoOf, summaryOf, conclusionOf } from "../../domain/match/quick.js";
+import { sameRounds } from "../../domain/match/court.js";
 import { countedSets } from "../../domain/match/game.js";
 import { clock } from "../../domain/match/match.js";
 import { videoIdOf, canAlign, isAligned, replayFrom } from "../../domain/match/video.js";
@@ -18,9 +19,11 @@ export function ResultPanel({ sets, seeOnly = null, onWho, onStar, tagOf = () =>
   const [lining, setLining] = useState(null);
   const [lined, setLined] = useState(null);
   const use = only === null ? counted : sets.filter((x) => x._i === only);
-  const rows = (use.length ? use : counted).flatMap((x) => {
+  const shown = use.length ? use : counted;
+  const rounds = sameRounds(shown);
+  const rows = shown.flatMap((x, k) => {
     let us = 0, them = 0;
-    return x.rallies.map((ra, j) => {
+    return rounds[k].map((ra, j) => {
       if (ra.won) us += 1; else them += 1;
       return { ...ra, _set: x, _ri: j, _us: us, _them: them };
     });

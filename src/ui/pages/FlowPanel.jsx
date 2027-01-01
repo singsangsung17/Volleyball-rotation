@@ -13,7 +13,7 @@ export function FlowPanel({ court, nameOf, mySlot, draw }) {
   const begin = (weServe) => { setHist([beginFlow(weServe)]); setDef(null); };
   const step = (won) => { setHist([...hist, stepFlow(now, won)]); setDef(null); };
   const server = nameOf(court[now.rot % 6]);
-  const said = !last ? (now.serving ? `我們先發球，${server}先發。` : "對方先發球，我們先接發。")
+  const said = !last ? (now.serving ? `我們先發球，${server}先發。` : `對方先發球，我們先接發，開局先退一格。拿到發球權轉一格，${nameOf(court[0])}第一個發球。`)
     : last.won ? (last.serving ? `我們得分，${server}繼續發球，不用轉。` : `我們得分，轉一格，換${server}發球。`)
       : last.serving ? "對方得分，換對方發球，我們接發，先不用轉。" : "對方得分，我們繼續接發，不用轉。";
   const zone = mySlot >= 0 ? zoneAt(mySlot, now.rot) : null;

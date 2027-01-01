@@ -430,7 +430,13 @@ describe("現場記分", () => {
     expect(button("先選誰先發球").disabled).toBe(true);
     expect([...screen.getByLabelText("場上六個人").children].map((x) => x.textContent)).toEqual(["丁", "丙", "乙", "戊", "己", "甲"]);
     press("我們先接發");
-    expect(screen.getByText(/換右上角的乙發球/)).toBeTruthy();
+    const names = (label) => [...screen.getByLabelText(label).children].map((x) => x.textContent);
+    expect([names("場上六個人"), names("轉一格以後")]).toEqual([["丙", "乙", "甲", "丁", "戊", "己"], ["丁", "丙", "乙", "戊", "己", "甲"]]);
+    expect(screen.getByText(/甲第一個發球/)).toBeTruthy();
+    press("用原本的站法");
+    expect(names("場上六個人")).toEqual(["丁", "丙", "乙", "戊", "己", "甲"]);
+    expect(screen.getByText(/乙第一個發球/)).toBeTruthy();
+    press("改成退一格，讓甲第一個發球");
     press("我們先發球");
     expect(screen.getByText(/右下角的甲第一個發球。自由球員庚替乙、戊，一開始會先替戊上場/)).toBeTruthy();
     press("改設定或分工記");

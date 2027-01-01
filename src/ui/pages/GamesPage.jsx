@@ -5,12 +5,13 @@ import { needsName } from "../../domain/match/quick.js";
 import { setId } from "../../data/shareItems.js";
 import { ReviewPanel } from "./ReviewPanel.jsx";
 import { dayText, daysTo, practiceOf } from "../../domain/practice/practice.js";
-import { SOFT_EDGE, act, btn, primary, card, field, flat, note, sub, title, hint, pick } from "../theme.js";
+import { ACCENT, SOFT_EDGE, act, btn, primary, card, field, flat, note, sub, title, hint, link, pick } from "../theme.js";
 import { onCourt } from "../../domain/rotation/rotation.js";
 import { Field } from "../components/Field.jsx";
 import { Row } from "../components/Row.jsx";
 import { ImportList } from "./ImportList.jsx";
 import { PartsCard } from "./PartsCard.jsx";
+import { stepBackOne, turnOne } from "../../domain/match/court.js";
 import { PARTS, mainOf } from "../../domain/match/parts.js";
 import { Fold } from "../components/Fold.jsx";
 import { ResultPanel } from "./ResultPanel.jsx";
@@ -60,6 +61,20 @@ function GameForm({ start, submitLabel, onSubmit, onCancel }) {
 
 const ROLES = [["all", "全部"], ["score", "只記比分"], ...Object.entries(PARTS).map(([k, x]) => [k, `只記${x.label}`])];
 
+const ZONES = [4, 3, 2, 5, 6, 1];
+function SmallCourt({ label, title: text, names, server = false }) {
+  return (
+    <div style={{ minWidth: 0 }}>
+      <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>{text}</div>
+      <div aria-label={label} style={{ display: "grid", gap: 3, gridTemplateColumns: "repeat(3, minmax(0, 1fr))", padding: 5, borderRadius: 10, background: C.court }}>
+        {ZONES.map((pos) => (
+          <div key={pos} style={{ display: "grid", placeItems: "center", minHeight: 50, borderRadius: 7, textAlign: "center", overflowWrap: "anywhere", fontSize: 15, fontWeight: 700, background: C.panel, ...(server && pos === 1 ? { background: ACCENT, color: "#fff" } : {}) }}>{names[pos - 1]}</div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function StartSet({ want, game, sets: every, parts, lives, team, canReopen, onStart, onLineup }) {
   const sets = every.filter((x) => (x.squad || 0) === (team.squadNo || 0));
   const [what, setWhat] = useState(want);
@@ -73,6 +88,7 @@ function StartSet({ want, game, sets: every, parts, lives, team, canReopen, onSt
   const [input, setInput] = useState("quick");
   const [tuning, setTuning] = useState(false);
   const [weServe, setWeServe] = useState(null);
+  const [back, setBack] = useState(true);
   const [aim, setAim] = useState(null);
   const no = typed === null ? auto : Number(typed);
   const main = part ? mainOf({ teamId: team.id, gameId: game.id, setNo: no, squad: team.squadNo }, countedSets(sets)) : null;
@@ -84,7 +100,8 @@ function StartSet({ want, game, sets: every, parts, lives, team, canReopen, onSt
   const nameOf = (e) => (e && e.name) || "？";
   const libero = team.roster.find((e) => e.id === team.liberoId);
   const swapped = lineup.filter((e) => e && e.libero);
-  const covered = ready && weServe !== null ? onCourt(lineup, 0, weServe).find((s) => s.lib) : null;
+  const start = ready && weServe === false && back ? stepBackOne(lineup) : lineup;
+  const covered = ready && weServe !== null ? onCourt(start, 0, weServe).find((s) => s.lib) : null;
   const fillIn = <button onClick={() => { setWhat("recv"); setMore(true); setTuning(true); }} style={btn}>補記接發、攻擊或攔網</button>;
   if (!part && typed === null && auto > game.bestOf) return <div className="flex items-center gap-2 flex-wrap" style={card}><span style={{ ...hint, flex: 1 }}>這場的 {game.bestOf} 局都記完了。</span>{fillIn}</div>;
   const score = gameScore(sets, game.id);
@@ -149,17 +166,23 @@ function StartSet({ want, game, sets: every, parts, lives, team, canReopen, onSt
             <b style={{ fontSize: 16 }}>場上六個人對嗎？</b>
             <span style={hint}>上面是網子{team.mode ? `・${MODE_LABEL[team.mode] || team.mode}` : ""}</span>
           </div>
-          <div aria-label="場上六個人" style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(3, 1fr)", padding: 8, marginTop: 6, borderRadius: 12, background: C.court }}>
-            {[4, 3, 2, 5, 6, 1].map((pos) => (
+          {weServe === false ? (
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 8 }}>
+              <SmallCourt label="場上六個人" title="開局先站這樣" names={start.map(nameOf)} />
+              <SmallCourt label="轉一格以後" title="拿到發球權轉一格" names={turnOne(start).map(nameOf)} server />
+            </div>
+          ) : <div aria-label="場上六個人" style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(3, 1fr)", padding: 8, marginTop: 6, borderRadius: 12, background: C.court }}>
+            {ZONES.map((pos) => (
               <div key={pos} style={{ display: "grid", placeItems: "center", minHeight: 56, borderRadius: 10, background: C.panel, fontSize: 18, fontWeight: 800 }}>{nameOf(lineup[pos - 1])}</div>
             ))}
-          </div>
+          </div>}
           <div style={{ ...hint, marginTop: 8 }}>
             {weServe === true && `右下角的${nameOf(lineup[0])}第一個發球。`}
-            {weServe === false && `對方先發球。我們拿到第一分以後轉一格，換右上角的${nameOf(lineup[1])}發球。`}
+            {weServe === false && `對方先發球。我們拿到發球權轉一格，${nameOf(start[1])}第一個發球。`}
             {swapped.length > 0 && `自由球員${libero ? nameOf(libero) : ""}替${swapped.map(nameOf).join("、")}${covered ? `，一開始會先替${nameOf(covered.e)}上場` : ""}。`}
           </div>
-          <button disabled={!!bad || weServe === null} onClick={() => onStart({ game, setNo: no, input: part ? "part" : what === "score" ? "quick" : input, part, split: what === "score", weServe, target })}
+          {weServe === false && <button onClick={() => setBack(!back)} style={{ ...link, minHeight: 44 }}>{back ? "用原本的站法" : `改成退一格，讓${nameOf(lineup[0])}第一個發球`}</button>}
+          <button disabled={!!bad || weServe === null} onClick={() => onStart({ game, setNo: no, input: part ? "part" : what === "score" ? "quick" : input, part, split: what === "score", weServe, back: weServe === false && back, target })}
             style={{ ...primary, width: "100%", marginTop: 12, minHeight: 52, fontSize: 17, opacity: bad || weServe === null ? 0.4 : 1 }}>
             {weServe === null ? "先選誰先發球" : "跟場上一樣，開始"}
           </button>
