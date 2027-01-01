@@ -15,7 +15,7 @@ export function CourtBox({ lineup, nameOf, me = null, picked = null, gap = null,
     const on = id ? picked === id : gap === z;
     const mine = !!id && id === me;
     const key = keyOf ? keyOf(id, z) : undefined;
-    const style = { ...cellStyle, ...(keyOf ? GRAB : {}), ...(z === "libero" ? { minHeight: 44 } : {}), ...(on ? { background: SOFT } : {}), ...(mine ? { background: ACCENT, color: "#fff" } : {}), ...(drag && drag.key === key ? held : drag && drag.over === key ? target : {}) };
+    const style = { ...cellStyle, ...(keyOf && id ? GRAB : {}), ...(z === "libero" ? { minHeight: 44 } : {}), ...(on ? { background: SOFT } : {}), ...(mine ? { background: ACCENT, color: "#fff" } : {}), ...(drag && drag.key === key ? held : drag && drag.over === key ? target : {}) };
     const inner = (
       <>
         <span style={{ display: "block", fontSize: 20, lineHeight: 1.3, fontWeight: on || mine ? 700 : 400, overflowWrap: "anywhere", ...(id ? {} : { fontSize: 17, color: on || picked ? ACCENT : z === "libero" || !onGap ? C.muted : C.red }) }}>

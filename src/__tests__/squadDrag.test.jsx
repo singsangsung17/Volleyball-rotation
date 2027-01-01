@@ -64,12 +64,24 @@ describe("分隊：拖人交換位置", () => {
     drag("小荷", "小夏");
     expect(now).toBe(was);
   });
-  it("手機：按住一下才拖得動，直接滑是捲頁面", () => {
-    const was = now;
-    drag("小荷", "小葵", { type: "touch" });
-    expect(now).toBe(was);
+  it("手機：手指按到名字就能拖，瀏覽器不會搶去捲頁面", () => {
+    expect(at("小葵").style.touchAction).toBe("none");
+    expect(at("小荷").style.touchAction).toBe("none");
     drag("小荷", "小葵", { type: "touch", wait: 250 });
     expect(team().court).toContain("小荷");
+  });
+  it("手機：很快滑一下是捲頁面，不會換人", () => {
+    const was = now;
+    const scroll = vi.spyOn(window, "scrollBy").mockImplementation(() => {});
+    const el = at("小荷");
+    document.elementFromPoint = () => at("小葵");
+    pointer("pointerdown", el, 90, 600, "touch");
+    act(() => { vi.advanceTimersByTime(100); });
+    pointer("pointermove", el, 90, 300, "touch");
+    pointer("pointerup", el, 90, 300, "touch");
+    expect(now).toBe(was);
+    expect(scroll).toHaveBeenCalled();
+    scroll.mockRestore();
   });
   it("按久一點但沒有移動，還是算點名字", () => {
     const el = at("小葵");
@@ -84,6 +96,7 @@ describe("分隊：拖人交換位置", () => {
     cleanup();
     render(<Box start={p} manage={false} />);
     expect(document.querySelector("[data-drag^='seat']")).toBe(null);
+    expect(at("小荷").style.touchAction).toBe("");
     expect(screen.queryByText(/按住名字拖/)).toBe(null);
   });
 });

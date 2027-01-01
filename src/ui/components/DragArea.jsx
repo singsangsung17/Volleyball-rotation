@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ACCENT } from "../theme.js";
 import { C } from "../../foundation/constants.js";
 
-const HOLD = 200;
+const FLICK = 0.8;
 const SLACK = 8;
 const EDGE = 90;
 const TAB_BAR = 66;
@@ -35,7 +35,7 @@ function useDrag({ active, canStart, onDrop }) {
     };
     const roll = () => {
       if (!now || !now.on) return;
-      const by = now.moved ? pullAt(now.y) : 0;
+      const by = pullAt(now.y);
       if (by) { window.scrollBy(0, by); place(); }
       now.frame = requestAnimationFrame(roll);
     };
@@ -47,7 +47,6 @@ function useDrag({ active, canStart, onDrop }) {
     };
     const stop = () => {
       if (!now) return;
-      clearTimeout(now.timer);
       cancelAnimationFrame(now.frame);
       now = null;
       setDrag(null);
@@ -57,27 +56,26 @@ function useDrag({ active, canStart, onDrop }) {
       if (now) { stop(); return; }
       const el = ev.target.closest(KEY);
       if (!el || ev.button || !latest.current.canStart(el.dataset.drag)) return;
-      now = { key: el.dataset.drag, id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, x: ev.clientX, y: ev.clientY, on: false, moved: false, mouse: ev.pointerType === "mouse" };
-      if (!now.mouse) now.timer = setTimeout(lift, HOLD);
+      now = { key: el.dataset.drag, id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, x: ev.clientX, y: ev.clientY, on: false, t0: ev.timeStamp, mouse: ev.pointerType === "mouse" };
     };
     const move = (ev) => {
       if (!now || ev.pointerId !== now.id) return;
       now.x = ev.clientX;
       now.y = ev.clientY;
-      const far = Math.hypot(now.x - now.x0, now.y - now.y0) >= SLACK;
       if (!now.on) {
-        if (!far) return;
-        if (!now.mouse) { stop(); return; }
+        if (Math.hypot(now.x - now.x0, now.y - now.y0) < SLACK) return;
+        dragged = true;
         lift();
       }
-      if (far) { now.moved = true; dragged = true; }
       place();
     };
     const up = (ev) => {
       if (!now || ev.pointerId !== now.id) return;
-      const { on, moved, key } = now;
-      const over = on && moved ? targetAt(root, ev.clientX, ev.clientY) : null;
+      const { on, key, y0 } = now;
+      const flick = on && !now.mouse && Math.abs(ev.clientY - y0) > FLICK * (ev.timeStamp - now.t0);
+      const over = on && !flick ? targetAt(root, ev.clientX, ev.clientY) : null;
       stop();
+      if (flick) window.scrollBy({ top: (y0 - ev.clientY) * 2, behavior: "smooth" });
       if (over && over !== key) latest.current.onDrop(key, over);
     };
     const cancel = (ev) => { if (now && ev.pointerId === now.id) stop(); };
