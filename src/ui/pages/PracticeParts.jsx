@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { C } from "../../foundation/constants.js";
 import { WEEK, dayText, flipDate, isPractice, leaveOf, toggleWeek, weekdayOf } from "../../domain/practice/practice.js";
-import { addDrill, drillsOf, dropDrill, FOCUS, focusOf, patchDrill, setFocus } from "../../domain/practice/squads.js";
+import { addDrill, addFocus, drillsOf, dropDrill, FOCUS, focusOf, lastNote, patchDrill, setFocus } from "../../domain/practice/squads.js";
 import { lastNext } from "../../domain/practice/review.js";
-import { BALLS, TALLY_ITEMS, ballsOn, mostOn, tallyOf, tallyTrend } from "../../domain/practice/tally.js";
-import { act, btn, choose, field, note, sub } from "../theme.js";
+import { adviceOf, rankOf } from "../../domain/practice/rank.js";
+import { BALLS, LATELY, TALLY_ITEMS, ballsOn, mostOn, tallyOf } from "../../domain/practice/tally.js";
+import { act, btn, choose, field, link, note, sub } from "../theme.js";
 
 const line = { borderBottom: `1px solid ${C.edge}`, padding: "10px 0" };
 const DRILLS = ["接發", "發球", "對牆", "對傳", "跑傳", "攻擊", "舉球", "防守", "體能"];
@@ -66,36 +67,56 @@ export function WhoComes({ practice, people, date, manage, mayFlip, onLeave }) {
   );
 }
 
-function Lately({ people }) {
-  const last = (e, key) => tallyTrend(e, key).dots.at(-1);
-  const rows = people.map((e) => [e, last(e, "serve"), last(e, "receive")]);
-  const some = rows.filter(([, a, b]) => a || b);
-  const show = (x) => (x ? `${x.ok}／${x.n}` : "—");
+const TOP = 5;
+
+function Ranking({ people }) {
+  const { text, first } = adviceOf(people);
+  const [key, setKey] = useState(() => (first ? first.key : (TALLY_ITEMS.find(([k]) => rankOf(people, k).length) || TALLY_ITEMS[0])[0]));
+  const [all, setAll] = useState(false);
+  const [, label, good] = TALLY_ITEMS.find(([k]) => k === key);
+  const rows = rankOf(people, key);
+  const none = people.filter((e) => !rows.some((r) => r.id === e.id));
+  if (!TALLY_ITEMS.some(([k]) => rankOf(people, k).length)) return <div style={{ ...note, marginBottom: 18 }}>還沒有發球和接發的紀錄。練完記顆數，下次這裡就有排名。</div>;
   return (
-    <div role="group" aria-label="今天來的人最近的狀況" style={{ marginBottom: 18 }}>
-      <div style={{ ...sub, marginTop: 0 }}>會來的人，上次練得怎樣</div>
-      {!some.length ? <div style={note}>還沒有紀錄。練完記顆數，下次這裡就看得到。</div> : (
-        <>
-          <div className="flex" style={{ ...note, padding: "4px 0" }}><span style={{ flex: 1 }} /><span style={{ width: 84, textAlign: "right" }}>發球進</span><span style={{ width: 84, textAlign: "right" }}>接發到位</span></div>
-          {rows.map(([e, a, b]) => (
-            <div key={e.id} className="flex" style={{ fontSize: 16, padding: "4px 0" }}><span style={{ flex: 1 }}>{e.name}</span><span style={{ width: 84, textAlign: "right" }}>{show(a)}</span><span style={{ width: 84, textAlign: "right" }}>{show(b)}</span></div>
-          ))}
-        </>
-      )}
+    <div role="group" aria-label="誰最需要練" style={{ marginBottom: 14 }}>
+      {text && <div style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.5, marginBottom: 12 }}>{text}{first && <><br />這次可以先練{first.label}。</>}</div>}
+      <div className="flex" style={{ gap: 6 }}>{TALLY_ITEMS.map(([k, l]) => <button key={k} aria-pressed={key === k} onClick={() => setKey(k)} style={{ ...choose(key === k), flex: 1, minHeight: 46, fontSize: 16 }}>{l}排名</button>)}</div>
+      <div style={{ ...note, marginTop: 8 }}>{rows.length ? `最近 ${LATELY} 次${good}幾成，最需要練的在最上面` : `會來的人還沒記過${label}。`}</div>
+      {(all ? rows : rows.slice(0, TOP)).map((r, i) => (
+        <div key={r.id} className="flex items-center" style={{ ...line, padding: "8px 0", fontSize: 17 }}>
+          <span style={{ width: 28, fontSize: 15, color: C.muted }}>{i + 1}</span>
+          <b style={{ overflowWrap: "anywhere" }}>{r.name}</b>
+          <span style={{ ...note, flex: 1, marginLeft: 10 }}>{r.mark}</span>
+          <b>{r.pct}%</b>
+        </div>
+      ))}
+      {rows.length > 0 && none.length > 0 && (all || rows.length <= TOP) && <div style={{ ...note, marginTop: 8 }}>還沒記過：{none.map((e) => e.name).join("、")}</div>}
+      {rows.length > TOP && <button onClick={() => setAll(!all)} style={{ ...link, minHeight: 44 }}>{all ? "收起來" : `看全部 ${rows.length} 人`}</button>}
+    </div>
+  );
+}
+
+function LastReview({ text, done, onPut }) {
+  return (
+    <div className="flex items-center" style={{ gap: 10, border: `1px solid ${C.edge}`, borderRadius: 10, padding: "10px 12px", marginBottom: 18 }}>
+      <div style={{ flex: 1 }}><div style={note}>上次檢討寫的</div><b style={{ fontSize: 16 }}>{text}</b></div>
+      {onPut && (done ? <span style={note}>放好了</span> : <button onClick={onPut} style={{ ...btn, minHeight: 44, fontSize: 15, fontWeight: 700, color: "#1F5F9E", whiteSpace: "nowrap" }}>放進要注意</button>)}
     </div>
   );
 }
 
 export function Drills({ practice, people = [], date, manage, onPractice }) {
   const [own, setOwn] = useState("");
+  const [writing, setWriting] = useState(false);
   const list = drillsOf(practice, date).filter((d) => d.name !== FOCUS);
   const next = lastNext(practice);
   const add = (name) => onPractice((p) => addDrill(p, date, name));
+  const carried = list.some((d) => d.note && d.note === lastNote(practice, date, d.name));
   const left = DRILLS.filter((n) => !list.some((d) => d.name === n));
   return (
     <>
-      {next && <div style={{ marginBottom: 14 }}><div style={note}>上次檢討寫的</div><b style={{ fontSize: 16 }}>{next}</b></div>}
-      {manage && <Lately people={people} />}
+      {manage && <Ranking people={people} />}
+      {next && <LastReview text={next} done={focusOf(practice, date).includes(next)} onPut={manage ? () => onPractice((p) => addFocus(p, date, next)) : null} />}
       <div style={{ ...sub, marginTop: 0 }}>這次要練</div>
       {!list.length && <div style={note}>{manage ? "點下面的項目加進來。" : "還沒寫。"}</div>}
       {list.map((d) => (
@@ -104,14 +125,15 @@ export function Drills({ practice, people = [], date, manage, onPractice }) {
           {manage ? <input aria-label={`${d.name}怎麼練`} value={d.note} maxLength={80} placeholder="組數、顆數或重點，可以不填" onChange={(ev) => { const { value } = ev.target; onPractice((p) => patchDrill(p, date, d.name, value)); }} style={field} /> : d.note && <div style={note}>{d.note}</div>}
         </div>
       ))}
+      {manage && carried && <div style={{ ...note, marginTop: 8 }}>組數自動帶上次寫的，可以改。</div>}
       {manage && (
         <>
           <div style={sub}>再加一項</div>
-          <div className="flex flex-wrap" style={{ gap: 8 }}>{left.map((n) => <button key={n} aria-label={`加${n}`} onClick={() => add(n)} style={{ ...btn, minHeight: 44, fontSize: 16 }}>{n}</button>)}</div>
-          <div className="flex gap-2" style={{ marginTop: 10 }}>
-            <input aria-label="自己寫一項" value={own} maxLength={20} placeholder="自己寫" onChange={(ev) => setOwn(ev.target.value)} style={{ ...field, flex: 1 }} />
-            <button disabled={!own.trim()} onClick={() => { add(own.trim()); setOwn(""); }} style={{ ...btn, minHeight: 44, fontSize: 15, opacity: own.trim() ? 1 : 0.4 }}>加</button>
-          </div>
+          <div className="flex flex-wrap" style={{ gap: 8 }}>{left.map((n) => <button key={n} aria-label={`加${n}`} onClick={() => add(n)} style={{ ...btn, minHeight: 44, fontSize: 16 }}>{n}</button>)}{!writing && <button onClick={() => setWriting(true)} style={{ ...btn, minHeight: 44, fontSize: 16 }}>自己寫</button>}</div>
+          {writing && <div className="flex gap-2" style={{ marginTop: 10 }}>
+            <input aria-label="自己寫一項" value={own} maxLength={20} placeholder="例如：攔網" autoFocus onChange={(ev) => setOwn(ev.target.value)} style={{ ...field, flex: 1 }} />
+            <button disabled={!own.trim()} onClick={() => { add(own.trim()); setOwn(""); setWriting(false); }} style={{ ...btn, minHeight: 44, fontSize: 15, opacity: own.trim() ? 1 : 0.4 }}>加</button>
+          </div>}
         </>
       )}
       <div style={sub}>要注意什麼</div>
