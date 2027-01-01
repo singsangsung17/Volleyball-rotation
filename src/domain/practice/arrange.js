@@ -159,8 +159,10 @@ export const lineupFor = (base, mode, court, liberoId = null) => {
   const sameShape = base.mode === mode;
   const who = {};
   court.forEach((id, z) => { if (id) who[id] = { role: slotRoleAt(PRESETS[mode], z, 0), ...(liberoId && PRESETS[mode][z] === guardRole(mode) ? { libero: true } : {}) }; });
+  const turned = (map) => rotateTeam({ court: EMPTY_COURT, tweaks: map }, -(base.slotRot || 0)).tweaks;
+  const kept = (key) => (!base[key] ? {} : { [key]: sameShape ? turned(base[key]) : {} });
   return {
-    ...base, mode, slotRot: 0, court, liberoId, who, pri: {}, tweaks: sameShape ? rotateTeam({ court: EMPTY_COURT, tweaks: base.tweaks }, -(base.slotRot || 0)).tweaks : {},
+    ...base, mode, slotRot: 0, court, liberoId, who, pri: {}, tweaks: sameShape ? turned(base.tweaks) : {}, ...kept("moved"), ...kept("why"),
     recvMode: mode === LEFT && (!base.recvMode || base.recvMode === "R5") ? "R3" : base.recvMode || "R5",
   };
 };
@@ -246,6 +248,8 @@ export const arrange = (practice, roster, date, lineup, goal, levelOf, scoreOf =
 export const secondTeam = (roster, teams, off, levelOf, scoreOf = () => 0, valueOf = null) => {
   const people = off.map((id) => roster.find((e) => e.id === id)).filter(Boolean);
   const base = { ...teams[0].lineup, tweaks: {} };
+  delete base.moved;
+  delete base.why;
   return makeTeam(byPower(people, levelOf), planFor(people, base.mode).mode, false, levelOf, base, teams[0].note, scoreOf, valueOf);
 };
 

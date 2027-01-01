@@ -7,6 +7,7 @@ export const btn = {
 export const ACCENT = "#1F5F9E";
 export const SOFT = "#E4EEF8";
 export const SOFT_EDGE = "#8FB3D6";
+export const MARK = "#FFE9A8";
 export const primary = { ...btn, background: ACCENT, border: `1px solid ${ACCENT}`, color: "#fff", fontWeight: 700 };
 export const tint = { ...btn, color: ACCENT, fontWeight: 700 };
 export const lit = (on) => (on

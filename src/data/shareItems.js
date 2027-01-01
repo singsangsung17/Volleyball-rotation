@@ -124,7 +124,7 @@ const dropGone = (team) => {
   return same ? team : { ...team, court, liberoId };
 };
 
-export const squadLineup = (team) => omit(lineupOf(team), ["name", "anchors", "pickLimit"]);
+export const squadLineup = (team) => omit(lineupOf(team), ["name", "anchors", "anchorLog", "pickLimit"]);
 
 export const wearLineup = (team, body) => {
   const { who = {}, ...rest } = body;

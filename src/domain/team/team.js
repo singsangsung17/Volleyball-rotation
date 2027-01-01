@@ -105,6 +105,8 @@ export const rotateTeam = (t, step) => ({
   slotRot: ((t.slotRot || 0) + step + 6) % 6,
   tweaks: shiftRounds(t.tweaks, -step),
   pri: shiftRounds(t.pri, -step),
+  ...(t.moved ? { moved: shiftRounds(t.moved, -step) } : {}),
+  ...(t.why ? { why: shiftRounds(t.why, -step) } : {}),
 });
 export const roundsAhead = (court, started) =>
   Math.max(0, [0, 1, 2, 3, 4, 5].findIndex((k) => started.every((id, i) => id === court[(i + k) % 6])));

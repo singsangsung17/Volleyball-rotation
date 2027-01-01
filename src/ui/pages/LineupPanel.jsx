@@ -9,7 +9,7 @@ import { act, flat, link, note, SOFT } from "../theme.js";
 const plain = { border: "none", background: "none", fontFamily: "inherit", color: C.ink, cursor: "pointer", minHeight: 44, padding: "4px 8px", margin: "0 -8px", borderRadius: 8, textAlign: "left", fontSize: 20, lineHeight: 1.25 };
 const grey = { fontSize: 17, color: C.muted };
 
-export function LineupPanel({ team, onTeam, onMode, onSheet, onMore, onPlayers, onBack = null }) {
+export function LineupPanel({ team, onTeam, onMode, onSheet, onMore, onPlayers, news = "", onNews, onBack = null }) {
   const [sel, setSel] = useState(null);
   const { court, liberoId } = team;
   const people = team.roster.filter((e) => e.name);
@@ -34,7 +34,7 @@ export function LineupPanel({ team, onTeam, onMode, onSheet, onMore, onPlayers, 
       <div style={{ marginTop: 10 }}><ModeSelect mode={team.mode} onMode={(k) => { setSel(null); onMode(k); }} /></div>
       <CourtBox lineup={{ ...team, who }} nameOf={nameOf} picked={sel && !seat ? sel.id : null} gap={seat ? sel.z : null}
         onTap={tap} onGap={(z) => (sel && !seat ? save((t) => putSeat(t, sel.id, z)) : setSel(seat && sel.z === z ? null : { z }))} />
-      <CourtTools lineup={team} onTurn={() => save((t) => rotateTeam(t, 1))} onSwap={(a, b) => save((t) => swapSeats(t, a, b))} onSheet={onSheet} onMore={onMore} />
+      <CourtTools lineup={team} onTurn={() => save((t) => rotateTeam(t, 1))} onSwap={(a, b) => save((t) => swapSeats(t, a, b))} onSheet={onSheet} onMore={onMore} news={news} onNews={onNews} />
       <div style={{ borderTop: `1px solid ${C.edge}`, marginTop: 8, paddingTop: 8 }} role="group" aria-label="還沒上場">
         <div style={{ ...grey, fontSize: 16, minHeight: 36 }}>還沒上場</div>
         {off.length > 0 ? <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(76px, 1fr))", justifyItems: "start", rowGap: 4 }}>{off.map(person)}</div>
