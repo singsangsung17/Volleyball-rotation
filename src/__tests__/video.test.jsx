@@ -38,7 +38,7 @@ const start = async (video, how = "按兩下") => {
   render(<RotationBoard />);
   await flush();
   if (screen.queryByRole("button", { name: "進入" })) press("進入");
-  press("陣容");
+  press("比賽"); press(/^正式陣容/);
   press("4-2 兩邊");
   press("比賽");
   press("＋ 新增比賽");

@@ -13,6 +13,7 @@ let root;
 let host;
 const button = (text) => [...host.querySelectorAll("button")].find((b) => b.textContent.trim() === text);
 const click = (text) => act(async () => { button(text).click(); });
+const openLineup = () => act(async () => { [...host.querySelectorAll("button")].find((b) => b.textContent.startsWith("正式陣容")).click(); });
 const addPlayer = async (name) => {
   if (button("＋ 新增")) await click("＋ 新增");
   const input = host.querySelector("form input");
@@ -60,7 +61,7 @@ describe("存檔比程式新", () => {
   it("按「儲存」不會寫入", async () => {
     await mount(newerSave);
     await click("進入");
-    await click("陣容");
+    await click("比賽"); await openLineup();
     await click("儲存");
     await wait(2000);
     expect(saved()).toBe(newerSave);
@@ -98,7 +99,7 @@ describe("存檔比程式新", () => {
     expect(host.textContent).not.toContain(NOTICE);
     await click("進入");
     await addPlayer("甲");
-    await click("陣容");
+    await click("比賽"); await openLineup();
     await click("儲存");
     expect(JSON.parse(saved()).teams[0].roster).toHaveLength(1);
   });
@@ -110,7 +111,7 @@ describe("存檔版本相同或沒有存檔", () => {
     await mount(JSON.stringify({ v: STORAGE_V, teams: [team], activeId: team.id, match: null, sets: [] }));
     expect(host.textContent).not.toContain(NOTICE);
     await addPlayer("甲");
-    await click("陣容");
+    await click("比賽"); await openLineup();
     await click("儲存");
     const d = JSON.parse(saved());
     expect(Object.keys(d)).toEqual(["v", "teams", "activeId", "match", "sets", "games"]);
@@ -123,7 +124,7 @@ describe("存檔版本相同或沒有存檔", () => {
     await mount();
     expect(host.textContent).not.toContain(NOTICE);
     await click("進入");
-    await click("陣容");
+    await click("比賽"); await openLineup();
     await click("儲存");
     expect(JSON.parse(saved()).v).toBe(STORAGE_V);
   });

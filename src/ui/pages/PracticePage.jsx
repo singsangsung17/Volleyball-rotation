@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { C } from "../../foundation/constants.js";
 import { dateOf } from "../../domain/match/game.js";
 import { WEEK, practiceOf, awayOn, comingDates, countLeft, dayText, daysTo, lastLeave, leaveOf, nextGameOf, pastDates, setLeave, weekdayOf } from "../../domain/practice/practice.js";
 import { drillsOf, readyOn, showManagers, pubState, pubText, publish, squadName, squadsOn } from "../../domain/practice/squads.js";
 import { TALLY_ITEMS, countOn } from "../../domain/practice/tally.js";
 import { BackHead } from "../components/BackHead.jsx";
+import { Row } from "../components/Row.jsx";
 import { Count, Drills, PlanEditor, TallyForm, WeekPick, WhoComes } from "./PracticeParts.jsx";
 import { PubPanel } from "./PubPanel.jsx";
 import { SquadPanel } from "./SquadPanel.jsx";
-import { act, btn, choose, field, flat, link, note, plainBtn } from "../theme.js";
+import { act, choose, field, flat, link, note, plainBtn } from "../theme.js";
 
 const stampText = (x, today) => {
   if (!x) return null;
@@ -37,13 +37,6 @@ function DateStrip({ dates, date, today, label, onPick }) {
     </div>
   );
 }
-
-const Row = ({ name, text, right, stamp, onClick }) => (
-  <button onClick={onClick} style={{ ...btn, display: "block", width: "100%", minHeight: 66, border: "none", borderBottom: `1px solid ${C.edge}`, borderRadius: 0, background: "none", padding: "10px 0", textAlign: "left" }}>
-    <span className="flex items-baseline" style={{ gap: 10, fontSize: 19 }}><b style={{ flex: 1 }}>{name}</b><span style={{ whiteSpace: "nowrap" }}><b>{right}</b>{" "}<span aria-hidden style={{ color: C.muted }}>›</span></span></span>
-    <span className="flex items-baseline" style={{ gap: 10, marginTop: 3 }}><span style={{ flex: 1, minWidth: 0, fontSize: 16 }}>{text}</span>{stamp && <span style={{ color: C.muted, fontSize: 12, whiteSpace: "nowrap" }}>{stamp}</span>}</span>
-  </button>
-);
 
 function Publish({ practice, roster, date, me, onPractice, onChoose }) {
   const [copied, setCopied] = useState(null);
@@ -83,7 +76,7 @@ function ChooseWho({ onManagers, onAll }) {
 
 const TITLES = { who: "誰會來", drills: "練什麼", squads: "分隊和站位", tally: "記顆數" };
 
-export function PracticePage({ team, games, me, start = null, at = null, lineup, onPractice, onGames, onLineup, onOpen, onTally, onBalls, onAnalysis, own = false, onFormal, whoDid = () => null }) {
+export function PracticePage({ team, games, me, start = null, at = null, lineup, onPractice, onGames, onLineup, onOpen, onTally, onBalls, onAnalysis, whoDid = () => null }) {
   const [today] = useState(() => dateOf());
   const practice = practiceOf(team);
   const { plan } = practice;
@@ -102,15 +95,6 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
   const onPlan = (fn) => onPractice((p) => ({ ...p, plan: fn(p.plan) }));
   const go = (v) => { setView(v); window.scrollTo(0, 0); };
   const top = <Count game={game} left={game ? countLeft(plan, today, game.date) : 0} manage={manage} onGames={onGames} />;
-  const formal = onFormal && (
-    <div style={{ marginTop: 20 }}>
-      <b style={{ fontSize: 16 }}>{own ? "你試排的陣容" : "平常的陣容"}</b>
-      <div className="flex gap-2" style={{ marginTop: 8 }}>
-        <button onClick={() => onFormal("flow")} style={plainBtn}>一球一球走</button>
-        <button onClick={() => onFormal("sheet")} style={plainBtn}>六輪全圖和試排</button>
-      </div>
-    </div>
-  );
 
   if (manage && view === "first") {
     return (
@@ -128,7 +112,7 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
     return (
       <div style={flat}>{top}<b style={{ fontSize: 18 }}>還沒有排練習日</b>
         {manage ? <button onClick={() => go("first")} style={{ ...act, marginTop: 12 }}>排練習日</button> : <div style={note}>管理員排好以後，會出現在這裡。</div>}
-        {!manage && formal}
+        
       </div>
     );
   }
@@ -147,7 +131,7 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
           </div>
         ) : <div style={{ ...note, marginTop: 8 }}>你的連結沒有對到名單上的人，請管理員從名單上點你的名字，產生新的連結。</div>}
         <div style={{ ...note, marginTop: 6 }}>之後的也可以先填。同學看不到誰請假，只有管理員和教練看得到。</div>
-        {pubbed(me.playerId)}{formal}
+        {pubbed(me.playerId)}
       </div>
     );
   }

@@ -4,20 +4,29 @@ import { LATELY, TALLY_ITEMS, tallyTrend } from "../../domain/practice/tally.js"
 import { receiveOf, serveOf } from "../../domain/match/skill.js";
 import { dayText } from "../../domain/practice/practice.js";
 import { Spark } from "../components/Spark.jsx";
+import { TrendPanel } from "./TrendPanel.jsx";
 import { act, btn, choose, flat, note } from "../theme.js";
 
 const inGame = { serve: ["發球成功率", (id, sets) => serveOf(id, sets).ok], receive: ["接發到位率", (id, sets) => receiveOf(id, sets).good] };
 
-export function AnalysisPage({ roster, sets, seeOnly = null, onRecord }) {
+export function AnalysisPage({ roster, sets, games, all, seeOnly = null, onRecord }) {
+  const [view, setView] = useState("practice");
   const [key, setKey] = useState("serve");
   const [open, setOpen] = useState(seeOnly);
   const [, label, good] = TALLY_ITEMS.find(([k]) => k === key);
   const people = roster.filter((e) => (seeOnly ? e.id === seeOnly : e.name));
   const rows = people.map((e) => ({ e, ...tallyTrend(e, key) })).filter((r) => r.dots.length);
   const [name, calc] = inGame[key];
-  return (
+  const tabs = !seeOnly && (
+    <div role="group" aria-label="看什麼變化" className="flex" style={{ gap: 6, marginBottom: 12 }}>
+      {[["practice", "練習的變化"], ["game", "全隊比賽趨勢"]].map(([k, l]) => <button key={k} aria-pressed={view === k} onClick={() => setView(k)} style={{ ...choose(view === k), flex: 1, minHeight: 46, fontSize: 16 }}>{l}</button>)}
+    </div>
+  );
+  if (!seeOnly && view === "game") return <>{tabs}<TrendPanel sets={all} games={games} heading="全隊比賽趨勢" /></>;
+  return (<>
+    {tabs}
     <div style={flat}>
-      <h1 style={{ fontSize: 22, fontWeight: 800, margin: 0 }}>{seeOnly ? "我練習的變化" : "練習的變化"}</h1>
+      {seeOnly && <h1 style={{ fontSize: 18, fontWeight: 800, margin: 0 }}>我練習的變化</h1>}
       <div style={note}>{seeOnly ? "只有你、管理員和教練看得到。" : "學妹只看得到自己的。"}</div>
       <div className="flex" style={{ gap: 6, marginTop: 12 }}>{TALLY_ITEMS.map(([k, l]) => <button key={k} aria-pressed={key === k} onClick={() => setKey(k)} style={{ ...choose(key === k), flex: 1, minHeight: 46, fontSize: 16 }}>{l}</button>)}</div>
       {!rows.length && (
@@ -50,5 +59,5 @@ export function AnalysisPage({ roster, sets, seeOnly = null, onRecord }) {
       </div>
       {rows.length > 0 && <div style={{ ...note, marginTop: 12 }}>右邊的數字是最後一次{good}幾顆。一次的顆數少，會高高低低，記滿 {LATELY * 2} 次才拿最近 {LATELY} 次跟之前比。</div>}
     </div>
-  );
+  </>);
 }
