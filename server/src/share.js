@@ -127,9 +127,29 @@ export class ShareService {
       const me = await this.captainOf(cx, token);
       if (playerId) {
         const [[had]] = await cx.query("SELECT id FROM shared_member WHERE team_id = ? AND player_id = ? AND revoked_at IS NULL FOR UPDATE", [me.teamId, playerId]);
-        if (had) throw new ShareError(409, "這個人已經有連結了");
+        if (had && !(role === "captain" && playerId === me.playerId)) throw new ShareError(409, "這個人已經有連結了");
       }
       return this.addMember(cx, me.teamId, { name, role, playerId });
+    });
+  }
+
+  async setMember(token, id, { role, playerId }) {
+    if (role === undefined ? !isId(playerId) : !["captain", "member"].includes(role)) throw new ShareError(400, "資料不對");
+    return this.tx(async (cx) => {
+      const me = await this.captainOf(cx, token);
+      const [[one]] = await cx.query("SELECT id, role, player_id FROM shared_member WHERE id = ? AND team_id = ? AND revoked_at IS NULL FOR UPDATE", [id, me.teamId]);
+      if (!one) throw new ShareError(404, "找不到這個人");
+      if (role !== undefined) {
+        if (id === me.id) throw new ShareError(400, "不能改自己的管理權");
+        if (!one.player_id || one.role === "coach") throw new ShareError(400, "只有名單上的球員可以加管理權");
+        await cx.query("UPDATE shared_member SET role = ? WHERE id = ?", [role, id]);
+        return { id };
+      }
+      if (one.role !== "captain" || one.player_id) throw new ShareError(400, "這條連結不能改成別人");
+      const [[had]] = await cx.query("SELECT id FROM shared_member WHERE team_id = ? AND player_id = ? AND revoked_at IS NULL FOR UPDATE", [me.teamId, playerId]);
+      if (had) throw new ShareError(409, "這個人已經有連結了");
+      await cx.query("UPDATE shared_member SET player_id = ? WHERE id = ?", [playerId, id]);
+      return { id };
     });
   }
 
@@ -152,10 +172,11 @@ export class ShareService {
     });
   }
 
-  async sync(token, { seq = 0, changes = [] }) {
+  async sync(token, { seq = 0, changes = [], v = 1 }) {
     if (!Number.isInteger(seq) || seq < 0 || !Array.isArray(changes) || changes.length > 200 || !changes.every(isChange)) throw new ShareError(400, "資料不對");
     return this.tx(async (cx) => {
-      const me = await this.memberOf(cx, token);
+      const who = await this.memberOf(cx, token);
+      const me = who.role === "captain" && who.playerId && v < 2 ? { ...who, role: "member" } : who;
       const now = this.now();
       if (!me.joinedAt) await cx.query("UPDATE shared_member SET joined_at = ? WHERE id = ?", [now, me.id]);
       const rejected = changes.length ? await this.write(cx, me, changes, now) : [];

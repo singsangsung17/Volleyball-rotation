@@ -3,7 +3,7 @@ import { C } from "../../foundation/constants.js";
 import { share } from "../../data/share.js";
 import { btn, primary, field, title, hint } from "../theme.js";
 import { Field } from "../components/Field.jsx";
-import { ROLE_NAME, isTrial, linkOf } from "../invite.js";
+import { ROLE_NAME, roleText, isTrial, linkOf } from "../invite.js";
 import { AllLinks } from "./AllLinks.jsx";
 
 const box = { marginTop: 16, paddingTop: 14, borderTop: `1px solid ${C.edge}` };
@@ -128,6 +128,7 @@ function Manage({ shared, roster }) {
   const [bad, setBad] = useState(null);
   const [busy, setBusy] = useState(false);
   const [coach, setCoach] = useState("");
+  const [mine, setMine] = useState("");
   const [armed, setArmed] = useState(null);
   const people = shared.people.filter((p) => !p.revoked);
   const linked = new Set(people.map((p) => p.playerId).filter(Boolean));
@@ -166,13 +167,30 @@ function Manage({ shared, roster }) {
         <button disabled={busy || !coach.trim()} onClick={async () => { if (await run(coach.trim(), () => share.invite({ name: coach, role: "coach" }))) setCoach(""); }}
           style={{ ...btn, opacity: coach.trim() ? 1 : 0.4 }}>產生教練的連結</button>
       </div>
-      <button disabled={busy} onClick={() => run(shared.me.name, () => share.invite({ name: shared.me.name, role: "captain" }))} style={{ ...btn, marginTop: 8 }}>我的另一台裝置也要用</button>
+      <button disabled={busy} onClick={() => run(shared.me.name, () => share.invite({ name: shared.me.name, role: "captain", playerId: shared.me.playerId || null }))} style={{ ...btn, marginTop: 8 }}>我的另一台裝置也要用</button>
+      {!shared.me.playerId && (
+        <label style={{ display: "block", marginTop: 14 }}>
+          <span style={{ fontWeight: 800 }}>你也是球員嗎？</span>
+          <select aria-label="我是名單上的誰" value={mine} disabled={busy} onChange={(ev) => setMine(ev.target.value)} style={{ ...field, marginTop: 6 }}>
+            <option value="">選名單上的自己</option>
+            {rest.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+          </select>
+          <span style={{ ...hint, display: "block", marginTop: 4 }}>選了就看得到自己在第幾隊和自己的進步。找不到自己的話，你已經有一條球員連結，在下面幫那一條加管理權。</span>
+          {mine && <button disabled={busy} onClick={async () => { if (await run(shared.me.name, () => share.setMember(shared.me.id, { playerId: mine }))) setMine(""); }} style={{ ...primary, marginTop: 6 }}>就是我</button>}
+        </label>
+      )}
       <div style={{ fontWeight: 800, marginTop: 16 }}>有連結的人</div>
       {people.map((p) => (
         <div key={p.id} className="flex items-center gap-2 flex-wrap" style={{ borderTop: `1px solid ${C.edge}`, padding: "8px 0", marginTop: 4 }}>
-          <span style={{ flex: 1, minWidth: 110 }}><b>{p.name}</b> <span style={hint}>{ROLE_NAME[p.role]}・{p.id === shared.me.id ? "這台裝置" : p.joined ? "已加入" : "還沒打開連結"}</span></span>
+          <span style={{ flex: 1, minWidth: 110 }}><b>{p.name}</b> <span style={hint}>{roleText(p)}・{p.id === shared.me.id ? "這台裝置" : p.joined ? "已加入" : "還沒打開連結"}</span></span>
           {p.id !== shared.me.id && (
             <>
+              {p.playerId && p.role !== "coach" && (
+                <button disabled={busy} aria-label={`${p.role === "captain" ? "拿掉" : "加"}${p.name}的管理權`}
+                  onClick={twice(`r${p.id}`, () => run(p.name, () => share.setMember(p.id, { role: p.role === "captain" ? "member" : "captain" })))} style={hot(`r${p.id}`)}>
+                  {armed === `r${p.id}` ? (p.role === "captain" ? "確定拿掉" : "什麼都能改，確定") : p.role === "captain" ? "拿掉管理權" : "加管理權"}
+                </button>
+              )}
               <button disabled={busy} aria-label={`給${p.name}換一條新連結`} onClick={twice(`n${p.id}`, () => replace(p, () => share.relink(p.id)))} style={hot(`n${p.id}`)}>
                 {armed === `n${p.id}` ? "舊的會不能用，確定" : "換新連結"}
               </button>
@@ -183,6 +201,7 @@ function Manage({ shared, roster }) {
           )}
         </div>
       ))}
+      <div style={{ ...hint, marginTop: 6 }}>加了管理權，那個人用原本的連結就能改名單、陣容和每一場比賽，也看得到大家的請假和數據。連結貼過群組的，先按「換新連結」，再私訊給本人。</div>
       <div style={{ ...hint, marginTop: 6 }}>作廢後，那個人不能再看到新的資料，也不能再傳資料上來。已經存在對方裝置裡的不會消失。</div>
     </>
   );
@@ -195,7 +214,7 @@ export function SharePanel({ shared, teams }) {
   return (
     <div style={box}>
       <div style={title}>大家一起更新</div>
-      <div style={{ ...hint, marginTop: 4 }}>「{shared.team.name}」正在共用。你是{shared.me.name}（{ROLE_NAME[shared.me.role]}）。</div>
+      <div style={{ ...hint, marginTop: 4 }}>「{shared.team.name}」正在共用。你是{shared.me.name}（{roleText(shared.me)}）。</div>
       {shared.me.role === "captain" && <Manage shared={shared} roster={team ? team.roster : []} />}
       <button onClick={() => { if (armed) { setArmed(false); share.leave(); } else setArmed(true); }}
         style={{ ...btn, border: "none", background: "none", paddingLeft: 0, color: armed ? C.red : C.muted, fontSize: 12, marginTop: 10 }}>

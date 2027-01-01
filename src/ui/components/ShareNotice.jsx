@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { C } from "../../foundation/constants.js";
 import { share } from "../../data/share.js";
-import { ROLE_NAME } from "../invite.js";
+import { roleText } from "../invite.js";
 import { btn, primary, card, title, hint } from "../theme.js";
 
 const amber = { ...card, borderColor: "#D9A621", background: "#F6E3A1", marginBottom: 8, padding: 10, fontSize: 13, fontWeight: 700 };
@@ -19,7 +19,7 @@ export function ShareNotice({ shared, refused, onSeen, onManage }) {
       {shared.status === "ok" && (
         <div className="flex items-center gap-2" style={{ fontSize: 12, color: C.muted, marginBottom: 6 }}>
           <span aria-hidden style={{ width: 8, height: 8, borderRadius: 8, background: C.green }} />
-          <span style={{ flex: 1 }}>跟「{shared.team.name}」一起更新・你是{shared.me.name}（{ROLE_NAME[shared.me.role]}）</span>
+          <span style={{ flex: 1 }}>跟「{shared.team.name}」一起更新・你是{shared.me.name}（{roleText(shared.me)}）</span>
           {shared.me.role === "captain" && <button onClick={onManage} style={{ ...btn, padding: "3px 9px", fontSize: 12 }}>管理連結</button>}
         </div>
       )}
@@ -64,7 +64,7 @@ export function JoinCard({ token, shared, disabled, onDone }) {
         <>
           <div style={title}>{who.me.name}，加入「{who.team.name}」</div>
           <div style={{ ...hint, marginTop: 6 }}>
-            你是{ROLE_NAME[who.me.role]}。你記的比賽會寫上你的名字，全隊都看得到。這條連結就是你的身分，不要傳給別人。
+            你是{roleText(who.me)}。你記的比賽會寫上你的名字，全隊都看得到。這條連結就是你的身分，不要傳給別人。
           </div>
           {who.me.joined && !same && (
             <div role="alert" style={{ color: C.red, fontSize: 13, fontWeight: 700, marginTop: 8 }}>
@@ -73,7 +73,7 @@ export function JoinCard({ token, shared, disabled, onDone }) {
           )}
           {shared.on && !same && (
             <div role="alert" style={{ color: C.red, fontSize: 13, fontWeight: 700, marginTop: 8 }}>
-              這台裝置現在是{shared.me.name}（{ROLE_NAME[shared.me.role]}）。按下去會換成{who.me.name}，還沒傳出去的資料會用{who.me.name}的名字送出。
+              這台裝置現在是{shared.me.name}（{roleText(shared.me)}）。按下去會換成{who.me.name}，還沒傳出去的資料會用{who.me.name}的名字送出。
             </div>
           )}
         </>

@@ -28,6 +28,7 @@ export const shareRouter = (service) => {
   router.post("/sync", gate((req) => service.sync(token(req), body(req))));
   router.post("/members", gate((req) => service.invite(token(req), body(req))));
   router.post("/members/:id/link", gate((req) => service.relink(token(req), req.params.id)));
+  router.patch("/members/:id", gate((req) => service.setMember(token(req), req.params.id, body(req))));
   router.delete("/members/:id", gate((req) => service.revoke(token(req), req.params.id)));
   return router;
 };
