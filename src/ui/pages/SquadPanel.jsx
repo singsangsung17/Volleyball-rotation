@@ -5,7 +5,7 @@ import { act, btn, card, choose, field, hint, note as small, plainBtn, sub } fro
 
 const chip = { ...btn, minHeight: 44, fontSize: 16 };
 
-export function SquadPanel({ practice, roster, date, lineup, manage, onPractice, onLineup }) {
+export function SquadPanel({ practice, roster, date, lineup, manage, onPractice, onLineup, stampOf = () => null }) {
   const [open, setOpen] = useState(null);
   const { teams, record } = squadsOn(practice, roster, date);
   const nameOf = (id) => (roster.find((e) => e.id === id) || {}).name || "？";
@@ -33,7 +33,7 @@ export function SquadPanel({ practice, roster, date, lineup, manage, onPractice,
         const empty = t.lineup.court.filter((id) => !id).length;
         return (
           <div key={i} role="group" aria-label={squadName(i)}>
-            <div style={sub}>{squadName(i)} <span style={{ ...small, fontWeight: 400 }}>{t.ids.length} 人，{MODE_LABEL[t.lineup.mode] || "還沒選陣形"}</span></div>
+            <div style={sub}>{squadName(i)} <span style={{ ...small, fontWeight: 400 }}>{t.ids.length} 人，{MODE_LABEL[t.lineup.mode] || "還沒選陣形"}</span>{stampOf(i) && <span style={{ float: "right", color: C.muted, fontSize: 12, fontWeight: 400, lineHeight: 2 }}>{stampOf(i)}</span>}</div>
             <div className="flex flex-wrap" style={{ gap: 8 }}>{t.ids.map((id) => nameChip(id, i))}</div>
             {inTeam === i && mover}
             {t.away.length > 0 && <div role="alert" style={{ color: C.red, fontSize: 14.5, fontWeight: 700, marginTop: 8 }}>{t.away.map(nameOf).join("、")}請假了，那一格空出來了。</div>}

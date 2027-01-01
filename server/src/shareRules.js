@@ -35,6 +35,21 @@ export const cleanBody = (kind, body) => {
   return body;
 };
 
+export const legacyDate = (c) => (c.kind === "day" && c.id.includes("@") ? c.id.split("@")[1] : null);
+export const isSplit = (c, oldBody) => c.kind === "day" && !c.id.includes("@") && !!oldBody && !oldBody.teams && /^\d{4}-\d\d-\d\d$/.test(c.id);
+export const sameAsLegacy = (c, whole) => {
+  if (c.kind !== "day" || !whole || !whole.teams || !c.body) return false;
+  const [part, date] = c.id.split("@");
+  if (!date) {
+    const rest = { ...whole };
+    ["teams", "drills", "ready"].forEach((k) => { delete rest[k]; });
+    return sameBody(rest, c.body);
+  }
+  if (part === "drills") return sameBody({ list: whole.drills || [] }, c.body);
+  const squad = /^squad\d$/.test(part) && whole.teams[Number(part.slice(5)) - 1];
+  return !!squad && sameBody(squad, c.body);
+};
+
 export const isChange = (c) =>
   !!c && KINDS.includes(c.kind) && typeof c.id === "string" && c.id.length > 0 && c.id.length <= 120
   && (c.body === null || (typeof c.body === "object" && !Array.isArray(c.body) && JSON.stringify(c.body).length <= MAX_ITEM));

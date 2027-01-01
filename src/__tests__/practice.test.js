@@ -43,6 +43,19 @@ describe("練習的共用", () => {
     expect(back.practice).toEqual(p);
     expect(leaveOf(setLeave(p, "p1", "2027-01-02", null), "p1", "2027-01-02")).toBe(null);
   });
+  it("練什麼和每一隊分開送；別人改另一隊，自己的不會動", () => {
+    const D = "2027-01-02";
+    const sq = (...ids) => ({ ids, lineup: { court: ids }, note: "" });
+    const day = { teams: [sq("p1"), sq("p2")], record: { p1: "記分" }, drills: [{ name: "接發", note: "" }], ready: { id: "a", name: "甲", at: 5 } };
+    const has = { teams: [{ ...team, practice: { ...p, days: { [D]: day } } }], sets: [], games: [], match: null };
+    const all = toItems(has, "t", { id: "c", role: "captain" });
+    expect(Object.keys(all).filter((k) => k.startsWith("day")).sort()).toEqual([`day:${D}`, `day:drills@${D}`, `day:ready@${D}`, `day:squad1@${D}`, `day:squad2@${D}`, `day:squad3@${D}`]);
+    const put = (teams, items) => putTeams(teams, Object.entries(items).map(([key, body]) => ({ key, body })), { teamId: "t", teamName: "隊" });
+    expect(put([], all)[0].practice.days[D]).toEqual(day);
+    const next = put(has.teams, { [`day:squad2@${D}`]: sq("p1", "p2") })[0].practice.days[D];
+    expect(next).toEqual({ ...day, teams: [day.teams[0], sq("p1", "p2")] });
+    expect(put(has.teams, { [`day:squad2@${D}`]: { off: true } })[0].practice.days[D].teams).toEqual([day.teams[0]]);
+  });
   it("伺服器：別人的請假和草稿看不到也改不了，不能整筆刪掉", () => {
     const me = { id: "m", role: "member", playerId: "p1" };
     const at = (kind, id, body = {}) => ({ kind, id, body });

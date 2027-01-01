@@ -46,6 +46,10 @@ describe("練習頁", () => {
     press("加接發");
     fireEvent.change(screen.getByLabelText("接發怎麼練"), { target: { value: "3 組" } });
     press("回到上一頁");
+    press("發布");
+    press("先給管理層看");
+    expect(last().pubs).toEqual({});
+    expect(document.body.textContent).toContain("排好了，學妹還看不到");
     press("發布給大家看");
     expect(last().pubs["2027-01-02"].drills).toEqual([{ name: "接發", note: "3 組" }]);
     press("看大家看到的樣子");
@@ -61,7 +65,7 @@ describe("練習頁", () => {
     expect(screen.queryByText("乙")).toBe(null);
     press("1/5（二）");
     press("請假");
-    expect(last().leaves).toEqual({ p1: { dates: { "2027-01-05": { id: "m", name: "甲", own: true } } } });
+    expect(last().leaves).toEqual({ p1: { dates: { "2027-01-05": { id: "m", name: "甲", own: true, at: expect.any(Number) } } } });
     press("會來");
     expect(last().leaves.p1.dates).toEqual({});
   });

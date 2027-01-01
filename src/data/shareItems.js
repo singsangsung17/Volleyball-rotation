@@ -30,6 +30,32 @@ export const LINEUP = keyOf("lineup", "main");
 
 const PRACTICE = ["plan", "leave", "day", "pub"];
 export const isPracticeKind = (kind) => PRACTICE.includes(kind);
+const isDate = (id) => /^\d{4}-\d\d-\d\d$/.test(id);
+export const partId = (part, date) => `${part}@${date}`;
+const MOST = 3;
+const splitDay = (date, { teams = [], drills, ready, ...rest }) => [
+  ...Array.from({ length: MOST }, (_, i) => [partId(`squad${i + 1}`, date), teams[i] || { off: true }]),
+  ...(drills ? [[partId("drills", date), { list: drills }]] : []),
+  ...(ready ? [[partId("ready", date), ready]] : []),
+  [date, rest],
+];
+const joinDay = (days, id, body) => {
+  if (!id.includes("@")) {
+    if (!isDate(id) || body.teams) return { ...days, [id]: body };
+    const { teams = [], drills, ready } = days[id] || {};
+    return { ...days, [id]: { teams, ...(drills ? { drills } : {}), ...(ready ? { ready } : {}), ...body } };
+  }
+  const [part, date] = id.split("@");
+  const day = { teams: [], ...(days[date] || {}) };
+  if (part === "drills") return { ...days, [date]: { ...day, drills: body.list } };
+  if (part === "ready") return { ...days, [date]: { ...day, ready: body } };
+  const at = Number(part.slice(5)) - 1;
+  if (body.off) return day.teams.length > at ? { ...days, [date]: { ...day, teams: day.teams.slice(0, at) } } : days;
+  const teams = [...day.teams];
+  while (teams.length < at) teams.push({ ids: [], lineup: body.lineup, note: "" });
+  teams[at] = body;
+  return { ...days, [date]: { ...day, teams } };
+};
 const practiceItems = (practice, me) => {
   const out = {};
   if (!practice) return out;
@@ -37,7 +63,8 @@ const practiceItems = (practice, me) => {
   [["leave", practice.leaves], ["day", practice.days], ["pub", practice.pubs]].forEach(([kind, all]) =>
     Object.entries(all || {}).forEach(([id, body]) => {
       if (kind === "leave" && me.role === "member" && id !== me.playerId) return;
-      if (kind === "day" && me.role === "member") return;
+      if (kind === "day" && (me.role === "member" || id.includes("@"))) return;
+      if (kind === "day" && isDate(id)) { splitDay(id, body).forEach(([part, x]) => { out[keyOf("day", part)] = x; }); return; }
       out[keyOf(kind, id)] = body;
     }));
   return out;
@@ -48,7 +75,8 @@ const putPractice = (practice, items) => {
     const { kind, id } = splitKey(key);
     if (!body) return;
     if (kind === "plan") { out.plan = body; return; }
-    const box = { leave: "leaves", day: "days", pub: "pubs" }[kind];
+    if (kind === "day") { out.days = joinDay(out.days || {}, id, body); return; }
+    const box = { leave: "leaves", pub: "pubs" }[kind];
     out[box] = { ...(out[box] || {}), [id]: body };
   });
   return out;

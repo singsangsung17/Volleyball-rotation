@@ -73,6 +73,13 @@ export const publish = (practice, roster, date, at = Date.now()) => {
   return { ...practice, pubs: { ...practice.pubs, [date]: { ...nowOn(practice, roster, date), first: had ? had.first : at, at } } };
 };
 
+export const readyOn = (practice, date) => {
+  const { ready } = dayOf(practice, date);
+  const pub = practice.pubs[date];
+  return ready && (!pub || ready.at > pub.at) ? ready : null;
+};
+export const showManagers = (practice, date, by, at = Date.now()) => putDay(practice, date, { ...dayOf(practice, date), ready: { ...by, at } });
+
 export const pubText = (pub, date, roster) => {
   const nameOf = (id) => (roster.find((e) => e.id === id) || {}).name || "？";
   return [
