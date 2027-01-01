@@ -59,6 +59,19 @@ describe("系統先排一版", () => {
     const [t] = go([s1, ...rest]);
     expect([t.lineup.mode, t.lineup.court.every(Boolean)]).toEqual(["單舉", true]);
   });
+  it("有攔中可以上，就不會因為副攻比較強而讓副攻去打攔中", () => {
+    const people = [...quick, mk("b9", "副攻", { 副攻: 2 }), mk("b8", "副攻")];
+    const level = (id) => (["b9", "b8"].includes(id) ? 3 : 1);
+    const [t] = go(people, "game", level, { court: [], mode: LEFT });
+    expect([t.lineup.mode, at(t, "攔中").sort()]).toEqual([LEFT, ["m1", "m2"]]);
+    const [one] = go([...people.filter((e) => e.id !== "s2")], "game", level, { court: [], mode: "單舉" });
+    expect([one.lineup.mode, at(one, "攔中").sort(), at(one, "副攻")[0][0]]).toEqual(["單舉", ["m1", "m2"], "b"]);
+  });
+  it("缺一個舉球時，還在練舉球的人比沒勾舉球的人先上", () => {
+    const people = [...quick.filter((e) => e.id !== "s2"), mk("learn", "大砲", { 舉球: 1 }), mk("other", "自由", { 自由: 2 }, { wish2: "舉球" })];
+    const [t] = go(people, "game", (id) => (id === "other" ? 3 : 1), { court: [], mode: LEFT });
+    expect([t.lineup.mode, at(t, "舉球").sort()]).toEqual(["砲背(雙)", ["learn", "s1"]]);
+  });
   it("最強的人是唯一能補缺的人時，先讓每個位置都有人", () => {
     const six = [mk("a", "舉球", { 舉球: 2, 攔中: 2 }), mk("b", "舉球"), mk("c", "舉球"), mk("x1", "大砲"), mk("x2", "大砲"), mk("m1", "攔中")];
     const [t] = go(six, "game", (id) => (id === "a" ? 3 : 1), { court: [], mode: LEFT });

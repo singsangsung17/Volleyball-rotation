@@ -25,7 +25,7 @@ const exact = (e, pos) => {
 };
 export const fitOf = (e, pos) => {
   if (!known(e)) return 0.2;
-  const twin = MIDS.includes(pos) ? exact(e, MIDS.find((x) => x !== pos)) * 0.8 : 0;
+  const twin = pos === "副攻" ? exact(e, "攔中") * 0.8 : pos === "攔中" ? Math.min(exact(e, "副攻") * 0.8, 0.9) : 0;
   return Math.max(exact(e, pos), twin);
 };
 const wishOf = (e, pos) => (e.wish1 === pos ? 2 : e.wish2 === pos ? 1 : 0);
@@ -63,7 +63,7 @@ export const planFor = (people, usual) => {
 };
 
 const rankAt = (people, pos, fun, levelOf) => {
-  const sure = (e) => (fitOf(e, pos) >= 1.5 ? 1 : 0);
+  const sure = (e) => [1.5, 1].filter((x) => fitOf(e, pos) >= x).length;
   const keys = (e) => (fun ? [wishOf(e, pos), sure(e), powerAt(e, pos, levelOf)] : [sure(e), powerAt(e, pos, levelOf), wishOf(e, pos)]);
   return people.map((e) => ({ e, k: [...keys(e), fitOf(e, pos)] })).filter(({ e }) => fitOf(e, pos) > 0)
     .sort((a, b) => a.k.reduce((d, v, i) => d || b.k[i] - v, 0)).map(({ e }) => e);
