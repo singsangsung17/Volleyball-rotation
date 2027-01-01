@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { ROLE_LIST, MODE_ORDER, MODE_LABEL, MODE_DESC, ROLE_ABBR, RECV_N, FRONT, BACK, ZONE_NAME, C, FONT, MONO, VB_H, BALL_X } from "./foundation/constants.js";
+import { ROLE_LIST, MODE_ORDER, MODE_LABEL, MODE_DESC, ROLE_ABBR, recvOf, recvLabel, FRONT, BACK, ZONE_NAME, C, FONT, MONO, VB_H, BALL_X } from "./foundation/constants.js";
 import { DEF_MAP, anchorsOf } from "./domain/team/anchors.js";
 import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, KEEP_ZONE_TEXT, backConflicts, fillSlots, occupancy, roleTagsAt, formation, liberoClash, checkLegal, setterPos, SCENES } from "./domain/rotation/rotation.js";
 import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, clock, attackByPlayer, attackOf, labelOf, applyAction, inRally } from "./domain/match/match.js";
@@ -212,7 +212,7 @@ export default function RotationBoard() {
       return { ...t, tweaks: next };
     });
   const hasTweak = (r, scene) => [1, 2, 3, 4, 5, 6].some((q) => tweaks[tweakKey(r, scene, q)]);
-  const recvMode = (team && team.recvMode) || "R5";
+  const recvMode = recvOf(team && team.mode, team && team.recvMode);
   const setAnchors = (u) =>
     patchTeam((t) => {
       const cur = anchorsOf(t);
@@ -898,7 +898,7 @@ export default function RotationBoard() {
         hline(colX(0), gy + 4, colX(0) + CW * 2, C.edge, 1);
         hline(colX(2), gy + 4, colX(2) + CW * 3, C.edge, 1);
         SCENES.forEach((sc, i) => {
-          const lb = sc.id === "recv" ? `接發（${RECV_N[recvMode] || "5"}人）` : sc.label;
+          const lb = sc.id === "recv" ? `接發（${recvLabel(team && team.mode, recvMode)}）` : sc.label;
           txt(lb, colX(i) + CW / 2, PAD + HEAD - 4, { size: 10.5, weight: 700, color: C.muted });
         });
 
@@ -2409,7 +2409,7 @@ export default function RotationBoard() {
                   width: 100, marginLeft: i === 2 ? SHEET_GAP : 0,
                   fontSize: 11, fontWeight: 700, color: C.muted, textAlign: "center",
                 }}>
-                  {s.id === "recv" ? `接發（${RECV_N[recvMode] || "5"}人）` : s.label}
+                  {s.id === "recv" ? `接發（${recvLabel(team && team.mode, recvMode)}）` : s.label}
                 </div>
               ))}
             </div>
@@ -2489,7 +2489,7 @@ export default function RotationBoard() {
       {/* 定點 */}
       {team && tab === "anchor" && (
         <AnchorPage key={team.id} team={team} teams={teams} anchors={anchors} setAnchors={setAnchors}
-          recvMode={recvMode} onRecvMode={setRecvMode} onCopy={copyAnchorsFrom} />
+          recvMode={team.recvMode || "R5"} onRecvMode={setRecvMode} onCopy={copyAnchorsFrom} />
       )}
 
       {/* 輸出圖片 */}

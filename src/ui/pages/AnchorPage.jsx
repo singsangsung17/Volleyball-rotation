@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { C, VB_H, MODE_KEYS, MODE_ORDER, MODE_LABEL, MODE_TURN } from "../../foundation/constants.js";
+import { C, VB_H, MODE_KEYS, MODE_ORDER, MODE_LABEL, MODE_TURN, recvChoices, recvOf, recvLabel } from "../../foundation/constants.js";
 import { DEFAULT_ANCHORS, defAnchors } from "../../domain/team/anchors.js";
 import { PRESETS } from "../../domain/team/team.js";
 import { recvZoneLabels, anchorSetKeys } from "../../domain/rotation/rotation.js";
@@ -42,7 +42,7 @@ const spotsOf = (sheet, anchors, badges) => {
   }));
 };
 
-export function AnchorPage({ team, teams, anchors, setAnchors, recvMode, onRecvMode, onCopy }) {
+export function AnchorPage({ team, teams, anchors, setAnchors, recvMode: asked, onRecvMode, onCopy }) {
   /* 定點頁的模式：只決定「要編哪一組定點」，不會動到 team.mode／court／roster。
      預設跟著隊伍模式；隊伍還沒選模式就用第一個 */
   const [picked, setPicked] = useState(null);
@@ -55,6 +55,7 @@ export function AnchorPage({ team, teams, anchors, setAnchors, recvMode, onRecvM
   const svgRef = useRef(null);
 
   const mode = picked || (PRESETS[team.mode] ? team.mode : MODE_KEYS[0]);
+  const recvMode = recvOf(mode, asked);
   const sheets = anchorSetKeys(mode, recvMode).map((k) => sheetOf(k, mode)).filter((s) => s.side === side);
   const cur = sheets.find((s) => s.key === chosen[side]) || sheets[0];
   const groups = [...new Set(sheets.map((s) => s.group))];
@@ -132,8 +133,8 @@ export function AnchorPage({ team, teams, anchors, setAnchors, recvMode, onRecvM
           {side === "recv" && (
             <div className="flex items-center gap-1 flex-wrap" role="group" aria-label="幾個人接" style={{ marginBottom: 12, fontSize: 14 }}>
               幾個人接：
-              {[["R3", "3"], ["R4", "4"], ["R5", "5"]].map(([m, l]) => (
-                <button key={m} onClick={() => { onRecvMode(m); setChosen({ ...chosen, recv: cur.key.replace(recvMode, m) }); }} aria-label={`${l}人接發`} aria-pressed={recvMode === m} style={pick(recvMode === m)}>{l}</button>
+              {Object.keys(recvChoices(mode)).map((m) => [m, recvLabel(mode, m)]).map(([m, l]) => (
+                <button key={m} onClick={() => { onRecvMode(m); setChosen({ ...chosen, recv: cur.key.replace(recvMode, m) }); }} aria-label={`${l}接發`} aria-pressed={recvMode === m} style={pick(recvMode === m)}>{l}</button>
               ))}
               <span style={hint}>全圖也會跟著換</span>
             </div>
@@ -173,8 +174,8 @@ export function AnchorPage({ team, teams, anchors, setAnchors, recvMode, onRecvM
             <summary style={{ fontSize: 14, cursor: "pointer" }}>說明</summary>
             <ul style={{ ...hint, margin: "6px 0 0", paddingLeft: 18, listStyle: "disc" }}>
               <li>這裡改的是每一輪共用的站位，改一次，全圖同一種情況都會跟著變。</li>
-              <li>4 人接發：把不接的兩個人拖到網前。</li>
-              <li>3 人接發：目前還有 4 個人在接，請把第三個不接的人拖走。</li>
+              <li>按鈕上寫的是真的會接的人數。不接的人也要注意前面的小球。</li>
+              <li>{recvChoices(mode).R5 ? "4 人・壓左：接發的人往左邊站，前排的舉球和另一個不接的人在網前。" : "3 人：舉球和副攻不接，前排的攔中也不接。"}</li>
               <li>防守的「左、中、右」是後排三格，誰站哪一格看陣容頁的「後排防守」。</li>
             </ul>
           </details>

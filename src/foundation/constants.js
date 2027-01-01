@@ -48,7 +48,14 @@ export const VARIANT_HOME = { M: "砲中(雙)", A: "砲背(雙)", B: "砲中背(
 // 全圖切到「位置」模式時圈圈裡顯示的簡稱
 export const ROLE_ABBR = { 舉球: "舉", 大砲: "砲", 攔中: "中", 副攻: "背", 自由: "自" };
 // 接發模式 → 接發人數（畫面標題用）
-export const RECV_N = { R3: "3", R4: "4", R5: "5" };
+const ONE_SETS = { R3: "3", R4: "4" };
+const PAIR_SETS = { R3: "4", R4: "4", R5: "5" };
+export const recvChoices = (mode) => (["單舉", MODE_B2].includes(mode) ? ONE_SETS : PAIR_SETS);
+export const recvOf = (mode, key) => (recvChoices(mode)[key] ? key : mode === "單舉" ? "R3" : mode === MODE_B2 ? "R4" : "R5");
+export const recvLabel = (mode, key) => {
+  const n = recvChoices(mode)[recvOf(mode, key)];
+  return `${n}人${n !== "3" && recvOf(mode, key) === "R3" ? "・壓左" : ""}`;
+};
 export const FRONT = [4, 3, 2]; // 左4 中3 右2
 export const BACK = [5, 6, 1];  // 左5 中6 右1
 export const ZONE_NAME = { 1: "右後・先發球", 2: "右前", 3: "中前", 4: "左前", 5: "左後", 6: "中後" };
