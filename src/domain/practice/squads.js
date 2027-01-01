@@ -1,5 +1,6 @@
 import { lastNext } from "./review.js";
 import { dayText, leaveOf } from "./practice.js";
+import { isWaiting, jobsOf, spotOf as spotIn, whatText } from "./jobs.js";
 
 export const dayOf = (practice, date) => ({ teams: [], record: {}, ...(practice.days[date] || {}) });
 const putDay = (practice, date, day) => ({ ...practice, days: { ...practice.days, [date]: day } });
@@ -23,15 +24,18 @@ export const toggleSquad = (practice, date, i, id) => {
 };
 export const moveSquad = (practice, date, ids, to, keep = false) => {
   const day = dayOf(practice, date);
-  return putDay(practice, date, { ...day, teams: day.teams.map((t, j) => {
+  const jobs = Object.fromEntries(Object.entries(day.jobs || {}).filter(([id]) => !ids.includes(id)));
+  return putDay(practice, date, { ...day, ...(day.jobs ? { jobs } : {}), teams: day.teams.map((t, j) => {
     const rest = keep ? t.ids : t.ids.filter((id) => !ids.includes(id));
     return { ...t, ids: j === to ? [...rest, ...ids.filter((id) => !rest.includes(id))] : rest };
   }) });
 };
 export const fillSquads = (practice, roster, date) => {
-  const { teams, record } = squadsOn(practice, roster, date);
+  const { teams, record: off } = squadsOn(practice, roster, date);
+  const record = off.filter(isWaiting);
   if (!teams.length) return practice;
-  const spotOf = (id) => { const e = roster.find((x) => x.id === id) || {}; return e.libero ? "自由" : e.role || e.wish1 || ""; };
+  const { liberoId } = dayOf(practice, date).teams[0].lineup;
+  const spotOf = (id) => spotIn(roster.find((x) => x.id === id) || {}, { liberoId });
   const now = teams.map((t) => t.ids.map(spotOf));
   const added = teams.map(() => []);
   const spots = [...new Set(record.map((r) => spotOf(r.id)))];
@@ -45,19 +49,14 @@ export const fillSquads = (practice, roster, date) => {
   const day = dayOf(practice, date);
   return putDay(practice, date, { ...day, teams: day.teams.map((t, i) => ({ ...t, ids: [...t.ids, ...added[i]] })) });
 };
-export const putSquadIds = (practice, date, lists) => {
+export const putSquadIds = (practice, date, lists, jobs = null) => {
   const day = dayOf(practice, date);
-  return day.teams.length === lists.length ? putDay(practice, date, { ...day, teams: day.teams.map((t, i) => ({ ...t, ids: lists[i] })) }) : practice;
+  return day.teams.length === lists.length ? putDay(practice, date, { ...day, ...(jobs ? { jobs } : {}), teams: day.teams.map((t, i) => ({ ...t, ids: lists[i] })) }) : practice;
 };
 export const patchSquad = (practice, date, i, patch) => {
   const day = dayOf(practice, date);
   return putDay(practice, date, { ...day, teams: day.teams.map((t, j) => (j === i ? { ...t, ...patch } : t)) });
 };
-export const setRecord = (practice, date, id, note) => {
-  const day = dayOf(practice, date);
-  return putDay(practice, date, { ...day, record: { ...day.record, [id]: note } });
-};
-
 export const cutLineup = (lineup, ids) => ({
   ...lineup,
   court: (lineup.court || []).map((id) => (id && ids.includes(id) ? id : null)),
@@ -76,8 +75,12 @@ export const squadsOn = (practice, roster, date) => {
     const ids = t.ids.filter(here);
     return { ...t, ids, away: t.ids.filter((id) => roster.some((e) => e.id === id) && !here(id)), lineup: cutLineup(t.lineup, ids) };
   });
-  const record = roster.filter((e) => e.name && here(e.id) && !teams.some((t) => t.ids.includes(e.id))).map((e) => ({ id: e.id, note: day.record[e.id] || "" }));
-  return { teams, record };
+  const jobs = jobsOf(practice, date);
+  const off = roster.filter((e) => e.name && here(e.id) && !teams.some((t) => t.ids.includes(e.id))).map((e) => e.id);
+  const learns = (id) => !!jobs[id] && jobs[id].do === "learn";
+  const learn = off.filter(learns).map((id) => ({ id, team: jobs[id].team, who: jobs[id].who, sub: jobs[id].sub || null }));
+  const record = off.filter((id) => !learns(id)).map((id) => ({ id, note: day.record[id] || "", ...(jobs[id] ? { team: jobs[id].team, what: jobs[id].what } : {}) }));
+  return { teams, record, learn };
 };
 
 export const drillsOf = (practice, date) => dayOf(practice, date).drills || [];
@@ -86,7 +89,7 @@ export const addDrill = (practice, date, name) => (name && !drillsOf(practice, d
 export const patchDrill = (practice, date, name, note) => putDrills(practice, date, drillsOf(practice, date).map((d) => (d.name === name ? { ...d, note } : d)));
 export const dropDrill = (practice, date, name) => putDrills(practice, date, drillsOf(practice, date).filter((d) => d.name !== name));
 
-const plain = ({ teams, record, drills }) => ({ teams: teams.map(({ ids, lineup, note }) => ({ ids, lineup, note: note || "" })), record, ...(drills && drills.length ? { drills } : {}) });
+const plain = ({ teams, record, learn, drills }) => ({ teams: teams.map(({ ids, lineup, note }) => ({ ids, lineup, note: note || "" })), record, ...(learn && learn.length ? { learn } : {}), ...(drills && drills.length ? { drills } : {}) });
 const nowOn = (practice, roster, date) => plain({ ...squadsOn(practice, roster, date), drills: drillsOf(practice, date) });
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const norm = (x) => (Array.isArray(x) ? x.map(norm) : x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().filter((k) => x[k] !== undefined).map((k) => [k, norm(x[k])])) : x);
@@ -108,13 +111,23 @@ export const readyOn = (practice, date) => {
 };
 export const showManagers = (practice, date, by, at = Date.now()) => putDay(practice, date, { ...dayOf(practice, date), ready: { ...by, at } });
 
+const recordText = (r) => (r.what ? `第 ${r.team + 1} 隊，${whatText(r.what)}` : r.note);
+export const helperLines = (pub, roster) => {
+  const nameOf = (id) => (roster.find((e) => e.id === id) || {}).name || "？";
+  const line = (label, list, text) => (list.length ? [`${label}：${list.map((x) => nameOf(x.id) + (text(x) ? `（${text(x)}）` : "")).join("、")}`] : []);
+  return [
+    ...line("學習", pub.learn || [], (x) => `看第 ${x.team + 1} 隊的${nameOf(x.who)}`),
+    ...line("記錄", pub.record.filter((r) => !isWaiting(r)), recordText),
+    ...line("還沒安排", pub.record.filter(isWaiting), () => ""),
+  ];
+};
 export const pubText = (pub, date, roster) => {
   const nameOf = (id) => (roster.find((e) => e.id === id) || {}).name || "？";
   return [
     `${dayText(date)}練習`,
     ...(pub.drills ? [`\n這次練：${pub.drills.map((d) => d.name + (d.note ? `（${d.note}）` : "")).join("、")}`] : []),
     ...pub.teams.map((t, i) => `\n${freeName(i)}：${t.ids.map(nameOf).join("、") || "還沒排"}${t.note ? `\n提醒：${t.note}` : ""}`),
-    ...(pub.record.length ? [`\n記錄：${pub.record.map((r) => nameOf(r.id) + (r.note ? `（${r.note}）` : "")).join("、")}`] : []),
+    ...(pub.teams.length ? helperLines(pub, roster).map((l) => `\n${l}`) : []),
   ].join("\n");
 };
 export const squadName = freeName;

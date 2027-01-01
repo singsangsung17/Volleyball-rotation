@@ -23,7 +23,7 @@ describe("分隊畫面", () => {
     expect([count(1), count(2)]).toEqual([3, 3]);
     const two = within(team(1)).getAllByRole("button").slice(0, 2);
     two.forEach((b) => fireEvent.click(b));
-    const bar = within(screen.getByRole("group", { name: "要去哪一隊" }));
+    const bar = within(screen.getByRole("group", { name: "要去哪裡" }));
     expect(bar.queryByRole("button", { name: "第 1 隊" })).toBeNull();
     press("第 2 隊", bar);
     expect([count(1), count(2)]).toEqual([1, 5]);

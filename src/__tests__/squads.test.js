@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { fillSquads, moveSquad, putSquadIds, publish, pubState, pubText, reuseLast, setCount, setRecord, squadsOn, toggleSquad, patchSquad } from "../domain/practice/squads.js";
+import { fillSquads, moveSquad, putSquadIds, publish, pubState, pubText, reuseLast, setCount, squadsOn, toggleSquad, patchSquad } from "../domain/practice/squads.js";
 import { practiceOf, setLeave } from "../domain/practice/practice.js";
 import { countedSets, gameScore } from "../domain/match/game.js";
 import { squadLineup, wearLineup } from "../data/shareItems.js";
@@ -37,7 +37,8 @@ describe("分隊", () => {
     expect(squadsOn(reuseLast(p, "2027-01-05"), roster, "2027-01-05").teams.map((t) => t.ids)).toEqual([["p1", "p2"], ["p3"]]);
   });
   it("貼到群組的文字", () => {
-    const p = setRecord(patchSquad(made(), D, 0, { note: "先喊再動" }), D, "p4", "記第 1 隊");
+    const q = patchSquad(made(), D, 0, { note: "先喊再動" });
+    const p = { ...q, days: { ...q.days, [D]: { ...q.days[D], record: { p4: "記第 1 隊" } } } };
     expect(pubText(publish(p, roster, D, 1).pubs[D], D, roster)).toBe("1/2（六）練習\n\n第 1 隊：甲、乙\n提醒：先喊再動\n\n第 2 隊：丙\n\n記錄：丁（記第 1 隊）");
   });
   it("各隊的陣容不含定點和隊名，穿回去不動名單", () => {

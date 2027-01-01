@@ -59,9 +59,9 @@ function GameForm({ start, submitLabel, onSubmit, onCancel }) {
 
 const ROLES = [["all", "全部"], ["score", "只記比分"], ...Object.entries(PARTS).map(([k, x]) => [k, `只記${x.label}`])];
 
-function StartSet({ game, sets: every, parts, lives, team, canReopen, onStart, onLineup }) {
+function StartSet({ want, game, sets: every, parts, lives, team, canReopen, onStart, onLineup }) {
   const sets = every.filter((x) => (x.squad || 0) === (team.squadNo || 0));
-  const [what, setWhat] = useState("all");
+  const [what, setWhat] = useState(want);
   const part = PARTS[what] ? what : null;
   const going = lives.find((x) => x.gameId === game.id && !x.part && !x.hand);
   const done = sets.filter((x) => x.gameId === game.id).map((x) => x.setNo)
@@ -196,7 +196,7 @@ function Lives({ list, free, busy, onGrab }) {
   )));
 }
 
-export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreate, onPatch, onRemove, onStart, onResume, onLineup, onRemoveSet, onWho, onStar, onImport, onReopen, onNames, formal, onFormal, canReopen, onAlign, sign = () => null, may = () => true, lives = [], hand = null, busy = false, onGrab, onTakeBack, role = "captain", myId = null, onPractice, parts = [], onRepair }) {
+export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreate, onPatch, onRemove, onStart, onResume, onLineup, onRemoveSet, onWho, onStar, onImport, onReopen, onNames, formal, onFormal, canReopen, onAlign, sign = () => null, may = () => true, lives = [], hand = null, busy = false, onGrab, onTakeBack, role = "captain", myId = null, onPractice, parts = [], onRepair, want = "all" }) {
   const [creating, setCreating] = useState(false);
   const [more, setMore] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -277,7 +277,7 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
             </div>
             {isLive && <button onClick={onResume} style={primary}>繼續記</button>}
           </div>
-        ) : <StartSet key={`${game.id}-${list.length}`} game={game} sets={sets} parts={parts} lives={lives} canReopen={canReopen} team={team} onStart={onStart} onLineup={onLineup} />}
+        ) : <StartSet key={`${game.id}-${list.length}-${want}`} want={want} game={game} sets={sets} parts={parts} lives={lives} canReopen={canReopen} team={team} onStart={onStart} onLineup={onLineup} />}
         <PartsCard parts={parts.filter((x) => x.gameId === game.id)} counted={counted} roster={team.roster} seeOnly={role === "member" ? myId || "none" : null}
           may={(x) => may("set", setId(x))} signOf={(x) => (sign("set", setId(x)) || {}).by} canReopen={(x) => !match && canReopen(x)} onReopen={onReopen} onRemove={onRemoveSet} onRepair={onRepair} />
         <ResultPanel seeOnly={role === "member" ? myId || "none" : null} sets={list} tagOf={(x) => { const s = twin(x) && sign("set", setId(x)); return `${x.squad ? `・第 ${x.squad} 隊` : ""}${s ? `（${s.by}）` : ""}`; }} onWho={onWho} onStar={onStar}

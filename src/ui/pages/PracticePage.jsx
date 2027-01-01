@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { dateOf } from "../../domain/match/game.js";
 import { WEEK, practiceOf, awayOn, comingDates, countLeft, dayText, daysTo, lastLeave, leaveOf, nextGameOf, pastDates, setLeave, weekdayOf } from "../../domain/practice/practice.js";
-import { drillsOf, readyOn, showManagers, pubState, pubText, publish, squadName, squadsOn } from "../../domain/practice/squads.js";
+import { drillsOf, moveSquad, readyOn, showManagers, pubState, pubText, publish, squadName, squadsOn } from "../../domain/practice/squads.js";
+import { isWaiting, setJob } from "../../domain/practice/jobs.js";
 import { TALLY_ITEMS, countOn } from "../../domain/practice/tally.js";
 import { BackHead } from "../components/BackHead.jsx";
 import { Row } from "../components/Row.jsx";
 import { Count, Drills, PlanEditor, TallyForm, WeekPick, WhoComes } from "./PracticeParts.jsx";
+import { JobPanel } from "./JobPanel.jsx";
 import { PubPanel } from "./PubPanel.jsx";
 import { SquadPanel } from "./SquadPanel.jsx";
 import { act, choose, field, flat, link, note, plainBtn } from "../theme.js";
@@ -22,7 +24,7 @@ function DateStrip({ dates, date, today, label, onPick }) {
   useEffect(() => {
     const el = box.current && box.current.querySelector("[aria-pressed=true]");
     if (el) box.current.scrollLeft = el.offsetLeft - box.current.offsetLeft - 4;
-  }, [date]);
+  }, [date, dates.length]);
   return (
     <div ref={box} role="group" aria-label="哪一次練習" className="flex" style={{ gap: 6, overflowX: "auto", paddingBottom: 6 }}>
       {dates.map((d) => {
@@ -76,7 +78,7 @@ function ChooseWho({ onManagers, onAll }) {
 
 const TITLES = { who: "誰會來", drills: "練什麼", squads: "分隊和站位", tally: "記顆數" };
 
-export function PracticePage({ team, games, me, start = null, at = null, lineup, onPractice, onGames, onLineup, onOpen, onTally, onBalls, onAnalysis, whoDid = () => null }) {
+export function PracticePage({ team, games, me, start = null, at = null, lineup, onPractice, onGames, onLineup, onOpen, onRecord = () => {}, onTally, onBalls, onAnalysis, whoDid = () => null }) {
   const [today] = useState(() => dateOf());
   const practice = practiceOf(team);
   const { plan } = practice;
@@ -88,6 +90,9 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
   const [view, setView] = useState(at || (manage && !dates.length ? "first" : null));
   const [chosen, setChosen] = useState(start);
   const [peek, setPeek] = useState(false);
+  const [job, setJobAt] = useState(null);
+  const [from, setFrom] = useState(0);
+  useEffect(() => { if (from && !job) window.scrollTo(0, from); }, [from, job]);
   const date = dates.includes(chosen) ? chosen : coming[0] || dates[dates.length - 1];
   const people = team.roster.filter((e) => e.name);
   const by = { id: me ? me.id : "me", name: me ? me.name : "" };
@@ -118,7 +123,7 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
   }
 
   const strip = (label) => <DateStrip dates={dates} date={date} today={today} label={label} onPick={setChosen} />;
-  const pubbed = (id) => <PubPanel pub={practice.pubs[date]} roster={team.roster} playerId={id} onOpen={(i, k) => onOpen(date, i, k)} />;
+  const pubbed = (id) => <PubPanel pub={practice.pubs[date]} roster={team.roster} playerId={id} onOpen={(i, k) => onOpen(date, i, k)} onRecord={(i, what) => onRecord(date, i, what)} />;
   if (peek) return <div style={flat}><BackHead text="大家看到的樣子" onBack={() => setPeek(false)} />{top}{strip(() => "")}{pubbed(me && me.playerId)}</div>;
   if (member) {
     const away = me.playerId && leaveOf(practice, me.playerId, date);
@@ -145,6 +150,16 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
       </div>
     );
   }
+  if (view === "squads" && manage && job) {
+    const [id, ...rest] = job.ids;
+    return (
+      <div style={flat}>
+        <BackHead text={`${(people.find((e) => e.id === id) || {}).name || "？"}${job.kind === "learn" ? "學什麼" : "記什麼"}`} onBack={() => setJobAt(null)} />
+        <JobPanel key={id} practice={practice} roster={team.roster} date={date} id={id} kind={job.kind} left={rest.length}
+          onDone={(x) => { onPractice((p) => setJob(moveSquad(p, date, [id], null), date, id, x)); setJobAt(rest.length ? { ...job, ids: rest } : null); window.scrollTo(0, 0); }} />
+      </div>
+    );
+  }
   if (TITLES[view]) {
     const roster = people.filter((e) => !leaveOf(practice, e.id, date) || TALLY_ITEMS.some(([k]) => countOn([e], date, k)));
     return (
@@ -152,7 +167,7 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
         <BackHead text={`${dayText(date)}${TITLES[view]}`} onBack={() => go(null)} />
         {view === "who" && <WhoComes practice={practice} people={people} date={date} manage={manage} mayFlip={(id) => manage || me.playerId === id} onLeave={onLeave} />}
         {view === "drills" && <Drills practice={practice} date={date} manage={manage} onPractice={onPractice} />}
-        {view === "squads" && <SquadPanel practice={practice} roster={team.roster} date={date} lineup={lineup} manage={manage} stampOf={(i) => stampText(whoDid([`squad${i + 1}@${date}`]), today)} onPractice={onPractice} onLineup={(i) => onLineup(date, i)} />}
+        {view === "squads" && <SquadPanel practice={practice} roster={team.roster} date={date} lineup={lineup} manage={manage} stampOf={(i) => stampText(whoDid([`squad${i + 1}@${date}`]), today)} onPractice={onPractice} onLineup={(i) => onLineup(date, i)} onJob={(kind, ids) => { setFrom(window.scrollY); setJobAt({ kind, ids }); window.scrollTo(0, 0); }} />}
         {view === "tally" && <TallyForm people={roster} date={date} manage={manage} onTally={onTally} onBalls={onBalls} onSee={onAnalysis} />}
       </div>
     );
@@ -160,7 +175,9 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
 
   const away = awayOn(practice, people, date);
   const drills = drillsOf(practice, date);
-  const { teams, record } = squadsOn(practice, team.roster, date);
+  const { teams, record, learn } = squadsOn(practice, team.roster, date);
+  const waiting = record.filter(isWaiting).length;
+  const others = [["學習", learn.length], ["記錄", record.length - waiting], ["還沒安排", waiting]].filter(([, n]) => n);
   const counted = TALLY_ITEMS.map(([k, l]) => [l, countOn(people, date, k)]).filter(([, n]) => n);
   const empty = teams.reduce((n, t) => n + t.lineup.court.filter((id) => !id).length, 0);
   return (
@@ -168,7 +185,7 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
       {top}{strip(() => "")}
       <Row name="誰會來" text={away.length ? `${away.map((e) => e.name).join("、")}請假` : "沒有人請假"} right={`${people.length - away.length} 人`} stamp={stampText(lastLeave(practice, people, date), today)} onClick={() => go("who")} />
       <Row name="練什麼" text={drills.length ? drills.map((d) => d.name).join("、") : "還沒寫"} right={drills.length ? `${drills.length} 項` : ""} stamp={drills.length ? stampText(whoDid([`drills@${date}`]), today) : null} onClick={() => go("drills")} />
-      <Row name="分隊和站位" text={teams.length ? `${teams.map((t, i) => `${squadName(i)} ${t.ids.length} 人`).join("，")}${record.length ? `，記錄 ${record.length} 人` : ""}${empty ? "，站位還沒排好" : ""}` : "還沒分隊"} right={teams.length ? `${teams.length} 隊` : ""} stamp={teams.length ? stampText(whoDid([1, 2, 3].map((n) => `squad${n}@${date}`).concat(date)), today) : null} onClick={() => go("squads")} />
+      <Row name="分隊和站位" text={teams.length ? `${teams.map((t, i) => `${squadName(i)} ${t.ids.length} 人`).join("，")}${others.map(([l, n]) => `，${l} ${n} 人`).join("")}${empty ? "，站位還沒排好" : ""}` : "還沒分隊"} right={teams.length ? `${teams.length} 隊` : ""} stamp={teams.length ? stampText(whoDid([1, 2, 3].map((n) => `squad${n}@${date}`).concat(date)), today) : null} onClick={() => go("squads")} />
       <Row name="記顆數" text={counted.length ? counted.map(([l, n]) => `${l} ${n} 人`).join("，") : "練完再記發球和接發"} right="" onClick={() => go("tally")} />
       {manage && <Publish key={date} practice={practice} roster={team.roster} date={date} me={me} onPractice={onPractice} onChoose={() => go("publish")} />}
       <div className="flex" style={{ gap: 20, marginTop: 6 }}>

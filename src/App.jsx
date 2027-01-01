@@ -499,9 +499,11 @@ export default function RotationBoard() {
     if (share.get().hand) takeOver(share.takeBack()); else setRefused("已經有人接著記了。");
   };
 
-  const recordSquad = () => {
-    const id = practiceGame(activeId, squad.date);
-    setGames((G) => (G.some((g) => g.id === id) ? G : [...G, { ...newGame(activeId, { name: `${dayText(squad.date)}練習`, date: squad.date, kind: "練習賽", bestOf: 5 }), id }]));
+  const recordSquad = (to = null) => {
+    const { date } = to || squad;
+    const id = practiceGame(activeId, date);
+    if (to) { setSquadSel({ team: activeId, pub: true, ...to }); setSelZone(null); }
+    setGames((G) => (G.some((g) => g.id === id) ? G : [...G, { ...newGame(activeId, { name: `${dayText(date)}練習`, date, kind: "練習賽", bestOf: 5 }), id }]));
     setOpenGame(id);
     setMView("games");
     setTab("match");
@@ -1173,6 +1175,7 @@ export default function RotationBoard() {
         <PracticePage key={`${team.id}-${practiceAt.n}`} team={team} games={games} me={asMember ? { id: "me", name: "", playerId: null, ...(inShared ? shared.me : {}), role: "member" } : inShared ? shared.me : null}
           start={practiceAt.date} at={practiceAt.view} lineup={squadLineup(team)}
           onOpen={(date, i, k) => { setSquadSel({ team: activeId, date, i, pub: true }); setSelZone(null); setTab(k); }}
+          onRecord={(date, i, what) => recordSquad({ date, i, what })}
           onLineup={(date, i) => { setSquadSel({ team: activeId, date, i }); setSelZone(null); setTab("setup"); }}
           onPractice={patchPractice}
           whoDid={(ids) => {
@@ -1193,7 +1196,7 @@ export default function RotationBoard() {
       {arranging && <BackHead text={`${dayText(squad.date)}${squadName(squad.i)}的站位`} onBack={() => toPractice(squad.date, "squads")} />}
       {squad && !squad.fixed && !arranging && (
         <SquadBar i={squad.i} date={dayText(squad.date)} seeOnly={!!squad.pub} onBack={() => toPractice(squad.date, squad.pub ? null : "squads")}
-          recording={tab === "match"} onRecord={recordSquad} onFormal={() => setSquadSel(null)}
+          recording={tab === "match"} onRecord={() => recordSquad()} onFormal={() => setSquadSel(null)}
           note={((squad.pub ? practiceOf(baseTeam).pubs[squad.date] : dayOf(practiceOf(baseTeam), squad.date)).teams[squad.i] || {}).note || ""} />
       )}
       {team && inLineup && (
@@ -1374,7 +1377,7 @@ export default function RotationBoard() {
             </div>
           )}
           {arranging && (
-            <SquadNote i={squad.i} onRecord={recordSquad} value={(dayOf(practiceOf(baseTeam), squad.date).teams[squad.i] || {}).note || ""}
+            <SquadNote i={squad.i} onRecord={() => recordSquad()} value={(dayOf(practiceOf(baseTeam), squad.date).teams[squad.i] || {}).note || ""}
               onNote={(note) => patchPractice((p) => patchSquad(p, squad.date, squad.i, { note }))} />
           )}
           {arranging && (
@@ -1498,7 +1501,7 @@ export default function RotationBoard() {
               onWho={(ri, who) => nameIn(nameIdx, ri, who)} />
           )}
           {(mView === "games" || (mView === "names" && !nameSet) || (mView === "live" && !(match && matchHere)) || (mView === "report" && !drawnCount)) && (
-            <GamesPage key={team.id} role={viewRole} myId={myId}
+            <GamesPage key={team.id} want={(squadSel && squad && squadSel.what) || "all"} role={viewRole} myId={myId}
               onPractice={(fn) => patchBase((t) => ({ ...t, practice: fn(practiceOf(t)) }))} team={team} games={games} sets={shownSets} match={match} openId={openGame} setOpenId={setOpenGame}
               onCreate={(f) => { const g = newGame(activeId, f); setGames((G) => [...G, g]); setOpenGame(g.id); }}
               sign={(kind, id) => {

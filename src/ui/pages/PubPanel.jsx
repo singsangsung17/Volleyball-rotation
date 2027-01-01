@@ -1,16 +1,61 @@
 import { C, MODE_LABEL, MODE_DESC, ZONE_NAME } from "../../foundation/constants.js";
-import { squadName } from "../../domain/practice/squads.js";
+import { isWaiting, jobTrouble, spotsOf, whatText } from "../../domain/practice/jobs.js";
+import { helperLines, squadName } from "../../domain/practice/squads.js";
+import { PARTS } from "../../domain/match/parts.js";
 import { MiniCourt } from "../components/MiniCourt.jsx";
 import { act, btn, note, plainBtn, sub } from "../theme.js";
 
 const clock = (ms) => new Date(ms).toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false });
 const big = { fontSize: 25, fontWeight: 800, marginTop: 16 };
 
-export function PubPanel({ pub, roster, playerId, onOpen }) {
+const box = { background: C.paper, borderRadius: 10, padding: 12, marginTop: 12, fontSize: 16 };
+const isSet = (t) => t.lineup.court.length > 0 && t.lineup.court.every(Boolean);
+
+function Learn({ x, pub, roster, nameOf, onOpen }) {
+  const t = pub.teams[x.team];
+  if (jobTrouble(x, pub.teams, nameOf)) return <div><div style={big}>你這次在場下學習</div><div style={{ fontSize: 16 }}>跟誰學還在改，問一下管理員。</div></div>;
+  const { spot } = spotsOf(t, roster).find((y) => y.id === x.who) || {};
+  const who = nameOf(x.who);
+  return (
+    <div>
+      <div style={big}>你這次學{spot || "站位"}</div>
+      <div style={{ fontSize: 17 }}>跟著{squadName(x.team)}的<b>{who}</b>看</div>
+      <div style={box}>
+        <b>{x.sub ? `等一下你會換${nameOf(x.sub)}上去` : "這次整場在場下看"}</b>
+        <div style={note}>{!x.sub ? `先看懂${who}每一輪站哪裡。` : x.sub === x.who ? `換上去就站${who}當時站的地方。` : `換上去就站${nameOf(x.sub)}當時站的地方。${who}還在場上，可以看她。`}</div>
+      </div>
+      {isSet(t) ? <button onClick={() => onOpen(x.team, "sheet")} style={{ ...act, marginTop: 12 }}>看六輪怎麼站</button> : <div style={{ ...note, marginTop: 10 }}>這一隊的站位排好以後，這裡就能看六輪怎麼站。</div>}
+    </div>
+  );
+}
+
+const HOW = {
+  all: "先按怎麼得分或失分，再點是誰。按錯可以退回上一步。",
+  score: "只按怎麼得分或失分，不用點是誰。按錯可以退回上一步。",
+};
+function Writer({ r, pub, nameOf, onRecord }) {
+  if (isWaiting(r)) return <div><div style={big}>你還沒有分到隊</div><div style={{ fontSize: 16 }}>要學習還是記錄，問一下管理員。</div></div>;
+  const t = r.what && !jobTrouble(r, pub.teams, nameOf) ? pub.teams[r.team] : null;
+  return (
+    <div>
+      <div style={big}>你這次幫忙記錄</div>
+      {!t ? <div style={{ fontSize: 16 }}>{r.note || "要記哪一隊，問一下管理員。"}</div> : (
+        <>
+          <div style={{ fontSize: 17 }}>記<b>{squadName(r.team)}</b>，<b>{whatText(r.what)}</b></div>
+          <div style={box}><b>一球打完再按</b><div style={note}>{HOW[r.what] || `${PARTS[r.what].tip}比分由另一個人記。`}</div></div>
+          {isSet(t) ? <button onClick={() => onRecord(r.team, r.what)} style={{ ...act, marginTop: 12 }}>開始記</button> : <div style={{ ...note, marginTop: 10 }}>這一隊的站位排好以後，這裡會出現「開始記」。</div>}
+        </>
+      )}
+    </div>
+  );
+}
+
+export function PubPanel({ pub, roster, playerId, onOpen, onRecord = () => {} }) {
   if (!pub) return <div style={{ marginTop: 16 }}><b style={{ fontSize: 18 }}>這次的隊伍還在排</b><div style={note}>排好發布以後，會出現在這裡。</div></div>;
   const nameOf = (id) => (roster.find((e) => e.id === id) || {}).name || "";
   const mine = pub.teams.map((t, i) => ({ t, i })).filter(({ t }) => t.ids.includes(playerId));
   const rec = pub.record.find((r) => r.id === playerId);
+  const learn = (pub.learn || []).find((x) => x.id === playerId);
   const spot = ({ t }) => {
     const slot = t.lineup.court.indexOf(playerId);
     const role = (t.lineup.who[playerId] || {}).role;
@@ -31,7 +76,8 @@ export function PubPanel({ pub, roster, playerId, onOpen }) {
           <button onClick={() => onOpen(x.i, "sheet")} style={{ ...plainBtn, marginTop: 8 }}>六輪全圖</button>
         </div>
       ))}
-      {rec && pub.teams.length > 0 && <div><div style={big}>這次幫忙記錄</div><div style={{ fontSize: 16 }}>{rec.note || "要記哪一隊，問一下管理員。"}</div></div>}
+      {learn && <Learn x={learn} pub={pub} roster={roster} nameOf={nameOf} onOpen={onOpen} />}
+      {rec && pub.teams.length > 0 && <Writer r={rec} pub={pub} nameOf={nameOf} onRecord={onRecord} />}
       {pub.drills && (
         <div role="group" aria-label="這次練什麼">
           <div style={sub}>這次練什麼</div>
@@ -46,7 +92,7 @@ export function PubPanel({ pub, roster, playerId, onOpen }) {
           <button aria-label={`看${squadName(i)}怎麼站`} onClick={() => onOpen(i, "flow")} style={{ ...btn, minHeight: 44 }}>看怎麼站</button>
         </div>
       ))}
-      {pub.teams.length > 0 && pub.record.length > 0 && <div style={{ ...note, marginTop: 10 }}>記錄：{pub.record.map((r) => (nameOf(r.id) || "？") + (r.note ? `（${r.note}）` : "")).join("、")}</div>}
+      {pub.teams.length > 0 && helperLines(pub, roster).map((l) => <div key={l} style={{ ...note, marginTop: 10 }}>{l}</div>)}
     </>
   );
 }
