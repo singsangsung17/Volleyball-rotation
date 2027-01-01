@@ -1,4 +1,5 @@
 import { MODE_LABEL } from "../../foundation/constants.js";
+import { outwardMoves } from "../team/moved.js";
 import { roleOfSeat } from "../team/seats.js";
 import { lastNext } from "./review.js";
 import { dayText, leaveOf } from "./practice.js";
@@ -72,7 +73,7 @@ export const addFocus = (practice, date, text) => {
   return had.includes(text) ? practice : setFocus(practice, date, had ? `${had}\n${text}` : text);
 };
 
-const plain = ({ teams, record, learn, help, drills }) => ({ teams: teams.map(({ ids, lineup, note }) => ({ ids, lineup, note: note || "" })), record, ...(learn && learn.length ? { learn } : {}), ...(help && help.length ? { help } : {}), ...(drills && drills.length ? { drills } : {}) });
+const plain = ({ teams, record, learn, help, drills }) => ({ teams: teams.map(({ ids, lineup, note }) => ({ ids, lineup: outwardMoves(lineup), note: note || "" })), record, ...(learn && learn.length ? { learn } : {}), ...(help && help.length ? { help } : {}), ...(drills && drills.length ? { drills } : {}) });
 const nowOn = (practice, roster, date) => plain({ ...squadsOn(practice, roster, date), drills: drillsOf(practice, date) });
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const norm = (x) => (Array.isArray(x) ? x.map(norm) : x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().filter((k) => x[k] !== undefined).map((k) => [k, norm(x[k])])) : x);

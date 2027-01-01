@@ -1,30 +1,12 @@
-import { movesOf, moveNotes } from "../domain/rotation/moves.js";
+import { moveNotes } from "../domain/rotation/moves.js";
 import { NET_TOUCH } from "../domain/rotation/rotation.js";
 import { BALL_X, C, FONT, ROLE_ABBR } from "../foundation/constants.js";
+import { HEAD, markArrows } from "./marks.js";
 import { nameOfSpot, placeNames } from "./spots.js";
 import { ACCENT, MARK, SOFT_EDGE } from "./theme.js";
 
 const SIZE = 8.6;
-const SHORTEST = 6;
-const HEAD = 4;
 const ROUNDS = [0, 1, 2, 3, 4, 5];
-
-export const markArrows = (base, names) => {
-  const moves = movesOf(base, names.map((p) => p.s));
-  const arrows = [];
-  const hidden = [];
-  moves.forEach((m) => {
-    const p = names.find((q) => q.s.pos === m.pos);
-    const x = m.from[0] * 100;
-    const y = m.from[1] > 1 ? 101 + p.h / 2 : Math.max(5, Math.min(97, m.from[1] * 100));
-    const [dx, dy] = [x - p.x, y - p.y];
-    const far = Math.hypot(dx, dy);
-    const t = Math.min((p.w / 2 + 0.6) / Math.max(Math.abs(dx), 1e-6), (p.h / 2 + 0.2) / Math.max(Math.abs(dy), 1e-6));
-    if (far * (1 - t) < SHORTEST) hidden.push(m.pos);
-    else arrows.push({ pos: m.pos, from: [x, y], to: [p.x + dx * t, p.y + dy * t] });
-  });
-  return { moved: moves.map((m) => m.pos), arrows, hidden };
-};
 
 const namesFor = (spots, showRole, size) => placeNames(spots.map((s) => ({ s, xy: s.xy, text: nameOfSpot(s, showRole, ROLE_ABBR) })), size);
 
@@ -121,7 +103,7 @@ const wrap = (ctx, text, width, size) => {
   }, []);
 };
 
-export const drawSheet = ({ title, scene, form, base, ball = null, reach = null, showRole = false }) => {
+export const drawSheet = ({ title, scene, form, base, ball = null, reach = null, showRole = false, whyOf = () => "" }) => {
   const W = 390;
   const PAD = 16;
   const GAP = 14;
@@ -138,7 +120,7 @@ export const drawSheet = ({ title, scene, form, base, ball = null, reach = null,
     const { moved, hidden } = markArrows(old.spots, names);
     return {
       r, spots: now.spots, base: old.spots, moved: moved.length > 0, out: names.some((p) => p.out) || old.spots.some((s) => s.xy[1] > 1),
-      notes: moveNotes(scene, old.spots, now.spots, label, hidden).flatMap((n) => wrap(ctx, n.text, CW, 14).map((text) => ({ text, bad: n.bad }))),
+      notes: [...moveNotes(scene, old.spots, now.spots, label, hidden), ...(moved.length && whyOf(r, scene) ? [{ text: `「${whyOf(r, scene)}」` }] : [])].flatMap((n) => wrap(ctx, n.text, CW, 14).map((text) => ({ text, bad: n.bad }))),
     };
   });
   const top = ball ? 9 * unit : 0;

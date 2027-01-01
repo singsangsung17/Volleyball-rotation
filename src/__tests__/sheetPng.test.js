@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { countTweaks, dropTweaks, moveNotes, movesOf } from "../domain/rotation/moves.js";
+import { countTweaks, moveNotes, movesOf } from "../domain/rotation/moves.js";
 import { formation } from "../domain/rotation/rotation.js";
 import { DEFAULT_ANCHORS } from "../domain/team/anchors.js";
 import { PRESETS } from "../domain/team/team.js";
-import { markArrows } from "../ui/sheetPng.js";
+import { markArrows } from "../ui/marks.js";
 import { placeNames } from "../ui/spots.js";
 
 const MODE = "砲中(雙)";
@@ -55,7 +55,6 @@ describe("移動過的人", () => {
   it("算幾張移過、只清掉一頁的", () => {
     const t = { "0:recv:1": [0, 0], "0:recv:2": [0, 0], "3:recv:1": [0, 0], "0:d3:1": [0, 0] };
     expect([countTweaks(t, "recv"), countTweaks(t), countTweaks(undefined)]).toEqual([2, 3, 0]);
-    expect(dropTweaks(t, "recv")).toEqual({ "0:d3:1": [0, 0] });
-    expect(dropTweaks(t)).toEqual({});
+
   });
 });

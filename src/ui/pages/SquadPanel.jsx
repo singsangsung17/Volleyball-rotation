@@ -16,7 +16,7 @@ const plain = { border: "none", background: "none", fontFamily: "inherit", color
 const grey = { fontSize: 15, color: C.muted };
 const quick = { ...link, fontSize: 16, fontWeight: 700, minHeight: 44 };
 
-export function SquadPanel({ practice: stored, roster, date, lineup, manage, levelOf = () => 0, serving = NO_SERVING, values = null, missOf = () => ({ part: 0, total: 0 }), onPractice, onLineup, onJob = () => {}, onSent = () => {}, stampOf = () => null }) {
+export function SquadPanel({ practice: stored, roster, date, lineup, manage, levelOf = () => 0, serving = NO_SERVING, values = null, missOf = () => ({ part: 0, total: 0 }), onPractice, onLineup, onJob = () => {}, onSent = () => {}, stampOf = () => null, newsOf = () => "" }) {
   const [sel, setSel] = useState(null);
   const [more, setMore] = useState([]);
   const { scoreOf, sayOf } = serving;
@@ -103,7 +103,7 @@ export function SquadPanel({ practice: stored, roster, date, lineup, manage, lev
             onTap={manage ? tap : null} onGap={manage ? (z) => (picked ? edit([picked].filter((x) => off.includes(x)), (ts) => placeAt(ts, picked, i, z)) : setSel(gap && gap.i === i && gap.z === z ? null : { i, z })) : null} />
           {i === 0 && reason && <div style={small}>{reason}</div>}
           {opener(t.lineup) && <div style={small}>{opener(t.lineup)}</div>}
-          {manage && <CourtTools lineup={t.lineup} onTurn={() => shape((ts) => turnSquad(ts, i))} onSwap={(a, b) => shape((ts) => swapPeople(ts, a, b))} onSheet={() => open(i, "sheet")} onMore={() => open(i, "setup")} />}
+          {manage && <CourtTools lineup={t.lineup} onTurn={() => shape((ts) => turnSquad(ts, i))} onSwap={(a, b) => shape((ts) => swapPeople(ts, a, b))} onSheet={() => open(i, "sheet")} onMore={() => open(i, "setup")} news={saved ? newsOf(t.lineup, i) : ""} onNews={() => open(i, "moves")} />}
           {t.note && <div style={small}>提醒：{t.note}</div>}
           {stampOf(i) && <div style={{ color: C.muted, fontSize: 12 }}>{stampOf(i)}</div>}
         </div>

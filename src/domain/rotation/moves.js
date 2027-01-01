@@ -1,7 +1,7 @@
 import { FRONT } from "../../foundation/constants.js";
+import { MOVED } from "../team/moved.js";
 import { checkLegal } from "./rotation.js";
 
-export const MOVED = 0.03;
 const NEAR_NET = 0.2;
 const LITTLE = 0.15;
 const ZONES = [1, 2, 3, 4, 5, 6];
@@ -15,9 +15,6 @@ export const movesOf = (base, now) => now.flatMap((s) => {
 const sceneOfKey = (key) => key.split(":")[1];
 export const countTweaks = (tweaks, scene = null) =>
   new Set(Object.keys(tweaks || {}).filter((k) => !scene || sceneOfKey(k) === scene).map((k) => k.split(":").slice(0, 2).join(":"))).size;
-export const dropTweaks = (tweaks, scene = null) =>
-  (scene ? Object.fromEntries(Object.entries(tweaks || {}).filter(([k]) => sceneOfKey(k) !== scene)) : {});
-
 const blockers = (spots) => spots.filter((s) => FRONT.includes(s.pos) && s.xy[1] <= NEAR_NET).length;
 const third = (x) => (x < 0.35 ? "左邊" : x < 0.65 ? "中間" : "右邊");
 const wayText = ({ from, to }) => {

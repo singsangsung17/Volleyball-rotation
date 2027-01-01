@@ -43,7 +43,10 @@ import { REACH_RADIUS, LIBERO_STEPS, receiveOf, serveOf } from "./domain/match/s
 import { ACCENT, SOFT, SOFT_EDGE, btn as baseBtn, card as baseCard, lit, tint } from "./ui/theme.js";
 import { SheetPage } from "./ui/pages/SheetPage.jsx";
 import { drawCourt, drawSheet } from "./ui/sheetPng.js";
-import { countTweaks, dropTweaks, movesOf } from "./domain/rotation/moves.js";
+import { countTweaks, movesOf } from "./domain/rotation/moves.js";
+import { anchorNews, clearMoves, lastMover, logAnchors, moveSpot, newsLine, newsOf, resetSpots, setWhy, startSpots } from "./domain/team/moved.js";
+import { keepSeen, readSeen } from "./data/seen.js";
+import { MovesPage } from "./ui/pages/MovesPage.jsx";
 import { MyProgress } from "./ui/pages/MyProgress.jsx";
 import { WishLine } from "./ui/pages/WishPick.jsx";
 import { PlayersPage } from "./ui/pages/PlayersPage.jsx";
@@ -174,7 +177,7 @@ export default function RotationBoard() {
   const goTab = (k) => { if (squadSel && squadSel.pub && ["setup", "lineup"].includes(k)) setSquadSel(null); setTab(k); };
   const inLineup = ["lineup", "setup", "sheet", "flow"].includes(tab);
   const mainTab = inLineup ? (squad ? "practice" : viewRole === "member" ? "match" : "lineup") : tab;
-  const goMain = (k) => { setTrying(false); setSelZone(null); if (k === "lineup") setSquadSel(null); if (k === "match" && tab === "match" && mView !== "live") { setMView("games"); setOpenGame(null); } if (k === "practice") toPractice(); else goTab(k); };
+  const goMain = (k) => { setTrying(false); setNewsBack(null); setSelZone(null); if (k === "lineup") setSquadSel(null); if (k === "match" && tab === "match" && mView !== "live") { setMView("games"); setOpenGame(null); } if (k === "practice") toPractice(); else goTab(k); };
   const leaveTeam = () => { setActiveId(null); setSelZone(null); setTool(null); setAsMember(false); setTrying(false); };
   const arrange = () => {
     if (squad && viewRole !== "member") { toPractice(squad.date, "squads"); return; }
@@ -215,32 +218,39 @@ export default function RotationBoard() {
       }),
     };
   };
-  const setTweak = (r, scene, pos, xy) =>
-    patchTeam((t) => ({ ...t, tweaks: { ...(t.tweaks || {}), [tweakKey(r, scene, pos)]: xy } }));
-  const clearTweaks = (r, scene) =>
-    patchTeam((t) => {
-      const next = { ...(t.tweaks || {}) };
-      [1, 2, 3, 4, 5, 6].forEach((q) => delete next[tweakKey(r, scene, q)]);
-      return { ...t, tweaks: next };
-    });
+  const moverId = shared.on && !!team && !!shared.team && team.id === shared.team.id ? shared.me.id : null;
+  const homeOf = (r, scene) => { const f = form(chart, r, scene, undefined, undefined, {}); return f.ok ? Object.fromEntries(f.spots.map((s) => [s.pos, s.xy])) : {}; };
+  const setTweak = (r, scene, pos, xy) => {
+    const base = homeOf(r, scene)[pos];
+    patchTeam((t) => moveSpot(t, { r, scene, pos, xy, base, by: moverId }));
+  };
+  const clearTweaks = (r, scene) => {
+    const base = homeOf(r, scene);
+    patchTeam((t) => resetSpots(t, { r, scene, base, by: moverId }));
+  };
   const hasTweak = (r, scene) => [1, 2, 3, 4, 5, 6].some((q) => tweaks[tweakKey(r, scene, q)]);
-  const baseForm = (r, scene) => form(chart, r, scene, undefined, undefined, {});
+  const baseForm = (r, scene) => form(chart, r, scene, undefined, undefined, startSpots(team || {}));
   const hasMoved = (r, scene) => {
     if (!hasTweak(r, scene)) return false;
     const [old, now] = [baseForm(r, scene), form(chart, r, scene)];
     return old.ok && now.ok && movesOf(old.spots, now.spots).length > 0;
   };
   const recvMode = recvOf(team && team.mode, team && team.recvMode);
-  const setAnchors = (u) =>
+  const setAnchors = (u) => {
     patchTeam((t) => {
       const cur = anchorsOf(t);
-      return { ...t, anchors: typeof u === "function" ? u(cur) : u };
+      const next = typeof u === "function" ? u(cur) : u;
+      const log = moverId ? logAnchors(t.anchorLog, cur, next, moverId) : t.anchorLog;
+      return { ...t, anchors: next, ...(log ? { anchorLog: log } : {}) };
     });
+  };
   const [askMoves, setAskMoves] = useState(null);
+  const [seen, setSeen] = useState(readSeen);
+  const [newsBack, setNewsBack] = useState(null);
   const changeShape = (fn, scene, what) => {
     const n = countTweaks(tweaks, scene);
     if (!n) { patchTeam(fn); return; }
-    setAskMoves({ n, what, keep: () => patchTeam(fn), clear: () => patchTeam((t) => ({ ...fn(t), tweaks: dropTweaks(t.tweaks, scene) })) });
+    setAskMoves({ n, what, keep: () => patchTeam(fn), clear: () => patchTeam((t) => fn(clearMoves(t, scene))) });
   };
   const setRecvMode = (m) => { if (m !== team.recvMode) changeShape((t) => ({ ...t, recvMode: m }), "recv", "接發人數"); };
   // 把另一隊的定點整包複製過來
@@ -248,7 +258,8 @@ export default function RotationBoard() {
     const src = teams.find((t) => t.id === srcId);
     if (!src) return;
     const a = anchorsOf(src);
-    patchTeam((t) => ({ ...t, anchors: JSON.parse(JSON.stringify(a)), recvMode: src.recvMode || "R5" }));
+    setAnchors(JSON.parse(JSON.stringify(a)));
+    patchTeam((t) => ({ ...t, recvMode: src.recvMode || "R5" }));
   };
   const setPri = (r, slot, id) =>
     patchTeam((t) => {
@@ -458,6 +469,25 @@ export default function RotationBoard() {
   })();
 
   const lookOnly = onlyLook || !!(squad && squad.pub);
+  const showNews = !!team && tab === "sheet" && !!newsBack && !lookOnly;
+  const mayNews = !!moverId && viewRole === "captain";
+  const setNews = mayNews ? anchorNews(baseTeam.anchorLog, anchors, moverId, seen) : [];
+  const spotNews = (t) => (mayNews ? newsOf(t, moverId, seen) : []);
+  const newsText = (t, withSets = true) => newsLine(spotNews(t), withSets ? setNews : [], nameBy);
+  const openNews = (back) => { setNewsBack(back); setTab("sheet"); window.scrollTo(0, 0); };
+  const closeNews = () => {
+    const back = newsBack;
+    setNewsBack(null);
+    if (back === "squads" && squad) toPractice(squad.date, "squads"); else if (back === "lineup") setTab("lineup");
+  };
+  const putBack = (list) => {
+    const [{ r, scene }] = list;
+    const base = homeOf(r, scene);
+    patchTeam((t) => setWhy(list.reduce((x, { pos, prev }) => (base[pos] && Math.hypot(prev[0] - base[pos][0], prev[1] - base[pos][1]) < 0.001
+      ? resetSpots(x, { r, scene, base, by: moverId, only: [pos] }) : moveSpot(x, { r, scene, pos, xy: prev, base: base[pos], by: moverId })), t), r, scene, ""));
+  };
+  const signOf = (r, scene) => { const x = mayNews && lastMover(team, r, scene); return !x || !x.by ? "" : x.by === moverId ? "你移的" : `${nameBy(x.by)}移的`; };
+  const whyOf = (r, scene) => (!lookOnly && ((team || {}).why || {})[`${r}:${scene}`]) || "";
   const clashes = backConflicts(lineup, backMode, teamMode); // 六輪 × 三人，直接算就好
 
   /* ---- 比賽追蹤 ---- */
@@ -914,7 +944,7 @@ export default function RotationBoard() {
     setTimeout(() => {
       try {
         const title = `${squad ? `${dayText(squad.date)}${squadName(squad.i)}` : team.name || "未命名"} ${label}`;
-        const url = drawSheet({ title, scene, form: (r, k) => form(chart, r, k), base: baseForm, ball: DEF_MAP[scene], reach: DEF_MAP[scene] ? reachOf : null, showRole });
+        const url = drawSheet({ title, scene, form: (r, k) => form(chart, r, k), base: baseForm, ball: DEF_MAP[scene], reach: DEF_MAP[scene] ? reachOf : null, showRole, whyOf });
         setPng({ url, name: title.replace(/[\\/:*?"<>|：\s]/g, "-"), one: true });
       } catch {
         setPng({ error: true });
@@ -1058,7 +1088,7 @@ export default function RotationBoard() {
         <>
           <BackHead text="每種陣形預設站哪裡" onBack={() => setTool("settings")} />
           <AnchorPage key={team.id} team={team} teams={teams} anchors={anchors} setAnchors={setAnchors}
-            recvMode={team.recvMode || "R5"} onRecvMode={setRecvMode} onCopy={copyAnchorsFrom} />
+            recvMode={team.recvMode || "R5"} onRecvMode={setRecvMode} onCopy={copyAnchorsFrom} warn />
         </>
       )}
       {team && tool && tool !== "anchor" && (
@@ -1074,7 +1104,7 @@ export default function RotationBoard() {
         </div>
       )}
 
-      {team && inLineup && tab !== "lineup" && !squad && <BackHead text={tab === "setup" ? "陣容的其他設定" : viewRole === "member" && onlyLook ? "正式陣容" : "六輪全圖"} onBack={() => { setSelZone(null); setTab(onlyLook ? "match" : "lineup"); }} />}
+      {team && inLineup && tab !== "lineup" && !squad && !showNews && <BackHead text={tab === "setup" ? "陣容的其他設定" : viewRole === "member" && onlyLook ? "正式陣容" : "六輪全圖"} onBack={() => { setSelZone(null); setTab(onlyLook ? "match" : "lineup"); }} />}
 
       {/* 團隊選擇：沒有選定團隊時就只有這一頁 */}
       {!team && firstRun && <FirstRun key={making ? "more" : "first"} onDone={addTeam} onBack={making ? () => setMaking(false) : null} backup={backupBox} />}
@@ -1144,7 +1174,8 @@ export default function RotationBoard() {
           start={practiceAt.date} at={practiceAt.view} lineup={squadLineup(team)} levelOf={levels()} serving={servingNow()} values={valuesNow()} missOf={missNow()}
           onOpen={(date, i, k) => { setSquadSel({ team: activeId, date, i, pub: true }); setSelZone(null); setTab(k); }}
           onRecord={(date, i, what) => recordSquad({ date, i, what })}
-          onLineup={(date, i, k) => { setSquadSel({ team: activeId, date, i }); setSelZone(null); setTab(k); }}
+          newsOf={(t, i) => newsText(t, i === 0)}
+          onLineup={(date, i, k) => { setSquadSel({ team: activeId, date, i }); setSelZone(null); if (k === "moves") openNews("squads"); else setTab(k); }}
           onPractice={patchPractice}
           whoDid={(ids) => {
             const [x] = inShared ? ids.map((id) => shared.meta[`day:${id}`]).filter(Boolean).sort((a, b) => b.at - a.at) : [];
@@ -1161,7 +1192,7 @@ export default function RotationBoard() {
           games={games.filter((g) => g.teamId === activeId)} all={shownSets.filter((x) => x.teamId === activeId)} onRecord={isCaptain && viewRole === "captain" ? () => toPractice(null, "tally") : null} />
       )}
 
-      {arranging && <BackHead text={`${dayText(squad.date)}${squadName(squad.i)}${tab === "setup" ? "的其他設定" : "六輪全圖"}`} onBack={() => toPractice(squad.date, "squads")} />}
+      {arranging && !showNews && <BackHead text={`${dayText(squad.date)}${squadName(squad.i)}${tab === "setup" ? "的其他設定" : "六輪全圖"}`} onBack={() => toPractice(squad.date, "squads")} />}
       {squad && !squad.fixed && !arranging && (
         <SquadBar i={squad.i} date={dayText(squad.date)} seeOnly={!!squad.pub} onBack={() => toPractice(squad.date, squad.pub ? null : "squads")}
           recording={tab === "match"} onRecord={() => recordSquad()} onFormal={() => setSquadSel(null)}
@@ -1192,7 +1223,7 @@ export default function RotationBoard() {
             return <Court teamMode={teamMode} fluid ball={{ d1: "R", d2: "C", d3: "L" }[scene]} spots={fm.spots.map((s) => (myId && (s.lib ? s.libId : (s.e || {}).id) === myId ? { ...s, strong: true } : s))} />;
           }} />
       )}
-      {team && inLineup && issues.length > 0 && (
+      {team && inLineup && !showNews && issues.length > 0 && (
         <div className="no-print" style={{ ...card, borderColor: C.warn, marginBottom: 8, padding: 9 }}>
           <div style={{ fontSize: 14, color: C.warn, fontWeight: 700 }}>
             位置錯誤 {issues.length} 處
@@ -1209,7 +1240,7 @@ export default function RotationBoard() {
       {/* ① 名單 */}
       {team && tab === "lineup" && choosing && <ModePick onPick={(k) => patchTeam((t) => firstLineup(t, k, levels(), servingNow().scoreOf, valuesNow().valueOf))} />}
       {team && tab === "lineup" && !choosing && (
-        <LineupPanel key={team.id} team={team} onTeam={patchTeam} onMode={applyPreset} onSheet={() => setTab("sheet")} onMore={() => setTab("setup")} onPlayers={() => goMain("players")}
+        <LineupPanel key={team.id} team={team} onTeam={patchTeam} onMode={applyPreset} onSheet={() => setTab("sheet")} news={newsText(team)} onNews={() => openNews("lineup")} onMore={() => setTab("setup")} onPlayers={() => goMain("players")}
           onBack={openGame || viewRole === "member" ? () => { setTrying(false); setTab("match"); } : null} />
       )}
       {team && tab === "setup" && (
@@ -2321,8 +2352,13 @@ export default function RotationBoard() {
       })()}
 
       {/* ② 全圖 */}
-      {team && tab === "sheet" && (
-        <SheetPage mode={team.mode} form={(r, scene) => form(chart, r, scene)} changed={hasTweak} moved={hasMoved} reachOf={reachOf} show={show} onShow={setShow}
+      {showNews && (
+        <MovesPage news={spotNews(team)} sets={!squad || squad.i === 0 ? setNews : []} mode={team.mode} form={(r, scene) => form(chart, r, scene)} reachOf={reachOf} whyOf={whyOf} nameBy={nameBy}
+          onPutBack={putBack} onSeen={(ids) => setSeen(keepSeen([...seen, ...ids]))} onClose={closeNews} />
+      )}
+      {team && tab === "sheet" && !showNews && (
+        <SheetPage mode={team.mode} form={(r, scene) => form(chart, r, scene)} base={baseForm} changed={hasTweak} moved={hasMoved} signOf={signOf} whyOf={whyOf} onWhy={(r, scene, text) => patchTeam((t) => setWhy(t, r, scene, text))}
+          news={lookOnly ? "" : newsText(team, !squad || squad.i === 0)} onNews={() => openNews("sheet")} reachOf={reachOf} show={show} onShow={setShow}
           recvMode={recvMode} onRecv={setRecvMode} lookOnly={lookOnly} onMove={setTweak} onUndo={clearTweaks} onExport={exportScene} busy={pngBusy} />
       )}
 

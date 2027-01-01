@@ -59,7 +59,7 @@ export function ModeSelect({ mode, onMode, disabled }) {
   );
 }
 
-export function CourtTools({ lineup, onTurn, onSwap, onSheet, onMore }) {
+export function CourtTools({ lineup, onTurn, onSwap, onSheet, onMore, news = "", onNews }) {
   const tool = { ...plainBtn, width: "100%", maxWidth: 160, minHeight: 46, padding: "4px 2px", fontSize: 15 };
   return (
     <>
@@ -71,6 +71,7 @@ export function CourtTools({ lineup, onTurn, onSwap, onSheet, onMore }) {
         <button onClick={onSheet} style={{ ...link, minHeight: 44 }}>看六輪全圖</button>
         <button onClick={onMore} style={{ ...link, minHeight: 44, color: C.muted }}>其他設定</button>
       </div>
+      {news && <button onClick={onNews} style={{ ...link, display: "block", minHeight: 44, color: C.muted }}>{news} ›</button>}
     </>
   );
 }
