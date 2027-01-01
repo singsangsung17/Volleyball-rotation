@@ -15,10 +15,14 @@ const NAMES = ["甲", "乙", "丙", "丁", "戊", "己", "庚"];
 const openApp = async () => { render(<RotationBoard />); await flush(); };
 const makeTeam = async () => {
   await openApp();
-  fireEvent.change(screen.getByPlaceholderText("隊伍名稱"), { target: { value: "新隊" } });
-  press("＋ 建立隊伍");
-  fill("一次貼多個名字", NAMES.join(" "));
-  press("一次新增");
+  fill("隊名", "新隊");
+  press("下一步");
+  fill("全隊的名字", NAMES.join(" "));
+  press("下一步");
+  press("星期二");
+  press("完成");
+  press("球員");
+  press("＋ 新增");
 };
 const fillCourt = async () => {
   await flush(900);
@@ -57,22 +61,23 @@ const patchSave = async (change) => {
 };
 const finish = () => { press("結束並存檔"); press("還沒打完，確定結束"); };
 
+const unfold = (name) => { const b = screen.getByRole("button", { name }); if (b.getAttribute("aria-expanded") === "false") fireEvent.click(b); };
 describe("完整測試找到的問題", () => {
   it("比賽中的人和場上的人不能刪，會說明原因", async () => {
     await startSet();
-    press("球員"); press("看甲");
+    press("球員"); press("看甲"); unfold(/^身體和基本資料/);
     expect(button("換人，現在是 甲")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "刪除 甲" })).toBe(null);
     expect(screen.getByText("這個人正在比賽，這一局存檔後才能刪除。")).toBeTruthy();
     await patchSave((d) => { d.match = null; });
-    press("球員"); press("看甲");
+    press("球員"); press("看甲"); unfold(/^身體和基本資料/);
     expect(screen.getByText("這個人在場上，要先到「陣容」換下來才能刪除。")).toBeTruthy();
   });
 
   it("刪掉自由球員後，不會留下找不到的人", async () => {
     await makeTeam();
     await patchSave((d) => { const t = d.teams.find((x) => x.name === "新隊"); t.liberoId = t.roster[6].id; });
-    press("球員"); press("看甲");
+    press("球員"); press("看甲"); unfold(/^身體和基本資料/);
     press("上一位");
     press("刪除 庚");
     press("刪除 庚");
@@ -196,7 +201,7 @@ describe("完整測試找到的問題", () => {
     press("匯入 2 場、3 支影片");
     await flush(900);
     expect(saved().games.map((g) => [g.name, g.date, g.opponent])).toEqual([["系際盃", "2026-12-05", "資工"], ["系際盃", "2026-12-06", "電機"]]);
-    press(/系際盃.*資工/);
+    press(/^對 資工/);
     press("我們先發球");
   press("跟場上一樣，開始");
     await flush(900);

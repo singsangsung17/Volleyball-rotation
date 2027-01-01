@@ -6,6 +6,7 @@
 // 名單頁能選的位置。「自由」已改用每位球員的 libero 開關指定，這裡不再列出，
 // 但 GROUP／DEFAULT_BACK_ROLE 仍保留它，舊存檔裡的「自由」不會壞掉
 export const ROLE_LIST = ["舉球", "大砲", "副攻", "攔中"];
+export const WISHES = [...ROLE_LIST, "自由"];
 export const GROUP = { 舉球: "S", 攔中: "M", 副攻: "M", 大砲: "X", 自由: "X" };
 /* 五種模式，以及每個模式會用到哪幾套防守定點（M＝砲中、A＝砲背、B＝砲中背）。
    這張表是模式清單的單一來源：定點頁的按鈕、防守排、存檔裡的 anchors.def 都看它。
@@ -34,7 +35,7 @@ export const MODE_DESC = {
   "砲背(雙)": "場上有兩位舉球。站在前排的那位舉球，後排的那位防守。另外四個人是兩位大砲、兩位副攻。",
   "砲中背(雙)": "場上有兩位舉球。站在後排的那位舉球，前排的那位改當副攻去攻擊，所以前排永遠有三個人可以打。",
   單舉: "整隊只有一位舉球，六輪都是同一個人舉。他在後排時，前排三個人都可以攻擊。",
-  輪舉: "不固定誰舉球。輪到 3 號位的人就舉球，六個人都會舉到。站位先跟「4-2 兩邊」一樣，想改可以到「定點」調。",
+  輪舉: "不固定誰舉球。輪到 3 號位的人就舉球，六個人都會舉到。站位先跟「4-2 兩邊」一樣，想改就到「六輪全圖」點一張拖。",
 };
 export const BODY = [
   ["height", "身高（公分）", 100, 230], ["reach", "摸高（公分）", 100, 400], ["jump", "立定跳（公分）", 30, 400],
@@ -47,7 +48,14 @@ export const VARIANT_HOME = { M: "砲中(雙)", A: "砲背(雙)", B: "砲中背(
 // 全圖切到「位置」模式時圈圈裡顯示的簡稱
 export const ROLE_ABBR = { 舉球: "舉", 大砲: "砲", 攔中: "中", 副攻: "背", 自由: "自" };
 // 接發模式 → 接發人數（畫面標題用）
-export const RECV_N = { R3: "3", R4: "4", R5: "5" };
+const ONE_SETS = { R3: "3", R4: "4" };
+const PAIR_SETS = { R3: "4", R4: "4", R5: "5" };
+export const recvChoices = (mode) => (["單舉", MODE_B2].includes(mode) ? ONE_SETS : PAIR_SETS);
+export const recvOf = (mode, key) => (recvChoices(mode)[key] ? key : mode === "單舉" ? "R3" : mode === MODE_B2 ? "R4" : "R5");
+export const recvLabel = (mode, key) => {
+  const n = recvChoices(mode)[recvOf(mode, key)];
+  return `${n}人${n !== "3" && recvOf(mode, key) === "R3" ? "・壓左" : ""}`;
+};
 export const FRONT = [4, 3, 2]; // 左4 中3 右2
 export const BACK = [5, 6, 1];  // 左5 中6 右1
 export const ZONE_NAME = { 1: "右後・先發球", 2: "右前", 3: "中前", 4: "左前", 5: "左後", 6: "中後" };

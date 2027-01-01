@@ -2,7 +2,7 @@ import { useState } from "react";
 import { C, BODY } from "../../foundation/constants.js";
 import { POSITIONS, POSITION_KEYS, abilityOf, wishOf, rankForPosition } from "../../domain/team/ability.js";
 import { RATED } from "../../domain/match/rating.js";
-import { btn, primary, title, hint, pick } from "../theme.js";
+import { ACCENT, btn, primary, title, hint, pick } from "../theme.js";
 import { Level } from "../components/Level.jsx";
 
 const short = (k) => abilityOf(k).short || abilityOf(k).name;
@@ -21,7 +21,7 @@ export function PositionView({ roster, levelOf, onItem, onPerson }) {
         {POSITION_KEYS.map((p) => (
           <button key={p} onClick={() => setPos(p)} aria-pressed={p === pos} style={{ ...pick(p === pos), padding: "8px 2px" }}>
             <span style={{ display: "block", fontSize: 15, fontWeight: 800 }}>{p}</span>
-            <span style={{ fontSize: 12 }}>{roster.filter((e) => wishOf(e, p)).length} 人</span>
+            <span style={{ fontSize: 14 }}>{roster.filter((e) => wishOf(e, p)).length} 人</span>
           </button>
         ))}
       </div>
@@ -30,7 +30,7 @@ export function PositionView({ roster, levelOf, onItem, onPerson }) {
       {list.length === 0 ? <div style={hint}>還沒有人選這個位置。志願在「看人」按「改名字和資料」填。</div> : (
         <>
           <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
               <thead>
                 <tr style={{ color: C.muted }}>
                   <th style={{ textAlign: "left", padding: "8px 2px", fontWeight: 400 }}>名字</th>
@@ -38,7 +38,7 @@ export function PositionView({ roster, levelOf, onItem, onPerson }) {
                     <th key={k} style={{ padding: 0 }} aria-sort={k === first ? "descending" : "none"}>
                       <button onClick={() => setFirsts({ ...firsts, [pos]: k })} aria-label={`先比${abilityOf(k).name}`}
                         style={{ ...btn, border: "none", borderRadius: 0, background: "none", width: "100%", padding: "8px 2px", fontWeight: k === first ? 800 : 400,
-                          color: k === first ? C.ink : C.muted, borderBottom: `3px solid ${k === first ? C.ink : "transparent"}` }}>{short(k)}</button>
+                          color: k === first ? C.ink : C.muted, borderBottom: `3px solid ${k === first ? ACCENT : "transparent"}` }}>{short(k)}</button>
                     </th>
                   ))}
                   {body.map((k) => <th key={k} style={{ ...td, fontWeight: 400 }}>{BODY.find(([b]) => b === k)[1].split("（")[0]}</th>)}
@@ -50,7 +50,7 @@ export function PositionView({ roster, levelOf, onItem, onPerson }) {
                     <td style={{ padding: "8px 2px", minWidth: 66 }}>
                       <button onClick={() => onPerson(e.id)} aria-label={`看 ${e.name}`} style={{ ...btn, border: "none", background: "none", padding: 0, textAlign: "left" }}>
                         <span style={{ display: "block", fontSize: 15, fontWeight: 800 }}>{e.name || "？"}</span>
-                        <span style={{ fontSize: 11, color: C.muted }}>{wishOf(e, pos)}</span>
+                        <span style={{ fontSize: 14, color: C.muted }}>{wishOf(e, pos)}</span>
                       </button>
                     </td>
                     {need.map((k) => <td key={k} style={td}><Level v={levelOf(e.id, k)} /></td>)}

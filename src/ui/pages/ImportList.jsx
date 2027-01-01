@@ -6,7 +6,7 @@ import { btn, primary, field, hint, title } from "../theme.js";
 import { Field } from "../components/Field.jsx";
 
 const small = { ...field, padding: "7px 8px", fontSize: 14 };
-const alertStyle = { color: C.red, fontSize: 13, fontWeight: 700 };
+const alertStyle = { color: C.red, fontSize: 14, fontWeight: 700 };
 
 export function ImportList({ team, games, onImport, onCancel }) {
   const [link, setLink] = useState("");
@@ -41,7 +41,7 @@ export function ImportList({ team, games, onImport, onCancel }) {
         <div className="flex items-center gap-2" style={{ marginTop: 10 }}>
           <button type="submit" disabled={!!busy} style={{ ...primary, opacity: busy ? 0.5 : 1 }}>讀清單</button>
           <button type="button" onClick={onCancel} style={btn}>取消</button>
-          {busy && <span role="status" style={{ fontSize: 13, fontWeight: 700 }}>{busy}</span>}
+          {busy && <span role="status" style={{ fontSize: 14, fontWeight: 700 }}>{busy}</span>}
         </div>
       </form>
     );
@@ -65,7 +65,7 @@ export function ImportList({ team, games, onImport, onCancel }) {
       </div>
       {rows.map((r, i) => (
         <div key={r.clip} role="group" aria-label={`第 ${i + 1} 支影片`} style={{ borderTop: `1px solid ${C.edge}`, marginTop: 10, paddingTop: 10, opacity: r.on ? 1 : 0.5 }}>
-          <label className="flex items-center gap-2" style={{ fontSize: 13.5, fontWeight: 700 }}>
+          <label className="flex items-center gap-2" style={{ fontSize: 14, fontWeight: 700 }}>
             <input type="checkbox" checked={r.on} onChange={(ev) => patch(i, { on: ev.target.checked })} />
             <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{r.title || "看不到這支影片的名稱（可能是私人影片）"}</span>
             {r.old && <span style={hint}>匯入過了</span>}

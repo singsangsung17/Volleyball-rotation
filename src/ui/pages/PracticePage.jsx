@@ -1,161 +1,203 @@
-import { useState } from "react";
-import { C } from "../../foundation/constants.js";
+import { useEffect, useRef, useState } from "react";
 import { dateOf } from "../../domain/match/game.js";
-import { WEEK, practiceOf, awayOn, comingDates, countLeft, dayText, daysTo, flipDate, isPractice, leaveOf, nextGameOf, setLeave, toggleWeek } from "../../domain/practice/practice.js";
-import { StepStrip } from "../components/StepStrip.jsx";
-import { practiceStep } from "../steps.js";
+import { WEEK, practiceOf, awayOn, comingDates, countLeft, dayText, daysTo, lastLeave, leaveOf, nextGameOf, pastDates, setLeave, weekdayOf } from "../../domain/practice/practice.js";
+import { drillsOf, FOCUS, lostOn, readyOn, showManagers, pubState, pubText, publish, squadName, squadsOn } from "../../domain/practice/squads.js";
+import { holdTeams, isArranged } from "../../domain/practice/arrange.js";
+import { isWaiting, setJob } from "../../domain/practice/jobs.js";
+import { TALLY_ITEMS, countOn } from "../../domain/practice/tally.js";
+import { teamOn } from "../../domain/practice/rank.js";
+import { BackHead } from "../components/BackHead.jsx";
+import { Row } from "../components/Row.jsx";
+import { Count, Drills, PlanEditor, TallyForm, WeekPick, WhoComes } from "./PracticeParts.jsx";
+import { JobPanel } from "./JobPanel.jsx";
 import { PubPanel } from "./PubPanel.jsx";
 import { SquadPanel } from "./SquadPanel.jsx";
-import { btn, primary, card, field, title, hint, pick } from "../theme.js";
+import { C } from "../../foundation/constants.js";
+import { act, choose, field, flat, link, note, plainBtn } from "../theme.js";
 
-const near = (n) => (n === 0 ? "今天 " : n === 1 ? "明天 " : "");
-const row = { borderTop: `1px solid ${C.edge}`, padding: "10px 0" };
+const stampText = (x, today) => {
+  if (!x) return null;
+  const day = dateOf(x.at);
+  const when = day === today ? new Date(x.at).toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false }) : dayText(day).split("（")[0];
+  return `${x.name} ${when}`;
+};
 
-function Countdown({ plan, game, today, manage, onGames }) {
-  if (!game) {
-    return (
-      <div style={card}>
-        <b>還沒有下一場正式比賽</b>
-        {manage && <div style={{ ...hint, marginTop: 4 }}>到「比賽」新增一場，種類選「正式比賽」，這裡就會算還有幾次練習。</div>}
-        {manage && <button onClick={onGames} style={{ ...btn, marginTop: 8 }}>去新增比賽</button>}
-      </div>
-    );
-  }
-  const days = daysTo(today, game.date);
+function DateStrip({ dates, date, today, label, onPick }) {
+  const box = useRef(null);
+  useEffect(() => {
+    const el = box.current && box.current.querySelector("[aria-pressed=true]");
+    if (el) box.current.scrollLeft = el.offsetLeft - box.current.offsetLeft - 4;
+  }, [date, dates.length]);
   return (
-    <div className="flex items-center gap-2" style={card}>
-      <div style={{ flex: 1 }}><b>{game.name}</b> {dayText(game.date)}<div style={hint}>{days === 0 ? "就是今天" : `還有 ${days} 天`}</div></div>
-      <div style={{ fontWeight: 800 }}>還有 <span style={{ fontSize: 30 }}>{countLeft(plan, today, game.date)}</span> 次練習</div>
-    </div>
-  );
-}
-
-function PlanEditor({ plan, today, dates, onPlan, onClose }) {
-  const [day, setDay] = useState("");
-  const off = plan.off.filter((d) => d >= today && plan.week.includes(new Date(`${d}T00:00:00Z`).getUTCDay()));
-  return (
-    <div role="group" aria-label="練習日" style={card}>
-      <div style={title}>練習日</div>
-      <div style={{ ...hint, marginTop: 4 }}>每週固定星期幾練習？</div>
-      <div className="flex gap-1" style={{ marginTop: 6 }}>
-        {[1, 2, 3, 4, 5, 6, 0].map((w) => (
-          <button key={w} aria-label={`星期${WEEK[w]}`} aria-pressed={plan.week.includes(w)} onClick={() => onPlan(toggleWeek(plan, w))} style={{ ...pick(plan.week.includes(w)), flex: 1, minHeight: 44, padding: 0 }}>{WEEK[w]}</button>
-        ))}
-      </div>
-      <div style={{ ...hint, marginTop: 12 }}>加練一天</div>
-      <div className="flex gap-2" style={{ marginTop: 4 }}>
-        <input type="date" aria-label="加練的日期" min={today} value={day} onChange={(ev) => setDay(ev.target.value)} style={{ ...field, flex: 1 }} />
-        <button disabled={!day || day < today || isPractice(plan, day)} onClick={() => { onPlan(flipDate(plan, day)); setDay(""); }} style={{ ...btn, opacity: !day || day < today || isPractice(plan, day) ? 0.4 : 1 }}>加這天</button>
-      </div>
-      {dates.map((d) => (
-        <div key={d} className="flex items-center" style={{ ...row, marginTop: 4 }}>
-          <span style={{ flex: 1 }}>{dayText(d)}{plan.extra.includes(d) && !plan.week.includes(new Date(`${d}T00:00:00Z`).getUTCDay()) ? "・加練" : ""}</span>
-          <button aria-label={`取消 ${dayText(d)}`} onClick={() => onPlan(flipDate(plan, d))} style={btn}>這天不練</button>
-        </div>
-      ))}
-      {off.map((d) => (
-        <div key={d} className="flex items-center" style={{ ...row, color: C.muted }}>
-          <span style={{ flex: 1 }}><s>{dayText(d)}</s> 不練</span>
-          <button aria-label={`恢復 ${dayText(d)}`} onClick={() => onPlan(flipDate(plan, d))} style={btn}>照常練</button>
-        </div>
-      ))}
-      <button onClick={onClose} style={{ ...primary, width: "100%", minHeight: 46, marginTop: 10 }}>好了</button>
-    </div>
-  );
-}
-
-function MyLeave({ practice, dates, playerId, onLeave }) {
-  if (!playerId) return <div style={{ ...card, ...hint }}>你的連結沒有對到名單上的人，請管理員從名單上點你的名字，產生新的連結。</div>;
-  return (
-    <div style={card}>
-      <div style={title}>我的請假</div>
-      <div style={{ ...hint, marginTop: 4 }}>預設都會來。不能來的點一下，之後的也可以先填。同學看不到誰請假，只有管理員和教練看得到。</div>
+    <div ref={box} role="group" aria-label="哪一次練習" className="flex" style={{ gap: 6, overflowX: "auto", paddingBottom: 6 }}>
       {dates.map((d) => {
-        const away = leaveOf(practice, playerId, d);
+        const n = daysTo(today, d);
         return (
-          <div key={d} className="flex items-center" style={{ ...row, marginTop: 4 }}>
-            <span style={{ flex: 1, fontWeight: 700 }}>{dayText(d)}</span>
-            <button aria-pressed={!!away} aria-label={`${dayText(d)}${away ? "請假" : "會來"}`} onClick={() => onLeave(playerId, d, !away)} style={{ ...pick(!!away), minHeight: 44, minWidth: 72 }}>{away ? "請假" : "會來"}</button>
-          </div>
+          <button key={d} aria-pressed={d === date} aria-label={dayText(d)} onClick={() => onPick(d)} style={{ ...choose(d === date), flex: "1 0 62px", minHeight: 54, padding: "4px 2px" }}>
+            <span style={{ display: "block", fontSize: 17 }}>{dayText(d).split("（")[0]}</span>
+            <span style={{ display: "block", fontSize: 14, fontWeight: 400, ...(label(d) === "缺人" ? { color: C.red, fontWeight: 700 } : {}) }}>{label(d) || (n === 0 ? "今天" : n === 1 ? "明天" : n < 0 ? "練過了" : WEEK[weekdayOf(d)])}</span>
+          </button>
         );
       })}
     </div>
   );
 }
 
-export function PracticePage({ team, games, me, start = null, lineup, onPractice, onGames, onLineup, onOpen, own = false, onFormal }) {
+function Lost({ practice, roster, date, onFix }) {
+  const lost = lostOn(practice, roster, date);
+  const nameOf = (id) => roster.find((e) => e.id === id).name || "？";
+  return (
+    <div style={{ marginTop: 14 }}>
+      <div role="alert" style={{ color: C.red, fontSize: 16, fontWeight: 700, lineHeight: 1.6 }}>
+        {lost.map((x) => <div key={x.id}>{nameOf(x.id)}請假了，{squadName(x.team)}少 1 個{x.role || "人"}</div>)}
+      </div>
+      {practice.pubs[date] && <div style={note}>大家看到的還是原本的隊伍。補好人再發一次。</div>}
+      <button onClick={onFix} style={{ ...act, marginTop: 8 }}>去補人</button>
+    </div>
+  );
+}
+
+function Publish({ practice, roster, date, me, onPractice, onManagers }) {
+  const [copied, setCopied] = useState(null);
+  const state = pubState(practice, roster, date);
+  const done = state === "same";
+  const ready = readyOn(practice, date);
+  const who = ready && (me && ready.id === me.id ? "你" : ready.name);
+  const copy = async () => {
+    const text = pubText(practice.pubs[date], date, roster);
+    try { await navigator.clipboard.writeText(text); setCopied("ok"); } catch { setCopied(text); }
+  };
+  return (
+    <div style={{ marginTop: 14 }}>
+      {ready && !done && <b style={{ display: "block", fontSize: 16 }}>{who}排好了，學妹{state === "none" ? "還看不到" : "看到的還是舊的"}</b>}
+      <div style={note}>{ready && !done ? "已經給管理層看了。沒問題就發給大家。" : state === "none" ? "學妹還看不到。" : done ? (me ? "已經發給大家了。" : "還沒有開「大家的連結」，學妹看不到。先複製文字貼到群組。") : "發出去以後又改過，大家看到的還是舊的。"}</div>
+      {!done && <button onClick={() => { setCopied(null); onPractice((p) => publish(p, roster, date)); }} style={{ ...act, marginTop: 8 }}>{state === "none" ? "發給大家" : "再發一次給大家"}</button>}
+      {!done && !ready && <button onClick={onManagers} style={{ ...link, minHeight: 44 }}>先給管理層看</button>}
+      {practice.pubs[date] && <button onClick={copy} style={{ ...plainBtn, marginTop: 8 }}>{copied === "ok" ? "✓ 複製好了" : "複製文字貼到群組"}</button>}
+      {copied && copied !== "ok" && <textarea readOnly rows={5} value={copied} aria-label="發給大家的文字" style={{ ...field, marginTop: 8 }} />}
+    </div>
+  );
+}
+
+const TITLES = { who: "誰會來", drills: "練什麼", squads: "分隊和站位", tally: "記顆數" };
+
+export function PracticePage({ team, games, me, start = null, at = null, lineup, levelOf, serving, values, missOf, onPractice, onGames, onLineup, onOpen, onRecord = () => {}, onTally, onBalls, onAnalysis, whoDid = () => null, newsOf }) {
   const [today] = useState(() => dateOf());
-  const [planning, setPlanning] = useState(false);
-  const [peek, setPeek] = useState(false);
-  const [chosen, setChosen] = useState(start);
   const practice = practiceOf(team);
   const { plan } = practice;
   const manage = !me || me.role === "captain";
+  const member = !!me && me.role === "member";
   const game = nextGameOf(games, team.id, today);
-  const dates = comingDates(plan, today, game);
-  const date = dates.includes(chosen) ? chosen : dates[0];
+  const coming = comingDates(plan, today, game);
+  const dates = member ? coming : [...pastDates(practice, today), ...coming];
+  const [view, setView] = useState(at || (manage && !dates.length ? "first" : null));
+  const [chosen, setChosen] = useState(start);
+  const [peek, setPeek] = useState(false);
+  const [job, setJobAt] = useState(null);
+  const [from, setFrom] = useState(0);
+  useEffect(() => { if (from && !job) window.scrollTo(0, from); }, [from, job]);
+  const date = dates.includes(chosen) ? chosen : coming[0] || dates[dates.length - 1];
   const people = team.roster.filter((e) => e.name);
   const by = { id: me ? me.id : "me", name: me ? me.name : "" };
-  const onLeave = (id, d, away) => onPractice((p) => setLeave(p, id, d, away ? { ...by, own: !!me && me.playerId === id } : null));
-  const top = <Countdown plan={plan} game={game} today={today} manage={manage} onGames={onGames} />;
-  if (planning && manage) return <div style={{ display: "grid", gap: 12 }}>{top}<PlanEditor plan={plan} today={today} dates={dates} onPlan={(next) => onPractice((p) => ({ ...p, plan: next }))} onClose={() => setPlanning(false)} /></div>;
-  const formal = onFormal && (
-    <div style={card}>
-      <div style={title}>{own ? "你試排的陣容" : "平常的陣容"}</div>
-      <div className="flex gap-2" style={{ marginTop: 10 }}>
-        <button onClick={() => onFormal("flow")} style={{ ...btn, flex: 1, minHeight: 46 }}>一球一球走</button>
-        <button onClick={() => onFormal("sheet")} style={{ ...btn, flex: 1, minHeight: 46 }}>六輪全圖和試排</button>
-      </div>
-    </div>
-  );
-  const step = manage && people.length >= 6 ? practiceStep(practice, team.roster, date) : null;
-  const strip = step && <div style={{ marginBottom: -8 }}><StepStrip step={step} actions={step.button ? [[step.button, () => onLineup(date, step.squad)]] : []} /></div>;
-  if (!date) {
+  const onLeave = (id, d, away) => onPractice((p) => setLeave(p, id, d, away ? { ...by, own: !!me && me.playerId === id, at: Date.now() } : null, { ...by, at: Date.now() }));
+  const onPlan = (fn) => onPractice((p) => ({ ...p, plan: fn(p.plan) }));
+  const go = (v) => { setView(v); window.scrollTo(0, 0); };
+  const top = <Count game={game} left={game ? countLeft(plan, today, game.date) : 0} />;
+
+  if (manage && view === "first") {
     return (
-      <div style={{ display: "grid", gap: 12 }}>{strip}{top}
-        <div style={card}><b>還沒有排練習日</b>{manage ? <button onClick={() => setPlanning(true)} style={{ ...primary, display: "block", marginTop: 10, minHeight: 46 }}>排練習日</button> : <div style={hint}>管理員排好以後，會出現在這裡。</div>}</div>
-        {!manage && formal}
+      <div style={flat}>
+        <div style={{ fontSize: 25, fontWeight: 800 }}>每週哪幾天練習？</div>
+        <WeekPick plan={plan} onPlan={onPlan} />
+        <div style={{ ...note, marginTop: 10 }}>選一次就好，之後會自動排出每次練習。臨時加練或停練，可以再改。</div>
+        <button disabled={!plan.week.length} onClick={() => go(null)} style={{ ...act, marginTop: 20, opacity: plan.week.length ? 1 : 0.4 }}>好了</button>
+        <button onClick={() => go("plan")} style={link}>沒有固定，一天一天加</button>
       </div>
     );
   }
-  const picker = (
-    <select aria-label="哪一次練習" value={date} onChange={(ev) => setChosen(ev.target.value)} style={{ ...field, flex: 1, fontWeight: 800 }}>
-      {dates.map((d) => <option key={d} value={d}>{near(daysTo(today, d))}{dayText(d)}</option>)}
-    </select>
-  );
-  const pubbed = (id) => <PubPanel pub={practice.pubs[date]} roster={team.roster} playerId={id} onOpen={(i, k) => onOpen(date, i, k)} />;
-  if (peek) return <div style={{ display: "grid", gap: 12 }}><button onClick={() => setPeek(false)} style={{ ...btn, minHeight: 44 }}>← 回到管理</button>{top}{picker}{pubbed(me && me.playerId)}{formal}</div>;
-  if (me && me.role === "member") return <div style={{ display: "grid", gap: 12 }}>{top}{picker}{pubbed(me.playerId)}{formal}<MyLeave practice={practice} dates={dates} playerId={me.playerId} onLeave={onLeave} /></div>;
+  if (manage && view === "plan") return <div style={flat}><BackHead text="練習日" onBack={() => go(null)} /><PlanEditor plan={plan} today={today} dates={coming} onPlan={onPlan} /></div>;
+  if (!date) {
+    return (
+      <div style={flat}>{top}<b style={{ fontSize: 18 }}>還沒有排練習日</b>
+        {manage ? <button onClick={() => go("first")} style={{ ...act, marginTop: 12 }}>排練習日</button> : <div style={note}>管理員排好以後，會出現在這裡。</div>}
+        
+      </div>
+    );
+  }
+
+  const strip = (label) => <DateStrip dates={dates} date={date} today={today} label={label} onPick={setChosen} />;
+  const pubbed = (id) => <PubPanel pub={practice.pubs[date]} roster={team.roster} playerId={id} away={!!(id && leaveOf(practice, id, date))} onOpen={(i, k) => onOpen(date, i, k)} onRecord={(i, what) => onRecord(date, i, what)} />;
+  if (peek) return <div style={flat}><BackHead text="大家看到的樣子" onBack={() => setPeek(false)} />{top}{strip(() => "")}{pubbed(me && me.playerId)}</div>;
+  if (member) {
+    const away = me.playerId && leaveOf(practice, me.playerId, date);
+    return (
+      <div style={flat}>
+        {top}{strip((d) => (me.playerId && leaveOf(practice, me.playerId, d) ? "請假" : ""))}
+        {me.playerId ? (
+          <div role="group" aria-label={`${dayText(date)}會不會來`} className="flex gap-2" style={{ marginTop: 8 }}>
+            {[[false, "會來"], [true, "請假"]].map(([k, l]) => <button key={l} aria-pressed={!!away === k} onClick={() => onLeave(me.playerId, date, k)} style={{ ...choose(!!away === k), flex: 1, minHeight: 46, fontSize: 16 }}>{l}</button>)}
+          </div>
+        ) : <div style={{ ...note, marginTop: 8 }}>你的連結沒有對到名單上的人，請管理員從名單上點你的名字，產生新的連結。</div>}
+        <div style={{ ...note, marginTop: 6 }}>之後的也可以先填。同學看不到誰請假，只有管理員和教練看得到。</div>
+        {pubbed(me.playerId)}
+      </div>
+    );
+  }
+
+  if (view === "squads" && manage && job) {
+    return (
+      <div style={flat}>
+        <JobPanel key={job.ids[0]} practice={practice} roster={team.roster} date={date} ids={job.ids} kind={job.kind} start={job.way} onBack={() => setJobAt(null)}
+          onDone={(x, ids, way) => {
+            const rest = job.ids.filter((id) => !ids.includes(id));
+            onPractice((p) => ids.reduce((q, id) => setJob(q, date, id, x), p));
+            setJobAt(rest.length ? { ...job, ids: rest, way } : null);
+            window.scrollTo(0, 0);
+          }} />
+      </div>
+    );
+  }
+  if (TITLES[view]) {
+    const roster = people.filter((e) => !leaveOf(practice, e.id, date) || TALLY_ITEMS.some(([k]) => countOn([e], date, k)));
+    return (
+      <div style={flat}>
+        <BackHead text={`${dayText(date)}${TITLES[view]}`} onBack={() => { if (view === "squads" && manage && people.length && !isArranged(practice, date)) onPractice((p) => holdTeams(p, team.roster, date, lineup, levelOf, serving && serving.scoreOf, values && values.valueOf)); go(null); }} />
+        {view === "who" && <WhoComes practice={practice} people={people} date={date} lineup={lineup} manage={manage} mayFlip={(id) => manage || me.playerId === id} onLeave={onLeave} />}
+        {view === "drills" && <Drills practice={practice} people={people.filter((e) => !leaveOf(practice, e.id, date))} date={date} manage={manage} onPractice={onPractice} />}
+        {view === "squads" && <SquadPanel key={date} newsOf={newsOf} practice={practice} roster={team.roster} date={date} lineup={lineup} levelOf={levelOf} serving={serving} values={values} missOf={missOf} manage={manage} stampOf={(i) => stampText(whoDid([`squad${i + 1}@${date}`]), today)} onPractice={onPractice} onSent={() => go(null)} onLineup={(i, k) => onLineup(date, i, k)} onJob={(kind, ids) => { setFrom(window.scrollY); setJobAt({ kind, ids }); window.scrollTo(0, 0); }} />}
+        {view === "tally" && <TallyForm people={roster} date={date} manage={manage} onTally={onTally} onBalls={onBalls} onSee={onAnalysis} />}
+        {manage && date >= today && view === "who" && <button onClick={() => go("drills")} style={{ ...act, marginTop: 24 }}>下一步：練什麼</button>}
+        {manage && date >= today && view === "drills" && <button disabled={!drillsOf(practice, date).length} onClick={() => { onPractice((p) => publish(p, team.roster, date)); go(null); }} style={{ ...act, marginTop: 24, opacity: drillsOf(practice, date).length ? 1 : 0.4 }}>{practice.pubs[date] ? "再發一次給大家" : "發給大家"}</button>}
+      </div>
+    );
+  }
+
   const away = awayOn(practice, people, date);
-  const later = dates.map((d) => [d, awayOn(practice, people, d).length]).filter(([d, n]) => d !== date && n);
+  const drills = drillsOf(practice, date).filter((d) => d.name !== FOCUS);
+  const written = drillsOf(practice, date).length > 0;
+  const { teams, record, learn, help } = squadsOn(practice, team.roster, date);
+  const waiting = record.filter(isWaiting).length;
+  const others = [["學習", learn.length], ["練球", help.filter((x) => x.do === "ball").length], ["幫忙練陣型", help.filter((x) => x.do === "form").length], ["記錄", record.length - waiting], ["還沒上場", waiting]].filter(([, n]) => n);
+  const counted = TALLY_ITEMS.map(([k, l, good]) => [k === "serve" ? `${l}進` : `${l}${good}`, teamOn(people, date, k)]).filter(([, x]) => x);
+  const lostAt = (d) => manage && d >= today && lostOn(practice, team.roster, d).length > 0;
+  const main = date < today ? (counted.length ? null : ["tally", "記這次的顆數"]) : !written && !teams.length && !practice.pubs[date] ? ["who", "開始排這次練習"] : null;
+  const sent = !main && date >= today && !teams.length && pubState(practice, team.roster, date) === "same";
+  const empty = teams.reduce((n, t) => n + t.lineup.court.filter((id) => !id).length, 0);
   return (
-    <div style={{ display: "grid", gap: 12 }}>
-      {strip}{top}
-      <div style={card}>
-        <div className="flex items-center gap-2">
-          {picker}
-          {manage && <button onClick={() => setPlanning(true)} style={btn}>練習日</button>}
-        </div>
-        <div style={{ fontSize: 26, fontWeight: 800, marginTop: 10 }}>{people.length - away.length} 人會來</div>
-        <div style={hint}>{away.length ? `${away.length} 人請假。` : "目前沒有人請假。"}</div>
+    <div style={flat}>
+      {top}{strip((d) => (lostAt(d) ? "缺人" : ""))}
+      <Row name="誰會來" text={away.length ? `${away.map((e) => e.name).join("、")}請假` : "沒有人請假"} right={`${people.length - away.length} 人`} stamp={stampText(lastLeave(practice, people, date), today)} onClick={() => go("who")} />
+      <Row name="練什麼" text={drills.length ? drills.map((d) => d.name).join("、") : written ? "只寫了要注意什麼" : "還沒寫"} right={drills.length ? `${drills.length} 項` : ""} stamp={drills.length ? stampText(whoDid([`drills@${date}`]), today) : null} onClick={() => go("drills")} />
+      <Row name="分隊和站位" text={teams.length ? `${teams.map((t, i) => `${squadName(i)} ${t.ids.length} 人`).join("，")}${others.map(([l, n]) => `，${l} ${n} 人`).join("")}${empty ? "，還缺人" : ""}` : "還沒分隊"} right={teams.length ? `${teams.length} 隊` : ""} stamp={teams.length ? stampText(whoDid([1, 2, 3].map((n) => `squad${n}@${date}`).concat(date)), today) : null} onClick={() => go("squads")} />
+      <Row name="記顆數" text={counted.length ? counted.map(([l, x]) => <span key={l} style={{ display: "block" }}>{l} {x.pct}%{x.than && `，${x.than}`}</span>) : "練完再記發球和接發"} right="" onClick={() => go("tally")} />
+      {manage && (lostAt(date) ? <Lost practice={practice} roster={team.roster} date={date} onFix={() => go("squads")} /> : main ? <button onClick={() => go(main[0])} style={{ ...act, marginTop: 18 }}>{main[1]}</button>
+        : <Publish key={date} practice={practice} roster={team.roster} date={date} me={me} onPractice={onPractice} onManagers={() => onPractice((p) => showManagers(p, date, by))} />)}
+      {manage && sent && <button onClick={() => go("squads")} style={{ ...act, marginTop: 14 }}>練到最後：分隊和站位</button>}
+      <div className="flex flex-wrap" style={{ columnGap: 20, marginTop: 6 }}>
+        {manage && <button onClick={() => go("plan")} style={link}>改練習日</button>}
+        {manage && !game && <button onClick={onGames} style={link}>新增下一場比賽</button>}
+        {practice.pubs[date] && <button onClick={() => setPeek(true)} style={link}>看大家看到的樣子</button>}
       </div>
-      <div style={card}>
-        <div style={title}>誰會來</div>
-        <div style={hint}>{manage ? "預設都會來，請假的點一下。" : "只有管理員可以幫別人登記。"}</div>
-        {people.map((e) => {
-          const x = leaveOf(practice, e.id, date);
-          const mayFlip = manage || (me && me.playerId === e.id);
-          return (
-            <div key={e.id} className="flex items-center" style={{ ...row, marginTop: 4 }}>
-              <span style={{ flex: 1 }}><b>{e.name}</b><span style={{ ...hint, display: "block" }}>{[e.role, x && (x.own ? "自己填的" : x.name && `${x.name}登記`)].filter(Boolean).join("・")}</span></span>
-              <button disabled={!mayFlip} aria-pressed={!!x} aria-label={`${e.name}${x ? "請假" : "會來"}`} onClick={() => onLeave(e.id, date, !x)} style={{ ...pick(!!x), minHeight: 44, minWidth: 72 }}>{x ? "請假" : "會來"}</button>
-            </div>
-          );
-        })}
-      </div>
-      <SquadPanel key={date} practice={practice} roster={team.roster} date={date} lineup={lineup} manage={manage} onPractice={onPractice} onLineup={(i) => onLineup(date, i)} />
-      {practice.pubs[date] && <button onClick={() => setPeek(true)} style={{ ...btn, minHeight: 46 }}>看大家看到的樣子</button>}
-      {later.length > 0 && <div style={card}><b>其他次的請假</b><div style={{ fontSize: 14, marginTop: 6, lineHeight: 1.9 }}>{later.map(([d, n]) => <div key={d}>{dayText(d)} {n} 人</div>)}</div></div>}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { eventsOf, personTrend, teamTrend, rotationTrend } from "../domain/match/trend.js";
+import { sameRounds } from "../domain/match/court.js";
 import { EMPTY_PRACTICE } from "../domain/practice/practice.js";
 import { addBall, lastNext, patchBall, patchReview, pubReview, publishReview, reviewState } from "../domain/practice/review.js";
 import { setCount, dayOf } from "../domain/practice/squads.js";
@@ -28,6 +29,13 @@ describe("趨勢", () => {
     expect(eventsOf(sets, games, "practice").map((e) => e.id)).toEqual(["g5"]);
     expect(eventsOf(sets, games, "game")).toHaveLength(4);
     expect(eventsOf([day(9, 1, 1)], games)).toEqual([]);
+  });
+  it("先接發退一格開始的局，每一輪跟先發球的局對齊；不同人的局不動", () => {
+    const ids = ["p1", "p2", "p3", "p4", "p5", "p6"];
+    const one = (court, rot, serving) => ({ court, rallies: [{ rot, serving, won: true }] });
+    const sets = [one(["p6", ...ids.slice(0, 5)], 1, false), one(ids, 0, true), one(["z", ...ids.slice(1)], 2, true), one(ids, 3, true)];
+    expect(sameRounds(sets).map(([ra]) => ra.rot)).toEqual([0, 0, 2, 3]);
+    expect(sameRounds(sets.slice(0, 1))[0][0].rot).toBe(1);
   });
   it("練習分兩隊算同一次，每一輪只加最近 3 次", () => {
     const two = [day(5, 5, 0, { squad: 1 }), day(5, 3, 2, { squad: 2 })];

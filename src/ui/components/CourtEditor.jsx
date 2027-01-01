@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { SOFT, ACCENT } from "../theme.js";
 import { setterPos } from "../../domain/rotation/rotation.js";
 import { C, FONT, MONO } from "../../foundation/constants.js";
 
@@ -103,9 +104,9 @@ export function CourtEditor({ zoneEntry, selZone, onTap, onSwap, zoneRole, teamM
               width: "21.5%", aspectRatio: "1", touchAction: "none",
               borderRadius: "50%", cursor: dragFrom ? "grabbing" : "grab",
               opacity: dragFrom === z.p ? 0.45 : 1,
-              background: selected ? C.ink : C.panel,
-              color: selected ? C.paper : C.ink,
-              border: `2px solid ${dropOn === z.p && dragFrom !== z.p ? C.blue : isSetter ? C.red : selected ? C.ink : C.edge}`,
+              background: selected ? SOFT : C.panel,
+              color: selected ? ACCENT : C.ink,
+              border: `2px solid ${dropOn === z.p && dragFrom !== z.p ? C.blue : isSetter ? C.red : selected ? ACCENT : C.edge}`,
               boxShadow: "0 1px 3px rgba(34,29,23,0.18)",
               display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
               padding: 0, fontFamily: FONT, lineHeight: 1.15,
@@ -126,7 +127,7 @@ export function CourtEditor({ zoneEntry, selZone, onTap, onSwap, zoneRole, teamM
             <span style={{ fontSize: 16, fontWeight: 800, opacity: e ? 1 : 0.35 }}>
               {e ? e.name || "？" : "＋"}
             </span>
-            <span style={{ fontSize: 9.5, opacity: e ? 0.72 : 0.5 }}>
+            <span style={{ fontSize: 11, opacity: e ? 0.72 : 0.5 }}>
               {e ? `${Number.isInteger(e.number) ? `#${e.number} ` : ""}${e.role || "未定"}` : zoneRole(z.p) || ""}
             </span>
           </button>

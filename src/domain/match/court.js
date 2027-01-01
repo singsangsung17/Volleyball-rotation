@@ -2,6 +2,19 @@ import { BACK } from "../../foundation/constants.js";
 import { replay } from "./match.js";
 
 export const MAX_SUBS = 6;
+export const stepBackOne = (list) => [list[5], ...list.slice(0, 5)];
+export const turnOne = (list) => [...list.slice(1), list[0]];
+export const startAt = (x, planned, weServe) => {
+  const want = weServe ? planned : stepBackOne(planned);
+  const was = weServe ? stepBackOne(planned) : planned;
+  if ((x.subs || []).length || !x.setters || x.court.join() !== was.join()) return x;
+  const move = weServe ? turnOne : stepBackOne;
+  const flags = move(x.court.map((_, i) => (x.libs || []).includes(i)));
+  return {
+    ...x, court: want, setters: move(x.setters), ...(x.libs ? { libs: flags.flatMap((on, i) => (on ? [i] : [])) } : {}),
+    rallies: x.rallies.map((ra) => ({ ...ra, serverId: null })),
+  };
+};
 
 export const courtAt = (x, i = Infinity) => {
   const now = [...(x.court || [])];
@@ -15,6 +28,17 @@ export const settersAt = (x, i) => {
   if (!x.setters) return null;
   const now = courtAt(x, i);
   return x.setters.map((id) => (id ? now[x.court.indexOf(id)] || id : null));
+};
+
+export const sameRounds = (sets) => {
+  const known = sets.filter((x) => (x.court || []).length === 6 && (x.rallies || []).length);
+  const serving = known.filter((x) => x.rallies[0].serving);
+  const main = (serving.length ? serving : known).slice(-1)[0];
+  const aheadOf = (x) => (main && known.includes(x) ? Math.max(0, [0, 1, 2, 3, 4, 5].find((k) => x.court.every((id, i) => id === main.court[(i + k) % 6])) || 0) : 0);
+  return sets.map((x) => {
+    const ahead = aheadOf(x);
+    return (x.rallies || []).map((ra) => (ahead ? { ...ra, rot: (ra.rot + ahead) % 6 } : ra));
+  });
 };
 
 export const liberoSlot = (x, rot, serving) => {

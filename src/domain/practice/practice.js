@@ -40,9 +40,19 @@ export const flipDate = (plan, iso) => {
 };
 
 export const leaveOf = (practice, playerId, iso) => ((practice.leaves[playerId] || {}).dates || {})[iso] || null;
-export const setLeave = (practice, playerId, iso, by) => {
+export const setLeave = (practice, playerId, iso, by, back = null) => {
+  const had = practice.leaves[playerId] || {};
+  const undone = { ...(had.back || {}) };
+  if (!by && back) undone[iso] = back; else delete undone[iso];
   const dates = { ...((practice.leaves[playerId] || {}).dates || {}) };
   if (by) dates[iso] = by; else delete dates[iso];
-  return { ...practice, leaves: { ...practice.leaves, [playerId]: { dates } } };
+  return { ...practice, leaves: { ...practice.leaves, [playerId]: { dates, ...(Object.keys(undone).length ? { back: undone } : {}) } } };
 };
 export const awayOn = (practice, roster, iso) => roster.filter((e) => leaveOf(practice, e.id, iso));
+
+export const pastDates = (practice, today) => Object.keys(practice.days)
+  .filter((d) => /^\d/.test(d) && d < today && d >= addDays(today, -14)).sort();
+
+export const lastLeave = (practice, roster, iso) => roster
+  .map((e) => leaveOf(practice, e.id, iso) || ((practice.leaves[e.id] || {}).back || {})[iso])
+  .filter((x) => x && x.at && x.name).sort((a, b) => b.at - a.at)[0] || null;

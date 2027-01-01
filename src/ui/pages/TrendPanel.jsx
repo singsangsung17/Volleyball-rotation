@@ -2,20 +2,8 @@ import { useState } from "react";
 import { C } from "../../foundation/constants.js";
 import { ENOUGH, RECENT, eventsOf, personTrend, rotationTrend, teamTrend } from "../../domain/match/trend.js";
 import { dayText } from "../../domain/practice/practice.js";
+import { Spark } from "../components/Spark.jsx";
 import { btn, card, title, hint, pick } from "../theme.js";
-
-function Spark({ dots, label }) {
-  if (dots.length < 2) return <span style={{ width: 90 }} />;
-  const x = (i) => 5 + (i * 80) / (dots.length - 1);
-  const y = (d) => 27 - (d.pct * 24) / 100;
-  const end = dots[dots.length - 1];
-  return (
-    <svg width="90" height="30" role="img" aria-label={`${label}：${dots.map((d) => `${d.pct}%`).join("、")}`}>
-      <polyline fill="none" stroke={C.ink} strokeWidth="2" strokeLinejoin="round" points={dots.map((d, i) => `${x(i)},${y(d)}`).join(" ")} />
-      <circle cx={x(dots.length - 1)} cy={y(end)} r="3.5" fill={C.ink} />
-    </svg>
-  );
-}
 
 export function TrendPanel({ sets, games, playerId = null, heading = "趨勢" }) {
   const [only, setOnly] = useState("all");

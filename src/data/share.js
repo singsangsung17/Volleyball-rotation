@@ -6,7 +6,7 @@ const BATCH = 40;
 const EVERY = 10000;
 const SOON = 1200;
 const LIVE_MS = 10 * 60 * 1000;
-const REV = 2;
+const REV = 3;
 const EMPTY = { rev: REV, token: null, team: null, me: null, seq: 0, pulled: false, base: {}, meta: {}, live: {}, people: [], official: null, hand: null };
 
 export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, soon = SOON, timeout = 15000, storage = () => window.localStorage } = {}) => {
@@ -26,7 +26,7 @@ export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, so
   const read = () => {
     try {
       const had = { ...EMPTY, rev: 1, ...JSON.parse(storage().getItem(SHARE_KEY)) };
-      return had.rev === REV ? had : { ...had, rev: REV, seq: 0, base: Object.fromEntries(Object.entries(had.base).filter(([k]) => !isPracticeKind(splitKey(k).kind))) };
+      return had.rev === REV ? had : { ...had, rev: REV, seq: 0, pulled: false, base: Object.fromEntries(Object.entries(had.base).filter(([k]) => (had.rev === 2 ? splitKey(k).kind !== "day" : !isPracticeKind(splitKey(k).kind)))) };
     } catch { return { ...EMPTY }; }
   };
   const persist = () => {
@@ -77,15 +77,16 @@ export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, so
     if (taken) memo = { ...memo, hand: null };
   };
 
-  const mayPush = (kind, id) => memo.me.role === "captain" || ["game", "set", "live"].includes(kind) || (kind === "leave" && !!memo.me.playerId && id === memo.me.playerId);
+  const mayPush = (kind, id) => memo.me.role === "captain" || ["game", "set", "live"].includes(kind) || (["leave", "wish"].includes(kind) && !!memo.me.playerId && id === memo.me.playerId);
   const changesOf = (local) => {
     const out = [];
     Object.entries(local).forEach(([key, body]) => {
+      if (splitKey(key).kind === "day" && body.off && !memo.base[key]) return;
       if (mayPush(splitKey(key).kind, splitKey(key).id) && memo.base[key] !== hashOf(body)) out.push({ key, body });
     });
     Object.keys(memo.base).forEach((key) => {
       const { kind, id } = splitKey(key);
-      if (key in local || !mayPush(kind, id) || isPracticeKind(kind) || kind === "lineup" || kind === "roster" || (kind === "set" && isHeld(saved.match, id))) return;
+      if (key in local || !mayPush(kind, id) || isPracticeKind(kind) || (kind === "wish" && memo.me.role !== "captain") || kind === "lineup" || kind === "roster" || (kind === "set" && isHeld(saved.match, id))) return;
       if (kind === "live" && id !== memo.me.id) return;
       out.push({ key, body: null });
     });
@@ -147,7 +148,7 @@ export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, so
     const all = local ? changesOf(local) : [];
     const part = all.slice(0, BATCH);
     const token = memo.token;
-    const res = await call("/sync", { body: { v: 2, seq: memo.seq, changes: part.map(({ key, body }) => ({ ...splitKey(key), body })) } });
+    const res = await call("/sync", { body: { v: 3, seq: memo.seq, changes: part.map(({ key, body }) => ({ ...splitKey(key), body })) } });
     const latest = host && host.read();
     if (token !== memo.token || !latest) return "wait";
     if (!res.ok) {

@@ -1,38 +1,13 @@
 import { useRef, useState } from "react";
-import { C, VB_H, MODE_KEYS, MODE_ORDER, MODE_LABEL, MODE_TURN } from "../../foundation/constants.js";
-import { DEFAULT_ANCHORS, defAnchors } from "../../domain/team/anchors.js";
+import { C, VB_H, MODE_KEYS, MODE_ORDER, MODE_LABEL, recvChoices, recvOf, recvLabel } from "../../foundation/constants.js";
+import { DEFAULT_ANCHORS } from "../../domain/team/anchors.js";
 import { PRESETS } from "../../domain/team/team.js";
-import { recvZoneLabels, anchorSetKeys } from "../../domain/rotation/rotation.js";
-import { btn, card, field, title, hint, pick } from "../theme.js";
+import { anchorSetKeys } from "../../domain/rotation/rotation.js";
+import { ACCENT, act, btn, card, plainBtn, field, title, hint, pick } from "../theme.js";
+import { sheetOf, SLOTS } from "../anchorSheets.js";
 import { Court } from "../components/Court.jsx";
 
-const FROM = { L: "左邊", C: "中間", R: "右邊" };
-const VARIANT = { M: "舉球在前排", B: "舉球在後排", A: "" };
-const SLOTS = { recv: ["1", "2", "3", "4", "5", "6"], def: ["FL", "FC", "FR", "BL", "BC", "BR"] };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-
-// 前排三點的名稱隨防守套數而不同：
-// 砲中 砲／中／舉・砲背 砲／舉／背・砲中背 砲／中／背
-const defLabels = (mode, v) => (mode === MODE_TURN
-  ? { FL: "左", FC: "舉", FR: "右", BL: "後左", BC: "後中", BR: "後右" }
-  : { FL: "砲", FC: v === "A" ? "舉" : "中", FR: v === "M" ? "舉" : "背", BL: "左", BC: "中", BR: "右" });
-
-const sheetOf = (key, mode) => {
-  const seg = key.split(".");
-  if (seg[0] === "recv") {
-    const pos = seg[2].slice(1);
-    return {
-      key, side: "recv", group: "", ball: null, name: `舉球在 ${pos} 號`, head: `舉球在 ${pos} 號位`,
-      // 接發的點顯示位置（舉／砲／中／背）而不是號位數字，依定點頁選到的模式算
-      labels: recvZoneLabels(mode, Number(pos)) || {}, get: (A) => (A.recv[seg[1]] || A.recv.R5)[seg[2]],
-    };
-  }
-  const [, , v, d] = seg;
-  return {
-    key, side: "def", group: VARIANT[v] || "", ball: d, name: `${FROM[d]}打來`, head: `對方從${FROM[d]}打來`,
-    labels: defLabels(mode, v), get: (A) => defAnchors(A, mode, v)[d],
-  };
-};
 
 const spotsOf = (sheet, anchors, badges) => {
   const set = sheet.get(anchors) || {};
@@ -42,7 +17,7 @@ const spotsOf = (sheet, anchors, badges) => {
   }));
 };
 
-export function AnchorPage({ team, teams, anchors, setAnchors, recvMode, onRecvMode, onCopy }) {
+export function AnchorPage({ team, teams, anchors, setAnchors, recvMode: asked, onRecvMode, onCopy, warn = false }) {
   /* 定點頁的模式：只決定「要編哪一組定點」，不會動到 team.mode／court／roster。
      預設跟著隊伍模式；隊伍還沒選模式就用第一個 */
   const [picked, setPicked] = useState(null);
@@ -52,9 +27,12 @@ export function AnchorPage({ team, teams, anchors, setAnchors, recvMode, onRecvM
   const [more, setMore] = useState(false);
   const [source, setSource] = useState("");
   const [armed, setArmed] = useState(null);
+  const [asking, setAsking] = useState(false);
+  const [sure, setSure] = useState(!warn);
   const svgRef = useRef(null);
 
   const mode = picked || (PRESETS[team.mode] ? team.mode : MODE_KEYS[0]);
+  const recvMode = recvOf(mode, asked);
   const sheets = anchorSetKeys(mode, recvMode).map((k) => sheetOf(k, mode)).filter((s) => s.side === side);
   const cur = sheets.find((s) => s.key === chosen[side]) || sheets[0];
   const groups = [...new Set(sheets.map((s) => s.group))];
@@ -132,21 +110,21 @@ export function AnchorPage({ team, teams, anchors, setAnchors, recvMode, onRecvM
           {side === "recv" && (
             <div className="flex items-center gap-1 flex-wrap" role="group" aria-label="幾個人接" style={{ marginBottom: 12, fontSize: 14 }}>
               幾個人接：
-              {[["R3", "3"], ["R4", "4"], ["R5", "5"]].map(([m, l]) => (
-                <button key={m} onClick={() => { onRecvMode(m); setChosen({ ...chosen, recv: cur.key.replace(recvMode, m) }); }} aria-label={`${l}人接發`} aria-pressed={recvMode === m} style={pick(recvMode === m)}>{l}</button>
+              {Object.keys(recvChoices(mode)).map((m) => [m, recvLabel(mode, m)]).map(([m, l]) => (
+                <button key={m} onClick={() => { onRecvMode(m); setChosen({ ...chosen, recv: cur.key.replace(recvMode, m) }); }} aria-label={`${l}接發`} aria-pressed={recvMode === m} style={pick(recvMode === m)}>{l}</button>
               ))}
               <span style={hint}>全圖也會跟著換</span>
             </div>
           )}
           {groups.map((g) => (
             <div key={g} style={{ marginBottom: 12 }}>
-              {groups.length > 1 && <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>{g}</div>}
+              {groups.length > 1 && <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 6 }}>{g}</div>}
               <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(3, minmax(0, 1fr))", maxWidth: 420 }}>
                 {sheets.filter((s) => s.group === g).map((s) => (
                   <button key={s.key} onClick={() => show(s)} aria-pressed={s.key === cur.key} aria-label={groups.length > 1 ? `${g}${s.name}` : s.name}
-                    style={{ ...btn, padding: 5, border: `2px solid ${s.key === cur.key ? C.ink : C.edge}` }}>
+                    style={{ ...btn, padding: 5, border: `2px solid ${s.key === cur.key ? ACCENT : C.edge}` }}>
                     <Court spots={spotsOf(s, anchors)} labels ball={s.ball} fluid />
-                    <span style={{ fontSize: 12.5, fontWeight: s.key === cur.key ? 800 : 400 }}>{s.name}</span>
+                    <span style={{ fontSize: 14, fontWeight: s.key === cur.key ? 800 : 400 }}>{s.name}</span>
                   </button>
                 ))}
               </div>
@@ -162,7 +140,7 @@ export function AnchorPage({ team, teams, anchors, setAnchors, recvMode, onRecvM
           <div onPointerMove={onPointerMove} onPointerUp={() => setDrag(null)} onPointerLeave={() => setDrag(null)}
             style={{ maxWidth: 340, margin: "0 auto", userSelect: "none", WebkitUserSelect: "none" }}>
             <Court spots={spotsOf(cur, anchors, true)} labels ball={cur.ball} fluid
-              svgRef={svgRef} onDown={(e, k) => { e.preventDefault(); setDrag(k); setArmed(null); }} />
+              svgRef={svgRef} onDown={(e, k) => { e.preventDefault(); if (!sure) { setAsking(true); return; } setDrag(k); setArmed(null); }} />
           </div>
           {changed && (
             <button onClick={twice("one", () => write(JSON.parse(JSON.stringify(cur.get(DEFAULT_ANCHORS)))))} style={{ ...danger("one"), marginTop: 4 }}>
@@ -173,13 +151,23 @@ export function AnchorPage({ team, teams, anchors, setAnchors, recvMode, onRecvM
             <summary style={{ fontSize: 14, cursor: "pointer" }}>說明</summary>
             <ul style={{ ...hint, margin: "6px 0 0", paddingLeft: 18, listStyle: "disc" }}>
               <li>這裡改的是每一輪共用的站位，改一次，全圖同一種情況都會跟著變。</li>
-              <li>4 人接發：把不接的兩個人拖到網前。</li>
-              <li>3 人接發：目前還有 4 個人在接，請把第三個不接的人拖走。</li>
-              <li>防守的「左、中、右」是後排三格，誰站哪一格看陣容頁的「後排防守」。</li>
+              <li>按鈕上寫的是真的會接的人數。不接的人也要注意前面的小球。</li>
+              <li>{recvChoices(mode).R5 ? "4 人・壓左：接發的人往左邊站，前排的舉球和另一個不接的人在網前。" : "3 人：舉球和副攻不接，前排的攔中也不接。"}</li>
+              <li>防守的「左、中、右」是後排三格，誰站哪一格，看「陣容」裡「其他設定」的後排防守。</li>
             </ul>
           </details>
         </div>
       </div>
+      {asking && (
+        <div onClick={() => setAsking(false)} className="fixed inset-0 flex items-center justify-center" style={{ background: "rgba(27,36,48,0.6)", zIndex: 60, padding: 12 }}>
+          <div role="dialog" aria-label="改預設站位" onClick={(ev) => ev.stopPropagation()} style={{ ...card, width: "100%", maxWidth: 400 }}>
+            <b style={{ fontSize: 19 }}>這會改到全部的練習和比賽</b>
+            <div style={{ fontSize: 16, lineHeight: 1.6, margin: "8px 0 14px" }}>只想改這一次的話，到那一隊的「六輪全圖」移動就好。</div>
+            <button onClick={() => { setSure(true); setAsking(false); }} style={act}>還是要改預設</button>
+            <button onClick={() => setAsking(false)} style={{ ...plainBtn, marginTop: 8 }}>先不改</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

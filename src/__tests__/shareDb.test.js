@@ -106,6 +106,38 @@ describe.skipIf(!URL_DB)("大家一起更新（真的資料庫）", () => {
     expect(JSON.stringify(b.state) + JSON.stringify(b.local)).not.toContain("2027-01-05");
   });
 
+  it("兩個管理員同時改同一天的不同項目，兩邊都留著，各自署名；以前整份存的也搬得過來", async () => {
+    const D = "2027-01-07";
+    const sq = (...ids) => ({ ids, lineup: { court: ids }, note: "" });
+    const team = (d) => d.state.teams.find((t) => t.id === TEAM.id);
+    const day = (d) => team(d).practice.days[D];
+    const edit = (d, fn) => d.set2({ teams: d.state.teams.map((t) => (t.id === TEAM.id ? { ...t, practice: { ...t.practice, days: { ...t.practice.days, [D]: fn(t.practice.days[D]) } } } : t)) });
+    const old = (body) => net("/api/share/sync", { method: "POST", headers: { Authorization: `Bearer ${JSON.parse(cap.local["volley-squad-share"]).token}`, "Content-Type": "application/json" }, body: JSON.stringify({ v: 2, seq: 0, changes: [{ kind: "day", id: D, body }] }) }).then((r) => r.json());
+    await old({ teams: [sq("p1"), sq("p2")], record: {}, drills: [{ name: "對牆", note: "" }] });
+    const link = (await cap.share.invite({ name: "小琪", role: "captain" })).data;
+    const two = device(net);
+    await two.share.join(link.token);
+    await two.share.go();
+    await cap.share.go();
+    expect(day(cap).teams.map((t) => t.ids)).toEqual([["p1"], ["p2"]]);
+    const name = (k) => { const { meta, people } = cap.share.get(); return people.find((p) => p.id === meta[`day:${k}@${D}`].editor).name; };
+    expect(["squad1", "squad2", "drills"].map(name)).toEqual(["管理員", "管理員", "管理員"]);
+    edit(cap, (x) => ({ ...x, teams: [sq("p1", "p2"), x.teams[1]] }));
+    edit(two, (x) => ({ ...x, teams: [x.teams[0], sq("p2", "p1")], drills: [...x.drills, { name: "發球", note: "" }] }));
+    await Promise.all([cap.share.go(), two.share.go()]);
+    await Promise.all([cap.share.go(), two.share.go()]);
+    [cap, two].forEach((d) => {
+      expect(day(d).teams.map((t) => t.ids)).toEqual([["p1", "p2"], ["p2", "p1"]]);
+      expect(day(d).drills.map((x) => x.name)).toEqual(["對牆", "發球"]);
+    });
+    expect(["squad1", "squad2", "drills"].map(name)).toEqual(["管理員", "小琪", "小琪"]);
+    const res = await old({ teams: [], record: {} });
+    expect(res.rejected.map((x) => x.id)).toEqual([D]);
+    await cap.share.go();
+    expect(day(cap).teams).toHaveLength(2);
+    await cap.share.revoke(link.id);
+  });
+
   it("兩個人記同一局，兩份都留，各自署名", async () => {
     a.set2({ sets: [...a.state.sets, oneSet(100, 21)] });
     b.set2({ sets: [...b.state.sets, oneSet(200, 22)] });

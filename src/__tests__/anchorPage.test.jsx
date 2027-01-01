@@ -71,6 +71,14 @@ describe("定點頁", () => {
     expect(now).toEqual(DEFAULT_ANCHORS);
   });
 
+  it("單舉只能選 3 人或 4 人接發", () => {
+    open("單舉");
+    expect(screen.queryByRole("button", { name: "5人接發" })).toBe(null);
+    expect(screen.getByRole("button", { name: "3人接發" }).getAttribute("aria-pressed")).toBe("true");
+    press("4人接發");
+    expect(screen.getByRole("button", { name: "4人接發" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("單舉的防守分前排和後排；複製別隊要再確認", () => {
     open("單舉");
     press("防守");

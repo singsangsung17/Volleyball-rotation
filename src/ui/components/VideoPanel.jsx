@@ -68,7 +68,7 @@ function Player({ clip, from, hold }) {
   return (
     <>
       <div ref={box} data-testid="video" style={{ width: "min(100%, 64vh)", aspectRatio: "16 / 9", margin: "0 auto", background: "#000", borderRadius: 10, overflow: "hidden", display: bad ? "none" : "block" }} />
-      {bad && <div role="alert" style={{ color: C.red, fontSize: 13, fontWeight: 700 }}>影片放不出來：{bad}。可以換連結，也可以不看影片繼續記。</div>}
+      {bad && <div role="alert" style={{ color: C.red, fontSize: 14, fontWeight: 700 }}>影片放不出來：{bad}。可以換連結，也可以不看影片繼續記。</div>}
     </>
   );
 }
@@ -98,7 +98,7 @@ export function VideoPanel({ url, from, hold, onChange }) {
             <button type="submit" style={primary}>放上來</button>
             <button type="button" onClick={() => setTyped(null)} style={btn}>取消</button>
           </div>
-          {err ? <div role="alert" style={{ color: C.red, fontSize: 13, fontWeight: 700, marginTop: 6 }}>{err}</div>
+          {err ? <div role="alert" style={{ color: C.red, fontSize: 14, fontWeight: 700, marginTop: 6 }}>{err}</div>
             : <div style={{ ...hint, marginTop: 6 }}>已經記的球不會變。</div>}
         </form>
       )}

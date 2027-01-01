@@ -37,6 +37,12 @@ export const DEFAULT_TEAMS = [{
     id: "d" + (i + 1), name: n, role: "", libero: false,
   })),
 }];
+export const untouched = (t, games, sets) => {
+  const [demo] = DEFAULT_TEAMS;
+  return t.id === demo.id && t.name === demo.name && !t.mode && !t.practice && !t.court.some(Boolean)
+    && t.roster.length === demo.roster.length && t.roster.every((e, i) => e.name === demo.roster[i].name && !e.tally && !Number.isInteger(e.number))
+    && ![...games, ...sets].some((x) => x.teamId === t.id);
+};
 export const newPlayer = (fields = {}) => ({
   id: uid("m"), name: "", role: "", wish1: "", wish2: "", number: null, height: null, reach: null, jump: null, flex: null, sprint: null, hand: "", ...fields,
 });
@@ -99,6 +105,8 @@ export const rotateTeam = (t, step) => ({
   slotRot: ((t.slotRot || 0) + step + 6) % 6,
   tweaks: shiftRounds(t.tweaks, -step),
   pri: shiftRounds(t.pri, -step),
+  ...(t.moved ? { moved: shiftRounds(t.moved, -step) } : {}),
+  ...(t.why ? { why: shiftRounds(t.why, -step) } : {}),
 });
 export const roundsAhead = (court, started) =>
   Math.max(0, [0, 1, 2, 3, 4, 5].findIndex((k) => started.every((id, i) => id === court[(i + k) % 6])));

@@ -59,16 +59,21 @@ describe("9 個 bug", () => {
     press("練習");
     press("看大家看到的樣子");
     press("看第 1 隊怎麼站");
-    press("更多"); press("切換隊伍");
+    press(/切換隊伍$/);
     expect(screen.getByText("選擇隊伍")).toBeTruthy();
   });
   it("3. 排過練習的陣容再建新隊，新隊的陣容存得進去", async () => {
     await open();
     press("練習");
-    press("第 1 隊的陣容和提醒");
-    press("更多"); press("切換隊伍");
-    fireEvent.change(screen.getByPlaceholderText("隊伍名稱"), { target: { value: "新隊" } });
-    press("＋ 建立隊伍");
+    press(/^分隊和站位/);
+    press("看六輪全圖");
+    press(/切換隊伍$/);
+    press("＋ 新增一隊");
+    fireEvent.change(screen.getByLabelText("隊名"), { target: { value: "新隊" } });
+    press("下一步");
+    fireEvent.change(screen.getByLabelText("全隊的名字"), { target: { value: "甲 乙" } });
+    press("下一步");
+    press("沒有固定，一天一天加");
     press("陣容");
     press(/^4-2 舉中砲$/);
     await waitFor(() => expect(stored().teams[1].mode).toBe("中砲(雙)"), { timeout: 3000 });
@@ -76,7 +81,8 @@ describe("9 個 bug", () => {
   it("4. 排過練習的陣容再記正式比賽，用的是正式陣容", async () => {
     await open();
     press("練習");
-    press("第 1 隊的陣容和提醒");
+    press(/^分隊和站位/);
+    press("看六輪全圖");
     press("比賽");
     press(/系際盃/);
     expect(screen.getByText("記第 2 局")).toBeTruthy();
@@ -93,7 +99,8 @@ describe("9 個 bug", () => {
   it("6. 有人請假時改那一隊的陣容，他的位置還留著", async () => {
     await open(save({ p1: { dates: { [D]: { name: "乙" } } } }));
     press("練習");
-    press("排第 1 隊的陣容，還空 1 格");
+    press(/^分隊和站位/);
+    press("其他設定");
     press("照輪轉");
     await waitFor(() => expect(stored().teams[0].practice.days[D].teams[0].lineup.backMode).not.toBe("def"), { timeout: 3000 });
     expect(stored().teams[0].practice.days[D].teams[0].lineup.court).toEqual(other);

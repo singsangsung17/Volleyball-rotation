@@ -1,6 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { SHARE_TABLES } from "./shareSchema.js";
-import { ROLES, KEPT, canSee, canWrite, cleanBody, isChange, onlyStars, sameBody } from "./shareRules.js";
+import { ROLES, KEPT, canSee, canWrite, cleanBody, isChange, isSplit, legacyDate, onlyStars, sameAsLegacy, sameBody } from "./shareRules.js";
 
 export const CODE_MIN = 16;
 const PAGE_ROWS = 200;
@@ -179,7 +179,7 @@ export class ShareService {
       const me = who.role === "captain" && who.playerId && v < 2 ? { ...who, role: "member" } : who;
       const now = this.now();
       if (!me.joinedAt) await cx.query("UPDATE shared_member SET joined_at = ? WHERE id = ?", [now, me.id]);
-      const rejected = changes.length ? await this.write(cx, me, changes, now) : [];
+      const rejected = changes.length ? await this.write(cx, me, changes, now, v) : [];
       const page = await this.read(cx, me, seq);
       const forced = [];
       for (const { kind, id } of rejected) {
@@ -218,7 +218,7 @@ export class ShareService {
     return { items, seq, more };
   }
 
-  async write(cx, me, changes, now) {
+  async write(cx, me, changes, now, v) {
     const [[team]] = await cx.query("SELECT seq FROM shared_team WHERE id = ? FOR UPDATE", [me.teamId]);
     let seq = Number(team.seq);
     const rejected = [];
@@ -226,20 +226,27 @@ export class ShareService {
       const [[old]] = await cx.query("SELECT * FROM shared_item WHERE team_id = ? AND kind = ? AND item_id = ?", [me.teamId, c.kind, c.id]);
       const starred = !!old && onlyStars(c.kind, parse(old.body), c.body);
       if (!starred && !canWrite(me, c, old && old.author_id)) { rejected.push(c); continue; }
+      if (v < 3 && old && isSplit(c, parse(old.body))) { rejected.push(c); continue; }
       const body = c.body === null ? null : cleanBody(c.kind, c.body);
       if (old ? sameBody(parse(old.body), body) : body === null) continue;
       seq += 1;
       const value = body === null ? null : JSON.stringify(body);
+      const date = legacyDate(c);
+      let whole = old;
+      if (date && !old) [[whole]] = await cx.query("SELECT * FROM shared_item WHERE team_id = ? AND kind = ? AND item_id = ?", [me.teamId, c.kind, date]);
+      const moved = starred || (!!whole && sameAsLegacy(c, parse(whole.body))) ? whole : null;
+      const editor = moved ? moved.editor_id : me.id;
+      const at = moved ? moved.updated_at : now;
       if (old && old.body !== null && KEPT.includes(c.kind)) {
         await cx.query("INSERT INTO shared_history SET ?", {
           team_id: me.teamId, kind: c.kind, item_id: c.id, seq: old.seq, body: JSON.stringify(parse(old.body)), editor_id: old.editor_id, updated_at: old.updated_at,
         });
       }
       if (old) {
-        await cx.query("UPDATE shared_item SET body = ?, seq = ?, editor_id = ?, updated_at = ? WHERE team_id = ? AND kind = ? AND item_id = ?", [value, seq, starred ? old.editor_id : me.id, starred ? old.updated_at : now, me.teamId, c.kind, c.id]);
+        await cx.query("UPDATE shared_item SET body = ?, seq = ?, editor_id = ?, updated_at = ? WHERE team_id = ? AND kind = ? AND item_id = ?", [value, seq, editor, at, me.teamId, c.kind, c.id]);
       } else {
         await cx.query("INSERT INTO shared_item SET ?", {
-          team_id: me.teamId, kind: c.kind, item_id: c.id, body: value, seq, author_id: me.id, editor_id: me.id, updated_at: now,
+          team_id: me.teamId, kind: c.kind, item_id: c.id, body: value, seq, author_id: me.id, editor_id: editor, updated_at: at,
         });
       }
       if (c.kind === "lineup" && body && typeof body.name === "string") await cx.query("UPDATE shared_team SET name = ? WHERE id = ?", [body.name.slice(0, 255), me.teamId]);
