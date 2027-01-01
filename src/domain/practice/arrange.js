@@ -31,7 +31,7 @@ export const fitOf = (e, pos) => {
 };
 const wishOf = (e, pos) => (e.wish1 === pos ? 2 : e.wish2 === pos ? 1 : 0);
 export const sureOf = (e, pos) => [1.5, 1].filter((x) => fitOf(e, pos) >= x).length;
-const powerAt = (e, pos, levelOf) => POSITIONS[pos].need.reduce((n, k) => n + ORDER[levelOf(e.id, k) || 0], 0) / POSITIONS[pos].need.length;
+export const powerAt = (e, pos, levelOf) => POSITIONS[pos].need.reduce((n, k) => n + ORDER[levelOf(e.id, k) || 0], 0) / POSITIONS[pos].need.length;
 const power = (e, levelOf) => Math.max(...Object.keys(POSITIONS).filter((p) => fitOf(e, p) >= 1).map((p) => powerAt(e, p, levelOf)), 0);
 
 const LEARN = "練舉";

@@ -89,9 +89,9 @@ describe("沒分到隊的人：學習或記錄", () => {
     const x = squadsOn(p, roster, D);
     expect([x.record, x.learn, x.help.length]).toEqual([[], [], 2]);
     const pub = publish(p, roster, D, 1).pubs[D];
-    expect(pubText(pub, D, roster)).toContain("練球：小荷（對牆）\n\n幫忙練陣型：小寧（第 1 隊）");
+    expect(pubText(pub, D, roster)).toContain("在旁邊練球：小荷（對牆）\n\n幫忙練陣型：小寧（第 1 隊）");
     const { rerender } = render(<PubPanel pub={pub} roster={roster} playerId="h" onOpen={() => {}} />);
-    expect(screen.getByText("你這次在場邊練球")).toBeTruthy();
+    expect(screen.getByText("你這次在旁邊練球")).toBeTruthy();
     rerender(<PubPanel pub={pub} roster={roster} playerId="i" onOpen={() => {}} />);
     expect(screen.getByText("你這次幫忙練陣型")).toBeTruthy();
   });

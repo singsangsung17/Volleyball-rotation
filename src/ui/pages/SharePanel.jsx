@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { C } from "../../foundation/constants.js";
 import { share } from "../../data/share.js";
-import { btn, primary, field, title, hint } from "../theme.js";
+import { btn, primary, field, title, hint, pick } from "../theme.js";
 import { Field } from "../components/Field.jsx";
-import { roleText, isTrial, linkOf } from "../invite.js";
+import { ROLE_NAME, roleText, isTrial, linkOf } from "../invite.js";
 import { AllLinks } from "./AllLinks.jsx";
 
 const box = { marginTop: 16, paddingTop: 14, borderTop: `1px solid ${C.edge}` };
@@ -127,7 +127,8 @@ function Manage({ shared, roster }) {
   const [links, setLinks] = useState([]);
   const [bad, setBad] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [coach, setCoach] = useState("");
+  const [other, setOther] = useState("");
+  const [role, setRole] = useState("helper");
   const [mine, setMine] = useState("");
   const [armed, setArmed] = useState(null);
   const people = shared.people.filter((p) => !p.revoked);
@@ -162,10 +163,15 @@ function Manage({ shared, roster }) {
           </div>
         </>
       )}
-      <div className="flex gap-2 flex-wrap" style={{ marginTop: 14 }}>
-        <input value={coach} maxLength={64} onChange={(ev) => setCoach(ev.target.value)} aria-label="教練的名字" placeholder="教練的名字" style={{ ...field, flex: 1, minWidth: 130 }} />
-        <button disabled={busy || !coach.trim()} onClick={async () => { if (await run(coach.trim(), () => share.invite({ name: coach, role: "coach" }))) setCoach(""); }}
-          style={{ ...btn, opacity: coach.trim() ? 1 : 0.4 }}>產生教練的連結</button>
+      <div style={{ fontWeight: 800, marginTop: 16 }}>加一個不在名單上的人</div>
+      <div className="flex gap-2 flex-wrap" style={{ marginTop: 6 }}>
+        <input value={other} maxLength={64} onChange={(ev) => setOther(ev.target.value)} aria-label="不在名單上的人的名字" placeholder="名字" style={field} />
+        <div role="group" aria-label="這個人是" className="flex gap-2" style={{ width: "100%" }}>
+          {["helper", "coach"].map((k) => <button key={k} aria-pressed={role === k} onClick={() => setRole(k)} style={{ ...pick(role === k), flex: 1, minHeight: 44, fontSize: 16 }}>{ROLE_NAME[k]}</button>)}
+        </div>
+        <button disabled={busy || !other.trim()} onClick={async () => { if (await run(other.trim(), () => share.invite({ name: other, role }))) setOther(""); }}
+          style={{ ...primary, width: "100%", minHeight: 46, opacity: other.trim() ? 1 : 0.4 }}>{other.trim() ? `產生${other.trim()}的連結` : "先填名字"}</button>
+        <div style={hint}>{role === "helper" ? "球經看得到分隊、站位和比賽，也能分配誰來記錄。看不到每個人的練習成績、請假和志願。" : "教練看得到全部，不能改。"}</div>
       </div>
       <button disabled={busy} onClick={() => run(shared.me.name, () => share.invite({ name: shared.me.name, role: "captain", playerId: shared.me.playerId || null }))} style={{ ...btn, marginTop: 8 }}>我的另一台裝置也要用</button>
       {!shared.me.playerId && (
@@ -185,7 +191,7 @@ function Manage({ shared, roster }) {
           <span style={{ flex: 1, minWidth: 110 }}><b>{p.name}</b> <span style={hint}>{roleText(p)}・{p.id === shared.me.id ? "這台裝置" : p.joined ? "已加入" : "還沒打開連結"}</span></span>
           {p.id !== shared.me.id && (
             <>
-              {p.playerId && p.role !== "coach" && (
+              {p.playerId && !["coach", "helper"].includes(p.role) && (
                 <button disabled={busy} aria-label={`${p.role === "captain" ? "拿掉" : "加"}${p.name}的管理權`}
                   onClick={twice(`r${p.id}`, () => run(p.name, () => share.setMember(p.id, { role: p.role === "captain" ? "member" : "captain" })))} style={hot(`r${p.id}`)}>
                   {armed === `r${p.id}` ? (p.role === "captain" ? "確定拿掉" : "什麼都能改，確定") : p.role === "captain" ? "拿掉管理權" : "加管理權"}

@@ -10,6 +10,8 @@ import { onCourt } from "../../domain/rotation/rotation.js";
 import { Field } from "../components/Field.jsx";
 import { Row } from "../components/Row.jsx";
 import { ImportList } from "./ImportList.jsx";
+import { ClashCard } from "./ClashCard.jsx";
+import { clashesOf } from "../../domain/match/pairs.js";
 import { PartsCard } from "./PartsCard.jsx";
 import { stepBackOne, turnOne } from "../../domain/match/court.js";
 import { PARTS, mainOf } from "../../domain/match/parts.js";
@@ -61,6 +63,7 @@ function GameForm({ start, submitLabel, onSubmit, onCancel }) {
 
 const ROLES = [["all", "全部"], ["score", "只記比分"], ...Object.entries(PARTS).map(([k, x]) => [k, `只記${x.label}`])];
 
+const ANY = 999;
 const ZONES = [4, 3, 2, 5, 6, 1];
 function SmallCourt({ label, title: text, names, server = false }) {
   return (
@@ -75,11 +78,12 @@ function SmallCourt({ label, title: text, names, server = false }) {
   );
 }
 
-function StartSet({ want, game, sets: every, parts, lives, team, canReopen, onStart, onLineup }) {
+function StartSet({ want, game: whole, sets: every, parts, lives, team, canReopen, onStart, onLineup, pairing }) {
+  const game = team.squadNo ? { ...whole, bestOf: ANY } : whole;
   const sets = every.filter((x) => (x.squad || 0) === (team.squadNo || 0));
   const [what, setWhat] = useState(want);
   const part = PARTS[what] ? what : null;
-  const going = lives.find((x) => x.gameId === game.id && !x.part && !x.hand);
+  const going = lives.find((x) => x.gameId === game.id && !x.part && !x.hand && (x.squad || 0) === (team.squadNo || 0));
   const done = sets.filter((x) => x.gameId === game.id).map((x) => x.setNo)
     .filter((n) => !parts.some((p) => p.gameId === game.id && p.part === part && p.setNo === n && (p.squad || 0) === (team.squadNo || 0)));
   const auto = part && going ? going.setNo : part && done.length ? Math.max(...done) : part ? Math.min(nextSetNo(sets, game.id), game.bestOf) : nextSetNo(sets, game.id);
@@ -87,7 +91,8 @@ function StartSet({ want, game, sets: every, parts, lives, team, canReopen, onSt
   const [more, setMore] = useState(false);
   const [input, setInput] = useState("quick");
   const [tuning, setTuning] = useState(false);
-  const [weServe, setWeServe] = useState(null);
+  const [served, setWeServe] = useState(null);
+  const weServe = served === null && pairing && pairing.serve !== undefined ? pairing.serve : served;
   const [back, setBack] = useState(true);
   const [aim, setAim] = useState(null);
   const no = typed === null ? auto : Number(typed);
@@ -152,6 +157,7 @@ function StartSet({ want, game, sets: every, parts, lives, team, canReopen, onSt
         </>
       ) : ready ? (
         <>
+          {pairing && pairing.vs && <div style={{ fontSize: 16, marginTop: 10 }}>第 {team.squadNo} 隊打第 {pairing.vs} 隊{pairing.who && served === null ? `，先發球照${pairing.who}選的` : ""}</div>}
           <div role="group" aria-label="誰先發球" className="flex gap-2" style={{ marginTop: 12 }}>
             {[[true, "我們先發球"], [false, "我們先接發"]].map(([s, l]) => (
               <button key={l} onClick={() => setWeServe(s)} aria-pressed={weServe === s} style={{ ...pick(weServe === s), flex: 1, minHeight: 48, fontSize: 16, fontWeight: 700 }}>{l}</button>
@@ -221,12 +227,12 @@ function Lives({ list, free, busy, onGrab }) {
     </div>
   ) : (
     <div key={x.id} role="status" style={{ ...card, padding: 12, fontWeight: 700 }}>
-      {x.who} 正在記「{x.name}」第 {x.setNo} 局{x.part && PARTS[x.part] ? `的${PARTS[x.part].label}` : ""}，{x.us}：{x.them}
+      {x.who} 正在記「{x.name}」{x.squad ? `第 ${x.squad} 隊的` : ""}第 {x.setNo} 局{x.part && PARTS[x.part] ? `的${PARTS[x.part].label}` : ""}，{x.us}：{x.them}
     </div>
   )));
 }
 
-export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreate, onPatch, onRemove, onStart, onResume, onLineup, onRemoveSet, onWho, onStar, onImport, onReopen, onNames, formal, onFormal, canReopen, onAlign, sign = () => null, may = () => true, lives = [], hand = null, busy = false, onGrab, onTakeBack, role = "captain", myId = null, onPractice, parts = [], onRepair, want = "all" }) {
+export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreate, onPatch, onRemove, onStart, onResume, onLineup, onRemoveSet, onWho, onStar, onImport, onReopen, onNames, formal, onFormal, canReopen, onAlign, sign = () => null, may = () => true, lives = [], hand = null, busy = false, onGrab, onTakeBack, role = "captain", myId = null, onPractice, parts = [], onRepair, want = "all", pairing = null, onNextPair = () => {}, onClash = () => {}, mineSet = () => true }) {
   const [tools, setTools] = useState(false);
   const [creating, setCreating] = useState(false);
   const [more, setMore] = useState(false);
@@ -255,7 +261,8 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
     const score = gameScore(sets, game.id);
     const counted = countedSets(list);
     const twin = (x) => list.filter((y) => y.setNo && y.setNo === x.setNo && (y.squad || 0) === (x.squad || 0)).length > 1;
-    const decided = !match && Math.max(score.us, score.them) > game.bestOf / 2;
+    const loose = list.some((x) => x.squad);
+    const decided = !loose && !match && Math.max(score.us, score.them) > game.bestOf / 2;
     const unnamed = list.filter((x) => canReopen(x) && may("set", setId(x))).reduce((n, x) => n + x.rallies.filter(needsName).length, 0);
     const recorder = match ? (
           <div className="flex items-center gap-2 flex-wrap" style={card}>
@@ -264,7 +271,9 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
             </div>
             {isLive && <button onClick={onResume} style={primary}>繼續記</button>}
           </div>
-        ) : <StartSet key={`${game.id}-${list.length}-${want}`} want={want} game={game} sets={sets} parts={parts} lives={lives} canReopen={canReopen} team={team} onStart={onStart} onLineup={onLineup} />;
+        ) : pairing && pairing.again ? (
+          <div style={card}><div style={title}>下一局是哪兩隊？</div><button onClick={onNextPair} style={{ ...act, marginTop: 10 }}>選下一局的兩隊</button></div>
+        ) : <StartSet pairing={pairing} key={`${game.id}-${list.length}-${want}`} want={want} game={game} sets={sets} parts={parts} lives={lives} canReopen={canReopen} team={team} onStart={onStart} onLineup={onLineup} />;
     return (
       <div style={{ display: "grid", gap: 12 }}>
         <div style={card}>
@@ -282,7 +291,7 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
                 <span style={{ fontSize: 32, fontWeight: 800 }} aria-label="局數">{score.us}：{score.them}</span>
                 <span style={{ fontSize: 17 }}>{counted.map((x) => `${x.us}：${x.them}`).join("　")}</span>
               </div>
-              <div style={hint}>{[game.opponent && game.name, game.date, game.kind || "沒分類", BEST_LABEL[game.bestOf]].filter(Boolean).join("・")}</div>
+              <div style={hint}>{[game.opponent && game.name, game.date, game.kind || "沒分類", !loose && BEST_LABEL[game.bestOf]].filter(Boolean).join("・")}</div>
               {tools && may("game", game.id) && (
                 <div className="flex gap-2 flex-wrap" style={{ marginTop: 10 }}>
                   <button onClick={() => { setEditing(true); setTools(false); }} style={{ ...btn, minHeight: 44 }}>改資料</button>
@@ -298,6 +307,7 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
         </div>
         {handed}
         <Lives list={lives.filter((x) => x.gameId === game.id)} free={free} busy={busy} onGrab={onGrab} />
+        {clashesOf(list).map((c) => <ClashCard key={`${c.sets[0]._i}-${c.sets[1]._i}-${c.at}`} clash={c} may={(x) => may("set", setId(x))} mine={mineSet} byOf={(x) => (sign("set", setId(x)) || {}).by} onFix={(x, y, k) => onClash(x._i, y._i, k)} />)}
         {!decided && recorder}
         <PartsCard parts={parts.filter((x) => x.gameId === game.id)} counted={counted} roster={team.roster} seeOnly={role === "member" ? myId || "none" : null}
           may={(x) => may("set", setId(x))} signOf={(x) => (sign("set", setId(x)) || {}).by} canReopen={(x) => !match && canReopen(x)} onReopen={onReopen} onRemove={onRemoveSet} onRepair={onRepair} />
@@ -310,7 +320,8 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
               <span style={{ fontWeight: 800 }}>{x.squad ? `第 ${x.squad} 隊・` : ""}第 {x.setNo} 局</span>
               <span style={{ fontSize: 17, fontWeight: 800, color: x.us > x.them ? C.green : x.us < x.them ? C.red : C.ink }}>{x.us}：{x.them}</span>
               <span style={{ ...hint, flex: 1, minWidth: 90 }}>
-                {x.rallies.length} 球{x.input === "draw" ? "・用畫的" : ""}
+                {x.vs ? `對第 ${x.vs} 隊・` : ""}{x.rallies.length} 球{x.input === "draw" ? "・用畫的" : ""}
+                {x.rallies.some((ra) => ra.lent) && <span style={{ display: "block" }}>{x.rallies.filter((ra) => ra.lent).length} 球的發球或接發是從另一隊補的</span>}
                 {sign("set", setId(x)) && <span style={{ display: "block" }}>{signText(sign("set", setId(x)))}</span>}
                 {twin(x) && <span style={{ display: "block", fontWeight: 700 }}>{counted.includes(x) ? "這一局有兩份以上，用球數最多的這一份算" : "這一份不算進比分和數據"}</span>}
               </span>

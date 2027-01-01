@@ -28,7 +28,9 @@ export const splitKey = (key) => ({ kind: key.slice(0, key.indexOf(MARK)), id: k
 export const setId = (x) => `${x.gameId || "none"}|${x.startedAt || x.at || 0}`;
 export const LINEUP = keyOf("lineup", "main");
 
-const PRACTICE = ["plan", "leave", "day", "pub"];
+const PRACTICE = ["plan", "leave", "day", "pub", "pick"];
+export const isLooker = (me) => ["member", "helper"].includes(me.role);
+export const ownId = (me) => (me.role === "helper" ? me.id : me.playerId);
 export const isPracticeKind = (kind) => PRACTICE.includes(kind);
 const isDate = (id) => /^\d{4}-\d\d-\d\d$/.test(id);
 export const partId = (part, date) => `${part}@${date}`;
@@ -60,10 +62,10 @@ const practiceItems = (practice, me) => {
   const out = {};
   if (!practice) return out;
   if (practice.plan) out[keyOf("plan", "main")] = practice.plan;
-  [["leave", practice.leaves], ["day", practice.days], ["pub", practice.pubs]].forEach(([kind, all]) =>
+  [["leave", practice.leaves], ["day", practice.days], ["pub", practice.pubs], ["pick", practice.picks]].forEach(([kind, all]) =>
     Object.entries(all || {}).forEach(([id, body]) => {
-      if (kind === "leave" && me.role === "member" && id !== me.playerId) return;
-      if (kind === "day" && (me.role === "member" || id.includes("@"))) return;
+      if (kind === "leave" && isLooker(me) && id !== ownId(me)) return;
+      if (kind === "day" && (isLooker(me) || id.includes("@"))) return;
       if (kind === "day" && isDate(id)) { splitDay(id, body).forEach(([part, x]) => { out[keyOf("day", part)] = x; }); return; }
       out[keyOf(kind, id)] = body;
     }));
@@ -76,7 +78,7 @@ const putPractice = (practice, items) => {
     if (!body) return;
     if (kind === "plan") { out.plan = body; return; }
     if (kind === "day") { out.days = joinDay(out.days || {}, id, body); return; }
-    const box = { leave: "leaves", pub: "pubs" }[kind];
+    const box = { leave: "leaves", pub: "pubs", pick: "picks" }[kind];
     out[box] = { ...(out[box] || {}), [id]: body };
   });
   return out;
@@ -93,7 +95,7 @@ export const lineupOf = (team) => ({
 
 export const isHeld = (match, id) => !!match && setId(match) === id;
 
-const liveBody = (match) => ({ gameId: match.gameId || null, setNo: match.setNo || null, name: match.name || "", us: match.us, them: match.them, set: setId(match), ...(match.part ? { part: match.part } : {}) });
+const liveBody = (match) => ({ gameId: match.gameId || null, setNo: match.setNo || null, name: match.name || "", us: match.us, them: match.them, set: setId(match), ...(match.part ? { part: match.part } : {}), ...(match.squad ? { squad: match.squad } : {}), ...(match.vs ? { vs: match.vs, round: match.round, first: match.rallies.length ? match.rallies[0].serving : match.serving } : {}) });
 export const handBody = (match) => ({ ...liveBody(match), hand: clean(match) });
 
 export const toItems = ({ teams, sets, games, match }, teamId, me) => {

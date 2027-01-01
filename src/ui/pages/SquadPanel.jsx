@@ -3,6 +3,7 @@ import { C } from "../../foundation/constants.js";
 import { adviceOf, arrange, changeMode, goalOf, holdTeams, isArranged, keepTeams, placeAt, planOn, secondSay, secondTeam, setGoal, swapPeople, turnSquad } from "../../domain/practice/arrange.js";
 import { dayOf, drillsOf, publish, pubState, sameNote, squadName, squadsOn } from "../../domain/practice/squads.js";
 import { helpText, isWaiting, jobTrouble, setJob, spotsOf, whatText } from "../../domain/practice/jobs.js";
+import { picksOn } from "../../domain/practice/picks.js";
 import { reasonOf } from "../../domain/practice/reason.js";
 import { byFit, canFill, canPlay, tagOf } from "../../domain/practice/positions.js";
 import { roleOfSeat } from "../../domain/team/seats.js";
@@ -50,7 +51,7 @@ export function SquadPanel({ practice: stored, roster, date, lineup, manage, lev
   };
   const jobs = Object.fromEntries([
     ...learn.map((x) => [x.id, { x, tag: "學習", text: learnText(x) }]),
-    ...help.map((x) => [x.id, { x, tag: x.do === "ball" ? "練球" : "幫忙練陣型", text: helpText(x) }]),
+    ...help.map((x) => [x.id, { x, tag: x.do === "ball" ? "在旁邊練球" : "幫忙練陣型", text: helpText(x) }]),
     ...record.filter((r) => !isWaiting(r)).map((x) => [x.id, { x, tag: "記錄", text: x.what ? `記${squadName(x.team)}，${whatText(x.what)}` : x.note }]),
   ]);
   const off = [...new Set([...teams.flatMap((t) => t.ids.filter((id) => !seated.includes(id))), ...record.filter(isWaiting).map((r) => r.id), ...Object.keys(jobs)])];
@@ -66,6 +67,8 @@ export function SquadPanel({ practice: stored, roster, date, lineup, manage, lev
   const shown = wanted ? byFit(off.map(who), wanted).map((e) => e.id) : off;
   const fits = wanted && shown.some((id) => canPlay(who(id), wanted));
   const away = teams.flatMap((t) => t.away);
+  const picks = picksOn(practice, date);
+  const wish = (id) => !jobs[id] && waiting.includes(id) && picks[id] && { learn: "自己選：學習", ball: "自己選：練球", record: "自己選：記錄" }[picks[id].do];
   const gaps = teams.some((t) => t.lineup.court.some((id) => !id));
   const people = seated.length + off.length;
   const advice = manage && goal === "game" && teams[0] ? adviceOf(planOn(practice, roster, date, lineup), teams[0].lineup, missOf) : null;
@@ -98,7 +101,7 @@ export function SquadPanel({ practice: stored, roster, date, lineup, manage, lev
     const bad = jobs[id] && jobTrouble(jobs[id].x, teams, nameOf);
     return (
       <button key={id} data-drag={keyOf(0)(id)} disabled={!manage} aria-pressed={group.includes(id)} aria-label={[nameOf(id), ...(jobs[id] ? [bad ? "要重選" : jobs[id].tag] : [])].join(" ")} aria-description={tagOf(who(id))} onClick={() => tap(id)} style={{ ...plain, ...(manage ? GRAB : {}), ...(group.includes(id) ? { background: SOFT, fontWeight: 700 } : {}), ...lookOf(id, drag) }}>
-        {nameOf(id)}{tagOf(who(id)) && <span style={{ ...grey, display: "block", fontSize: 14, fontWeight: 400, ...(wanted && canFill(who(id), wanted) ? { color: ACCENT } : {}) }}>{tagOf(who(id), wanted)}</span>}{jobs[id] && <span style={{ ...grey, display: "block", ...(bad ? { color: C.red } : {}) }}>{bad ? "要重選" : jobs[id].tag}</span>}
+        {nameOf(id)}{tagOf(who(id)) && <span style={{ ...grey, display: "block", fontSize: 14, fontWeight: 400, ...(wanted && canFill(who(id), wanted) ? { color: ACCENT } : {}) }}>{tagOf(who(id), wanted)}</span>}{jobs[id] && <span style={{ ...grey, display: "block", ...(bad ? { color: C.red } : {}) }}>{bad ? "要重選" : jobs[id].tag}</span>}{wish(id) && <span style={{ ...grey, display: "block", fontSize: 14, fontWeight: 400 }}>{wish(id)}</span>}
       </button>
     );
   };

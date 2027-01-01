@@ -1,4 +1,4 @@
-import { hashOf, keyOf, splitKey, toItems, LINEUP, isPracticeKind, isHeld, setId, handBody } from "./shareItems.js";
+import { hashOf, keyOf, splitKey, toItems, LINEUP, isPracticeKind, isHeld, setId, handBody, ownId } from "./shareItems.js";
 
 export const SHARE_KEY = "volley-squad-share";
 const URL_BASE = "/api/share";
@@ -6,7 +6,7 @@ const BATCH = 40;
 const EVERY = 10000;
 const SOON = 1200;
 const LIVE_MS = 10 * 60 * 1000;
-const REV = 3;
+const REV = 4;
 const EMPTY = { rev: REV, token: null, team: null, me: null, seq: 0, pulled: false, base: {}, meta: {}, live: {}, people: [], official: null, hand: null };
 
 export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, soon = SOON, timeout = 15000, storage = () => window.localStorage } = {}) => {
@@ -26,7 +26,7 @@ export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, so
   const read = () => {
     try {
       const had = { ...EMPTY, rev: 1, ...JSON.parse(storage().getItem(SHARE_KEY)) };
-      return had.rev === REV ? had : { ...had, rev: REV, seq: 0, pulled: false, base: Object.fromEntries(Object.entries(had.base).filter(([k]) => (had.rev === 2 ? splitKey(k).kind !== "day" : !isPracticeKind(splitKey(k).kind)))) };
+      return had.rev === REV ? had : { ...had, rev: REV, seq: 0, pulled: false, base: Object.fromEntries(Object.entries(had.base).filter(([k]) => (had.rev === 3 ? splitKey(k).kind !== "pick" : had.rev === 2 ? !["day", "pick"].includes(splitKey(k).kind) : !isPracticeKind(splitKey(k).kind)))) };
     } catch { return { ...EMPTY }; }
   };
   const persist = () => {
@@ -77,7 +77,8 @@ export const createShare = ({ fetcher = (...a) => fetch(...a), every = EVERY, so
     if (taken) memo = { ...memo, hand: null };
   };
 
-  const mayPush = (kind, id) => memo.me.role === "captain" || ["game", "set", "live"].includes(kind) || (["leave", "wish"].includes(kind) && !!memo.me.playerId && id === memo.me.playerId);
+  const mayPush = (kind, id) => memo.me.role === "captain" || ["game", "set", "live"].includes(kind) || (["leave", "wish"].includes(kind) && !!ownId(memo.me) && id === ownId(memo.me))
+    || (kind === "pick" && (memo.me.role === "helper" || (!!ownId(memo.me) && id.slice(0, -11) === ownId(memo.me))));
   const changesOf = (local) => {
     const out = [];
     Object.entries(local).forEach(([key, body]) => {
