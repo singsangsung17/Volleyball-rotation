@@ -34,7 +34,7 @@ import { newGame, videoFor, countedSets } from "./domain/match/game.js";
 import { QUICK, TEAM, firstChoices, changeRally, starRally, keepStars, dropRally, addRally, flipServe, stepBack, reopenSet, recordQuick, nameLast, markFirst, waitingFor, needsName, rankPlayers, turnText } from "./domain/match/quick.js";
 import { joinParts, isPart, endBall, noteBall, noteLabel, stepBackPart, savePart, partDone, patchBalls, openPart, PARTS } from "./domain/match/parts.js";
 import { PartRecord } from "./ui/pages/PartRecord.jsx";
-import { addSub, dropSub, entriesAt, idsOf, serverOn } from "./domain/match/court.js";
+import { addSub, dropSub, entriesAt, idsOf, serverOn, startAt, stepBackOne } from "./domain/match/court.js";
 import { stampClip, resumeAt, alignSets } from "./domain/match/video.js";
 import { AnchorPage } from "./ui/pages/AnchorPage.jsx";
 import { clipNow } from "./ui/youtube.js";
@@ -516,7 +516,8 @@ export default function RotationBoard() {
     setMView("games");
     setTab("match");
   };
-  const startMatch = ({ game, setNo, input, part, split, weServe, target, main }) => {
+  const startMatch = ({ game, setNo, input, part, split, weServe, back, target, main }) => {
+    const from = (list) => (back ? stepBackOne(list) : [...list]);
     setHist([]);
     setSaid(null);
     setSkipAt(null);
@@ -527,7 +528,7 @@ export default function RotationBoard() {
     setMatch({
       name: game.name, gameId: game.id, setNo, input, target, teamId: activeId, ...(videoFor(game, setNo) ? { video: videoFor(game, setNo) } : {}),
       startedAt: Date.now(), ...(squad ? { squad: squad.i + 1, practice: squad.date, worn: squadLineup(team) } : {}),
-      court: [...court], libs: court.flatMap((id, i) => (byId[id] && byId[id].libero ? [i] : [])), liberoId, setters: settersNow(), us: 0, them: 0, rot: 0, serving: weServe, serveCount: 0,
+      court: from(court), libs: from(court).flatMap((id, i) => (byId[id] && byId[id].libero ? [i] : [])), liberoId, setters: from(settersNow()), us: 0, them: 0, rot: 0, serving: weServe, serveCount: 0,
       ...(part ? { part, notes: [] } : {}), ...(split ? { split: true } : {}),
       ...(main ? {
         follow: main.rallies.map((ra) => ra.won), libs: main.libs, court: main.court, setters: main.setters, liberoId: main.liberoId || null, serving: main.rallies[0].serving, target: main.target || target,
@@ -1898,7 +1899,7 @@ export default function RotationBoard() {
                   onChange={(i, f) => amend(`改第 ${i + 1} 球`, changeRally(match, i, f, serverOn))}
                   onDrop={(i) => amend(`刪掉第 ${i + 1} 球`, dropRally(match, i, serverOn))}
                   onAdd={(i, kind) => amend(`補第 ${i + 1} 球`, addRally(match, i, kind, serverOn))}
-                  onServe={() => amend("改先發球", flipServe(match, serverOn))} />
+                  onServe={() => amend("改先發球", flipServe(startAt(match, court, !(match.rallies.length ? match.rallies[0].serving : match.serving)), serverOn))} />
               )}
             </div>
           )}

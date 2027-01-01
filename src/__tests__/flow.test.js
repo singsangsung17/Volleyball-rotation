@@ -5,7 +5,7 @@ describe("先發球、先接發怎麼走", () => {
   it("發球得分同一個人繼續發；接發得分才轉一格；對方得分不轉", () => {
     [true, false].forEach((first) => {
       let m = beginFlow(first);
-      let rot = 0;
+      let rot = first ? 0 : 5;
       let serving = first;
       for (let i = 0; i < 200; i += 1) {
         const won = (i * 7919) % 13 < 7;

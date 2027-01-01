@@ -96,11 +96,11 @@ afterEach(() => {
 });
 
 describe("開始一場比賽", () => {
-  it.each([["先發球", "發球"], ["先接發球", "接發"]])("%s：記錄畫面的站位和全圖第一輪一樣", async (start, scene) => {
+  it.each([["先發球", "發球", 0], ["先接發球", "接發", 5]])("%s：記錄畫面的站位和全圖一樣，先接發是退一格的那一輪", async (start, scene, round) => {
     await openMatch();
     press("陣容"); press("看六輪全圖");
     press(scene);
-    const want = Object.fromEntries([...courts()[0].querySelectorAll("g[data-x]")].map((g) => [g.textContent, [Number(g.dataset.x), Number(g.dataset.y)].map((n) => +n.toFixed(4))]));
+    const want = Object.fromEntries([...courts()[round].querySelectorAll("g[data-x]")].map((g) => [g.textContent, [Number(g.dataset.x), Number(g.dataset.y)].map((n) => +n.toFixed(4))]));
     expect(Object.keys(want).sort()).toEqual([...NAMES].sort());
     press("比賽");
     startDraw(start);
