@@ -76,9 +76,9 @@ describe("場邊的人：畫面", () => {
   });
   it("球經只問會不會來、想休息或記錄，也能分配記錄", () => {
     render(<Box start={base("a", "b")} me={helper} helpers={[helper]} />);
-    expect(screen.queryByText("這天想幫忙記錄嗎？")).toBe(null);
+    expect(screen.queryByText("能幫忙記錄嗎？")).toBe(null);
     press("會來");
-    expect(screen.getByText("記錄還缺 2 個人")).toBeTruthy();
+    expect(screen.getByText("還缺 2 個人")).toBeTruthy();
     press("想休息");
     expect(picksOn(now(), D).mb1).toMatchObject({ do: "rest", name: "小青" });
     press("分配記錄");

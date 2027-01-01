@@ -150,10 +150,9 @@ export function HelperAsk({ date, comes, pick, pub, ready, onComes, onDo, onAssi
       {pair("這天會來嗎", [[comes === true, "會來", () => onComes(true)], [comes === false, "不會來", () => onComes(false)]])}
       {comes && (
         <>
-          <div style={sub}>這天想幫忙記錄嗎？</div>
-          <div style={note}>想休息也沒關係。</div>
-          {pair("這天想幫忙記錄嗎", [[pick === "rest", "想休息", () => onDo(pick === "rest" ? "" : "rest")], [pick === "record", "幫忙記錄", () => onDo(pick === "record" ? "" : "record")]])}
-          <div style={{ ...note, marginTop: 8 }}>{open.lack ? `記錄還缺 ${open.lack} 個人` : "記錄的人夠了"}</div>
+          <div style={sub}>能幫忙記錄嗎？</div>
+          {pair("能幫忙記錄嗎", [[pick === "rest", "想休息", () => onDo(pick === "rest" ? "" : "rest")], [pick === "record", "可以", () => onDo(pick === "record" ? "" : "record")]])}
+          <div style={{ ...note, marginTop: 8 }}>{open.lack ? `還缺 ${open.lack} 個人` : "人夠了"}</div>
           {rec && <StartRecord pub={pub} r={rec} onRecord={onRecord} />}
           {ready ? <button onClick={onAssign} style={{ ...plainBtn, marginTop: 10 }}>分配記錄</button> : <div style={note}>隊伍排好以後，這裡可以分配誰來記錄。</div>}
         </>
