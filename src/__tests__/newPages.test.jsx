@@ -248,22 +248,33 @@ describe("看人、看項目、看位置", () => {
     expect(screen.getByText("1/7")).toBeTruthy();
     press("下一位");
     expect(screen.getByText("2/7")).toBeTruthy();
-    press("兩步");
+    const radii = () => [...new Set([...document.querySelectorAll("circle.reach")].map((x) => +x.getAttribute("r")))].sort((x, y) => x - y);
+    fireEvent.change(screen.getByLabelText("乙的快球"), { target: { value: "3" } });
+    fireEvent.change(screen.getByLabelText("乙的慢球"), { target: { value: "2" } });
     toSheet();
-    expect(document.querySelectorAll("circle.reach").length).toBeGreaterThan(0);
-    expect(document.querySelector("circle.reach").getAttribute("r")).toBe("22");
+    expect(radii()).toEqual([8, 16]);
+    press("接發");
+    expect(radii()).toEqual([22, 27]);
+    expect(screen.queryByRole("button", { name: "快球" })).toBe(null);
+    press("放大第 1 輪");
+    const zoom = within(screen.getByRole("dialog"));
+    fireEvent.click(zoom.getByRole("button", { name: "快球" }));
+    expect([...screen.getByRole("dialog").querySelectorAll("circle.reach")].every((x) => +x.getAttribute("r") <= 16)).toBe(true);
+    press("關閉");
     await flush(900);
-    expect(saved().teams.find((x) => x.name === "新隊").roster[1].steps).toBe(2);
-    press("球員"); press("看甲");
-    press("下一位");
-    press("三步");
+    expect(saved().teams.find((x) => x.name === "新隊").roster[1]).toMatchObject({ steps: 3, fastSteps: 3 });
+    press("球員"); press(/^防守範圍/);
+    fireEvent.change(screen.getByLabelText("乙的快球"), { target: { value: "0" } });
+    expect(screen.getByText("還不穩")).toBeTruthy();
+    press("慢球");
+    expect(screen.getByLabelText("乙的慢球").value).toBe("2");
     toSheet();
-    expect([...document.querySelectorAll("circle.reach")].map((x) => x.getAttribute("r"))).toContain("27");
+    expect(radii()).toEqual([8]);
   });
 });
 
 describe("排陣容", () => {
-  it("自由球員也畫防守範圍：沒設定先畫兩步，設定了照本人的", async () => {
+  it("自由球員也畫防守範圍：沒設定先畫中間那一格，設定了照本人的", async () => {
     await makeTeam();
     toLineup();
     await fillCourt();
@@ -276,16 +287,16 @@ describe("排陣容", () => {
     press("替自由 L");
     const radii = () => [...new Set([...document.querySelectorAll("circle.reach")].map((x) => x.getAttribute("r")))];
     toSheet();
-    expect(radii()).toEqual(["22"]);
+    expect(radii()).toEqual(["8"]);
     toLineup();
     const box = screen.getAllByRole("combobox").find((x) => x.textContent.includes("未指定"));
     fireEvent.change(box, { target: { value: box.options[1].value } });
     press("球員"); press("看甲");
     press(/^換人/);
     press("庚");
-    press("三步");
+    fireEvent.change(screen.getByLabelText("庚的快球"), { target: { value: "3" } });
     toSheet();
-    expect(radii()).toEqual(["27"]);
+    expect(radii()).toContain("16");
   });
 
   it("沒選陣形會提醒，選了就不提醒；自由球員和場上的人不會重複", async () => {

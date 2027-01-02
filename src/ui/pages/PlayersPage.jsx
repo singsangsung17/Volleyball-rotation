@@ -3,11 +3,12 @@ import { C } from "../../foundation/constants.js";
 import { FEW, levelsOf } from "../../domain/match/rating.js";
 import { ROSTER_LIMIT, splitNames } from "../../domain/team/team.js";
 import { learnsOf, playsOf } from "../../domain/practice/positions.js";
-import { btn, tint, card, field, title, hint, pick } from "../theme.js";
+import { btn, tint, card, field, title, hint, pick, link } from "../theme.js";
 import { PlayerForm } from "../components/PlayerForm.jsx";
 import { ImportPlayers } from "./ImportPlayers.jsx";
 import { PersonView } from "./PersonView.jsx";
 import { AbilityView } from "./AbilityView.jsx";
+import { ReachView } from "./ReachView.jsx";
 import { PositionView } from "./PositionView.jsx";
 
 const VIEWS = [["person", "看人"], ["ability", "看項目"], ["position", "看位置"]];
@@ -93,13 +94,20 @@ export function PlayersPage({ roster, sets, games, keepWhy, locked = false, seeO
           {!locked && !adding && <button onClick={() => setAdding(true)} style={{ ...tint, minHeight: 44, fontSize: 15 }}>＋ 新增</button>}
         </div>
         {locked && <div style={{ ...hint, marginBottom: 12 }}>名單由管理員改。{seeOnly && "身體數值和個人數據，只有本人、管理員和教練看得到。"}</div>}
-        {!seeOnly && <div className="flex gap-1" style={{ marginBottom: 14 }}>
+        {!seeOnly && view !== "reach" && <div className="flex gap-1" style={{ marginBottom: 14 }}>
           {VIEWS.map(([k, l]) => (
             <button key={k} onClick={() => { setView(k); setWho(null); }} aria-pressed={view === k} style={{ ...pick(view === k), flex: 1, fontSize: 15 }}>{l}</button>
           ))}
         </div>}
         {roster.length === 0 ? <div style={hint}>還沒有球員，{locked ? "等管理員新增。" : "先在上面新增。"}</div> : (
           <>
+            {view === "reach" && (<>
+              <button onClick={() => setView("person")} style={{ ...btn, marginBottom: 14 }}>← 所有球員</button>
+              <ReachView roster={roster} onPatch={onPatch} />
+            </>)}
+            {view === "person" && !seeOnly && !locked && !roster.some((e) => e.id === who) && (
+              <button onClick={() => setView("reach")} style={{ ...link, minHeight: 44 }}>防守範圍，全隊一起設定 ›</button>
+            )}
             {view === "person" && !seeOnly && !roster.some((e) => e.id === who) && roster.map((e) => (
               <button key={e.id} onClick={() => setWho(e.id)} aria-label={`看${e.name || "？"}`} className="flex items-center gap-2"
                 style={{ ...btn, width: "100%", border: "none", borderTop: `1px solid ${C.edge}`, borderRadius: 0, background: "none", textAlign: "left", padding: "10px 2px" }}>

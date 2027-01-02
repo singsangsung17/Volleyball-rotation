@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { C, FONT, recvChoices, recvLabel } from "../../foundation/constants.js";
 import { DEF_MAP } from "../../domain/team/anchors.js";
 import { checkLegal, showsReach } from "../../domain/rotation/rotation.js";
+import { REACH, paceOf } from "../../domain/match/reach.js";
 import { NameCourt } from "../components/NameCourt.jsx";
 import { ACCENT, btn, card, choose, field, link, note, pick, plainBtn } from "../theme.js";
 
@@ -11,8 +12,9 @@ const SHOW = [["name", "名字"], ["number", "背號"], ["role", "位置"]];
 const ROUNDS = [0, 1, 2, 3, 4, 5];
 const sideText = (scene) => (SIDES.find(([k]) => k === scene) || [])[1];
 
-function Zoom({ r, scene, draw, form, changed, moved, lookOnly, whyOf, onWhy, onMove, onUndo, onClose }) {
+function Zoom({ r, scene, paces, draw, form, changed, moved, lookOnly, whyOf, onWhy, onMove, onUndo, onClose }) {
   const box = useRef(null);
+  const [pace, setPace] = useState(paceOf(scene));
   const [held, setHeld] = useState(null);
   const fm = form(r, scene);
   const wrong = fm.ok && scene === "recv" ? checkLegal(fm.spots) : [];
@@ -32,8 +34,13 @@ function Zoom({ r, scene, draw, form, changed, moved, lookOnly, whyOf, onWhy, on
           <b style={{ fontSize: 19 }}>第 {r + 1} 輪{"  "}{side ? `防守：對方${side}` : scene === "serve" ? "發球" : "接發"}</b>
           <button onClick={onClose} style={{ ...btn, minHeight: 44 }}>關閉</button>
         </div>
+        {paces && showsReach(scene) && (
+          <div role="group" aria-label="快球或慢球" className="flex gap-2" style={{ marginBottom: 12 }}>
+            {Object.entries(REACH).map(([k, x]) => <button key={k} aria-pressed={pace === k} onClick={() => setPace(k)} style={{ ...choose(pace === k), flex: 1, minHeight: 44, fontSize: 16 }}>{x.name}</button>)}
+          </div>
+        )}
         <div onPointerMove={move} onPointerUp={() => setHeld(null)} onPointerLeave={() => setHeld(null)}>
-          {draw(r, scene, { size: 6.2, role: true, svgRef: box, holding: !!held, onDown: lookOnly ? undefined : (ev, pos) => { ev.preventDefault(); setHeld(pos); } })}
+          {draw(r, scene, { pace, size: 6.2, role: true, svgRef: box, holding: !!held, onDown: lookOnly ? undefined : (ev, pos) => { ev.preventDefault(); setHeld(pos); } })}
         </div>
         {wrong.length > 0 && <div style={{ fontSize: 15, color: C.red, marginTop: 8, lineHeight: 1.6 }}>站位錯誤：{wrong.join("；")}</div>}
         {!lookOnly && <div style={{ ...note, marginTop: 8 }}>站得不對，就按住名字拖過去，只會改這一張。</div>}
@@ -48,16 +55,17 @@ function Zoom({ r, scene, draw, form, changed, moved, lookOnly, whyOf, onWhy, on
   );
 }
 
-export function SheetPage({ mode, form, base = form, changed, moved = changed, signOf = () => "", whyOf = () => "", onWhy = () => {}, news = "", onNews, reachOf, show, onShow, recvMode, onRecv, lookOnly, onMove, onUndo, onExport, busy }) {
+export function SheetPage({ mode, form, base = form, changed, moved = changed, signOf = () => "", whyOf = () => "", onWhy = () => {}, news = "", onNews, reachOf, paces = false, show, onShow, recvMode, onRecv, lookOnly, onMove, onUndo, onExport, busy }) {
   const [tab, setTab] = useState("recv");
   const [side, setSide] = useState("d3");
   const [zoom, setZoom] = useState(null);
   const scene = tab === "def" ? side : tab;
-  const draw = (r, k, more = {}) => {
+  const more = paces ? `，放大可以看${tab === "recv" ? "快球" : "慢球"}，在「球員」的「防守範圍」設定。` : "。";
+  const draw = (r, k, { pace = paceOf(k), ...more } = {}) => {
     const fm = form(r, k);
     if (!fm.ok) return <div style={{ aspectRatio: "1", border: `1px dashed ${C.edge}`, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", fontSize: 14, color: C.muted, padding: 8 }}>{fm.reason}</div>;
     const old = base(r, k);
-    return <NameCourt spots={fm.spots} base={old.ok ? old.spots : fm.spots} byRole={show === "role"} ball={DEF_MAP[k]} reachOf={showsReach(k) ? reachOf : null} red={k === "recv" && checkLegal(fm.spots).length > 0} {...more} />;
+    return <NameCourt spots={fm.spots} base={old.ok ? old.spots : fm.spots} byRole={show === "role"} ball={DEF_MAP[k]} reachOf={showsReach(k) ? (s) => reachOf(s, pace) : null} red={k === "recv" && checkLegal(fm.spots).length > 0} {...more} />;
   };
   return (
     <div style={{ ...card, fontFamily: FONT }}>
@@ -81,7 +89,7 @@ export function SheetPage({ mode, form, base = form, changed, moved = changed, s
           </button>
         ))}
       </div>
-      <div style={{ ...note, marginTop: 12 }}>{ROUNDS.some((r) => moved(r, scene)) && "黃底是移動過的人，箭頭從原本的位置出發。"}藍字是自由球員。點一張可以放大{lookOnly ? "" : "，也可以改站位"}。{tab === "recv" && "淺藍色是接球的人的防守範圍，在「球員」點名字就能設定。這一輪的舉球和站在三米線前面的人不畫。"}{tab === "def" && "藍色箭頭是對方打過來的地方，淺藍色是防守範圍，在「球員」點名字就能設定。這是我們發球之後的防守，發球的人留在場上，自由球員不會替這個人。"}</div>
+      <div style={{ ...note, marginTop: 12 }}>{ROUNDS.some((r) => moved(r, scene)) && "黃底是移動過的人，箭頭從原本的位置出發。"}藍字是自由球員。點一張可以放大{lookOnly ? "" : "，也可以改站位"}。{tab === "recv" && `淺藍色是接球的人慢球的防守範圍${more}這一輪的舉球和站在三米線前面的人不畫。`}{tab === "def" && `藍色箭頭是對方打過來的地方，淺藍色是快球的防守範圍${more}這是我們發球之後的防守，發球的人留在場上，自由球員不會替這個人。`}</div>
       <div className="no-print" style={{ borderTop: `1px solid ${C.edge}`, marginTop: 14, paddingTop: 12 }}>
         {!lookOnly && tab === "recv" && (
           <label className="flex items-center" style={{ gap: 10, fontSize: 16, marginBottom: 10 }}>幾個人接發球
@@ -96,7 +104,7 @@ export function SheetPage({ mode, form, base = form, changed, moved = changed, s
         </div>
         <button onClick={() => onExport(scene, tab === "def" ? `防守：對方${sideText(scene)}` : tab === "serve" ? "發球" : `接發（${recvLabel(mode, recvMode)}）`)} disabled={busy} style={{ ...plainBtn, marginTop: 12, opacity: busy ? 0.5 : 1 }}>{busy ? "產生中…" : "輸出圖片"}</button>
       </div>
-      {zoom !== null && <Zoom r={zoom} scene={scene} draw={draw} form={form} changed={changed} moved={moved} whyOf={whyOf} onWhy={onWhy} lookOnly={lookOnly} onMove={onMove} onUndo={onUndo} onClose={() => setZoom(null)} />}
+      {zoom !== null && <Zoom r={zoom} scene={scene} paces={paces} draw={draw} form={form} changed={changed} moved={moved} whyOf={whyOf} onWhy={onWhy} lookOnly={lookOnly} onMove={onMove} onUndo={onUndo} onClose={() => setZoom(null)} />}
     </div>
   );
 }

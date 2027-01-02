@@ -43,7 +43,8 @@ import { stampClip, resumeAt, alignSets } from "./domain/match/video.js";
 import { AnchorPage } from "./ui/pages/AnchorPage.jsx";
 import { clipNow } from "./ui/youtube.js";
 import { VideoPanel } from "./ui/components/VideoPanel.jsx";
-import { REACH_RADIUS, LIBERO_STEPS, lateMiss, receiveOf, serveOf } from "./domain/match/skill.js";
+import { lateMiss, receiveOf, serveOf } from "./domain/match/skill.js";
+import { paceOf, reachRadius } from "./domain/match/reach.js";
 import { ACCENT, SOFT, SOFT_EDGE, btn as baseBtn, card as baseCard, lit, tint } from "./ui/theme.js";
 import { SheetPage } from "./ui/pages/SheetPage.jsx";
 import { drawCourt, drawSheet } from "./ui/sheetPng.js";
@@ -507,10 +508,12 @@ export default function RotationBoard() {
   const mForm = (scene) => (mReady ? asPlayed(form(mLineup.map((_, i) => mLineup[(i - mAhead + 6) % 6]), (match.rot + mAhead) % 6, scene, match.serving, match.ovBack)) : { ok: false, reason: "名單有異動" });
   const server = mReady ? occupancy(mLineup, match.rot)[1] : null;
 
-  const reachOf = (s) => {
+  const reachOf = (s, pace) => {
     const e = s.lib ? byId[liberoId] : s.e;
-    return REACH_RADIUS[(e && e.steps) || (s.lib ? LIBERO_STEPS : 0)] || 0;
+    if (!s.lib && (!e || e.placeholder)) return 0;
+    return reachRadius(e, pace, s.lib || viewRole !== "member");
   };
+  const reachIn = (scene) => (showsReach(scene) ? (s) => reachOf(s, paceOf(scene)) : null);
   const settersNow = () => [0, 1, 2, 3, 4, 5].map((r) => {
     const occ = occupancy(lineup, r);
     const e = occ[setterPos(occ, teamMode)];
@@ -952,7 +955,7 @@ export default function RotationBoard() {
             }
             const old = baseForm(r, sc.id).spots;
             anyMoved = anyMoved || movesOf(old, fm.spots).length > 0;
-            drawCourt(ctx, ox, oy + 10, CW, { spots: fm.spots, base: old, ball: sc.ball && DEF_MAP[sc.id], reach: showsReach(sc.id) ? reachOf : null, showRole });
+            drawCourt(ctx, ox, oy + 10, CW, { spots: fm.spots, base: old, ball: sc.ball && DEF_MAP[sc.id], reach: reachIn(sc.id), showRole });
           });
         }
 
@@ -969,7 +972,7 @@ export default function RotationBoard() {
     setTimeout(() => {
       try {
         const title = `${squad ? `${dayText(squad.date)}${squadName(squad.i)}` : team.name || "未命名"} ${label}`;
-        const url = drawSheet({ title, scene, form: (r, k) => form(chart, r, k), base: baseForm, ball: DEF_MAP[scene], reach: showsReach(scene) ? reachOf : null, showRole, whyOf });
+        const url = drawSheet({ title, scene, form: (r, k) => form(chart, r, k), base: baseForm, ball: DEF_MAP[scene], reach: reachIn(scene), showRole, whyOf });
         setPng({ url, name: title.replace(/[\\/:*?"<>|：\s]/g, "-"), one: true });
       } catch {
         setPng({ error: true });
@@ -2392,7 +2395,7 @@ export default function RotationBoard() {
       )}
       {team && tab === "sheet" && !showNews && (
         <SheetPage mode={team.mode} form={(r, scene) => form(chart, r, scene)} base={baseForm} changed={hasTweak} moved={hasMoved} signOf={signOf} whyOf={whyOf} onWhy={(r, scene, text) => patchTeam((t) => setWhy(t, r, scene, text))}
-          news={lookOnly ? "" : newsText(team, !squad || squad.i === 0)} onNews={() => openNews("sheet")} reachOf={reachOf} show={show} onShow={setShow}
+          news={lookOnly ? "" : newsText(team, !squad || squad.i === 0)} onNews={() => openNews("sheet")} reachOf={reachOf} paces={viewRole !== "member"} show={show} onShow={setShow}
           recvMode={recvMode} onRecv={setRecvMode} lookOnly={lookOnly} onMove={setTweak} onUndo={clearTweaks} onExport={exportScene} busy={pngBusy} />
       )}
 

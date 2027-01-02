@@ -1,8 +1,6 @@
 import { summaryOf, groupOf, whoOf } from "./quick.js";
 import { courtAt, idsOf, playingAt, settersAt } from "./court.js";
 
-export const REACH_RADIUS = { 1: 11, 2: 22, 3: 27 };
-export const LIBERO_STEPS = 2;
 const ratio = (part, total) => ({ part, total, pct: total ? Math.round((part / total) * 100) : null });
 const NOT_SET = ["ace", "blockPoint"];
 
