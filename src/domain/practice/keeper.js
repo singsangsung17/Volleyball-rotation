@@ -1,6 +1,5 @@
 import { dayText } from "./practice.js";
-import { recordersOf, slotTeam } from "./picks.js";
-import { whatText } from "./jobs.js";
+import { recordLine, recordersOf } from "./picks.js";
 
 const top = (list) => list.reduce((n, x) => Math.max(n, x.setNo || 0), 0);
 
@@ -24,7 +23,4 @@ export const keeperOf = ({ pub, sets, lives, personOf }) => {
   return { phase, setNo, rows, others, scores };
 };
 
-export const recordText = (pub, date, nameOf) => {
-  const n = pub.teams.length;
-  return `${dayText(date)}記錄：${recordersOf(pub).map((r) => `${nameOf(r.id)}記${n > 1 ? slotTeam(r, n) : ""}${r.what ? whatText(r.what).replace(/^每一球都記$/, "每一球").replace(/^只記/, n > 1 ? "的" : "") : r.note}`).join("，")}。`;
-};
+export const recordText = (pub, date, nameOf) => `${dayText(date)}記錄：${recordLine(pub, nameOf)}。`;

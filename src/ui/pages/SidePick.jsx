@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { C } from "../../foundation/constants.js";
-import { spotOf, whatText } from "../../domain/practice/jobs.js";
-import { chooseRecord, lackText, mentorOf, openSlots, recordersOf, sideOf, slotTeam, slotText } from "../../domain/practice/picks.js";
+import { spotOf } from "../../domain/practice/jobs.js";
+import { chooseRecord, lackText, mentorOf, openSlots, recordersOf, sideOf, slotText } from "../../domain/practice/picks.js";
 import { squadName } from "../../domain/practice/squads.js";
-import { act, choose, link, note, plainBtn, sub } from "../theme.js";
+import { LearnRecord } from "./RecordLesson.jsx";
+import { act, choose, link, note, sub } from "../theme.js";
 
 const grid = (n) => ({ display: "grid", gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, gap: 8 });
 const nameCell = (on) => ({ ...choose(on), minHeight: 48, fontSize: 16, overflowWrap: "anywhere" });
@@ -24,9 +25,10 @@ export function StartRecord({ pub, r, onRecord }) {
   const ready = n > 2 ? pub.teams.filter(isSet).length > 1 : isSet(pub.teams[r.team]);
   return (
     <div style={box}>
-      <b>你記{slotTeam(r, n)}，{whatText(r.what)}</b>
+      <b>你{n > 1 ? "幫" : ""}{slotText(r, n)}</b>
       {n > 2 && <div style={note}>開始時再選現在是哪兩隊打。</div>}
       {ready ? <button onClick={() => onRecord(r)} style={{ ...act, marginTop: 10 }}>開始記</button> : <div style={{ ...note, marginTop: 6 }}>站位排好以後，這裡會出現「開始記」。</div>}
+      <LearnRecord what={r.what} />
     </div>
   );
 }
@@ -99,64 +101,5 @@ export function SideList({ pub, helpers, nameOf, isAway, manage, onPick }) {
       {helpers.length > 0 && <div style={sub}>球經</div>}
       {helpers.map((h) => <div key={h.id} style={row}><b style={{ flex: 1 }}>{h.name}</b><span>{h.text}</span></div>)}
     </>
-  );
-}
-
-export function AssignRecord({ pub, me, nameOf, onPick, start = null }) {
-  const n = pub.teams.length;
-  const open = openSlots(pub);
-  const held = recordersOf(pub);
-  const [at, setAt] = useState(start);
-  const [who, setWho] = useState(null);
-  const extra = open.free.find((s) => !open.missing.some((m) => m.slot === s.slot));
-  const rows = [...held.map((r) => ({ key: r.id, r })), ...open.missing.map((s) => ({ key: `s${s.slot}`, s })), ...(!open.lack && extra ? [{ key: `s${extra.slot}`, s: extra }] : [])]
-    .sort((a, b) => ((a.r || a.s).slot ?? 99) - ((b.r || b.s).slot ?? 99));
-  const spot = rows.find((x) => x.key === at) || rows.find((x) => x.s) || null;
-  const off = [...pub.record, ...(pub.help || []), ...(pub.learn || [])].map((x) => x.id);
-  const names = [...new Set([...off, ...(n > 2 ? pub.teams.flatMap((t) => t.ids) : [])])].filter((id) => id !== me.id && !held.some((r) => r.id === id));
-  const all = [...names, ...(held.some((r) => r.id === me.id) ? [] : [me.id])];
-  const label = (id) => (id === me.id ? "我自己" : nameOf(id));
-  const text = (x) => (n === 1 || x.what !== "all" ? slotText(x, n) : slotTeam(x, n));
-  const chosen = all.includes(who) ? who : null;
-  return (
-    <>
-      <div style={{ fontSize: 16, marginBottom: 6 }}>{open.lack ? `記錄還缺 ${open.lack} 個人` : "記錄的人夠了"}</div>
-      {rows.map((x) => (
-        <button key={x.key} aria-pressed={spot === x} onClick={() => { setAt(x.key); setWho(null); }} style={{ ...row, cursor: "pointer" }}>
-          <b style={{ flex: 1 }}>{x.r && !x.r.what ? x.r.note : text(x.r || x.s)}</b>
-          {x.r ? <span style={{ color: "#1F5F9E" }}>{label(x.r.id)}</span> : open.lack ? <b style={{ color: C.red }}>還沒有人</b> : <span style={note}>可以再多一個人</span>}
-        </button>
-      ))}
-      {spot && spot.r && <button onClick={() => { onPick(spot.r.id, { do: "" }); setAt(null); }} style={{ ...plainBtn, marginTop: 12 }}>{label(spot.r.id)}不記了，換別人</button>}
-      {spot && spot.s && (
-        <>
-          <div style={sub}>點名字，放到{text(spot.s)}</div>
-          <div role="group" aria-label="誰來記錄" style={grid(3)}>{all.map((id) => <button key={id} aria-pressed={chosen === id} onClick={() => setWho(chosen === id ? null : id)} style={nameCell(chosen === id)}>{label(id)}</button>)}</div>
-          <button disabled={!chosen} onClick={() => { onPick(chosen, { do: "record", slot: spot.s.slot }); setWho(null); setAt(null); }} style={{ ...act, marginTop: 14, opacity: chosen ? 1 : 0.4 }}>{chosen ? `${label(chosen)}記${text(spot.s).replace(/^只記/, "")}` : "先點一個名字"}</button>
-        </>
-      )}
-    </>
-  );
-}
-
-export function HelperAsk({ date, comes, pick, pub, ready, onComes, onDo, onManage, onRecord, id }) {
-  const open = openSlots(pub);
-  const rec = ready && recordersOf(pub).find((x) => x.id === id);
-  const pair = (label, list) => <div role="group" aria-label={label} style={{ ...grid(2), marginTop: 8 }}>{list.map(([on, l, run]) => <button key={l} aria-pressed={on} onClick={run} style={nameCell(on)}>{l}</button>)}</div>;
-  return (
-    <div>
-      <div style={{ fontSize: 16, fontWeight: 700, marginTop: 12 }}>{date}練習</div>
-      <div style={{ fontSize: 25, fontWeight: 800 }}>這天會來嗎？</div>
-      {pair("這天會來嗎", [[comes === true, "會來", () => onComes(true)], [comes === false, "不會來", () => onComes(false)]])}
-      {comes && (
-        <>
-          <div style={sub}>能幫忙記錄嗎？</div>
-          {pair("能幫忙記錄嗎", [[pick === "rest", "想休息", () => onDo(pick === "rest" ? "" : "rest")], [pick === "record", "可以", () => onDo(pick === "record" ? "" : "record")]])}
-          <div style={{ ...note, marginTop: 8 }}>{open.lack ? `還缺 ${open.lack} 個人` : "人夠了"}</div>
-          {rec && <StartRecord pub={pub} r={rec} onRecord={onRecord} />}
-        </>
-      )}
-      <button onClick={onManage} style={{ ...plainBtn, marginTop: 14 }}>去「記錄」分配誰來記</button>
-    </div>
   );
 }

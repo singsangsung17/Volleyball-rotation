@@ -32,7 +32,7 @@ const open = async ({ live = {}, meta = {}, sets = [] }) => {
   window.localStorage.setItem("volley-squad-v1", JSON.stringify({ v: 19, activeId: "t", match: null, teams: [team], games: [], sets }));
   render(<App />);
   await screen.findByRole("navigation");
-  fireEvent.click(screen.getByRole("button", { name: "記錄" }));
+  expect(screen.queryByRole("button", { name: "練習" })).toBe(null);
 };
 const text = () => document.body.textContent;
 afterEach(() => { cleanup(); window.localStorage.clear(); });
@@ -45,7 +45,8 @@ it("球經用自己的連結：打的時候看得到隊友的比分和誰還沒�
 });
 it("球經用自己的連結：沒記過的人標第一次記，打完看得到誰沒存", async () => {
   await open({});
-  expect(text()).toContain("小嵐，第一次記，先教她");
+  expect(text()).toContain("這天會來嗎？");
+  fireEvent.click(screen.getByRole("button", { name: "不會來" }));
   cleanup();
   const set = { teamId: "t", gameId, setNo: 1, name: "練習", squad: 1, practice: D, input: "quick", court: ids, mode: "中砲(雙)", us: 25, them: 20, split: true, rallies: [], startedAt: 5, endedAt: 6, at: 6, names: {} };
   await open({ sets: [set], meta: { [`set:${gameId}|5`]: { by: "a" } } });

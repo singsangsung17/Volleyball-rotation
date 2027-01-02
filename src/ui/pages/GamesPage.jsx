@@ -15,6 +15,7 @@ import { ClashCard } from "./ClashCard.jsx";
 import { clashesOf } from "../../domain/match/pairs.js";
 import { PartsCard } from "./PartsCard.jsx";
 import { stepBackOne, turnOne } from "../../domain/match/court.js";
+import { WHATS, whatText } from "../../domain/practice/jobs.js";
 import { PARTS, mainOf } from "../../domain/match/parts.js";
 import { Fold } from "../components/Fold.jsx";
 import { ResultPanel } from "./ResultPanel.jsx";
@@ -62,7 +63,6 @@ function GameForm({ start, submitLabel, onSubmit, onCancel }) {
   );
 }
 
-const ROLES = [["all", "全部"], ["score", "只記比分"], ...Object.entries(PARTS).map(([k, x]) => [k, `只記${x.label}`])];
 
 const ANY = 999;
 const ZONES = [4, 3, 2, 5, 6, 1];
@@ -123,13 +123,13 @@ function StartSet({ want, game: whole, sets: every, parts, lives, team, canReope
     <div style={card}>
       <div style={title}>記第 {bad ? "？" : no} 局</div>
       <div className="flex items-center gap-2" style={{ marginTop: 6 }}>
-        <span style={{ ...hint, flex: 1 }}>{what === "all" ? `這支手機全部都記・${input === "quick" ? "按兩下" : "用畫的"}` : ROLES.find(([k]) => k === what)[1]}・打到 {target} 分</span>
+        <span style={{ ...hint, flex: 1 }}>{what === "all" ? `${whatText(what)}・${input === "quick" ? "按兩下" : "用畫的"}` : whatText(what)}・打到 {target} 分</span>
         {!bad && !going && <button onClick={() => setTuning(!tuning)} aria-expanded={wide} style={btn}>{wide ? "收起設定" : "改設定或分工記"}</button>}
       </div>
       {wide && <>
       <div style={{ fontSize: 14, fontWeight: 700, margin: "10px 0 4px" }}>這支手機記什麼</div>
       <div role="group" aria-label="這支手機記什麼" className="flex gap-1 flex-wrap">
-        {ROLES.map(([k, l]) => <button key={k} onClick={() => { setWhat(k); setTyped(null); }} aria-pressed={what === k} style={{ ...pick(what === k), minHeight: 44 }}>{l}</button>)}
+        {WHATS.map(([k, l]) => <button key={k} onClick={() => { setWhat(k); setTyped(null); }} aria-pressed={what === k} style={{ ...pick(what === k), minHeight: 44 }}>{l}</button>)}
       </div>
       {what !== "all" && <div style={{ ...hint, marginTop: 6 }}>{part ? `${PARTS[part].tip}比分由另一個人記，存檔以後照第幾球合起來。` : "只按怎麼得分、失分，不問是誰。接發、攻擊、攔網由別人分開記。"}</div>}
       <div style={{ ...gridStyle, marginTop: 12 }}>

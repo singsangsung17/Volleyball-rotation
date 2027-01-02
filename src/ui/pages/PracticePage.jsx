@@ -1,21 +1,21 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { dateOf } from "../../domain/match/game.js";
-import { WEEK, practiceOf, awayOn, comingDates, countLeft, dayText, daysTo, lastLeave, leaveOf, nextGameOf, pastDates, weekdayOf } from "../../domain/practice/practice.js";
+import { practiceOf, awayOn, comingDates, countLeft, dayText, lastLeave, leaveOf, nextGameOf, pastDates } from "../../domain/practice/practice.js";
 import { drillsOf, FOCUS, lostOn, readyOn, showManagers, pubState, pubText, publish, squadName, squadsOn } from "../../domain/practice/squads.js";
 import { powerAt } from "../../domain/practice/arrange.js";
 import { isWaiting, setJob } from "../../domain/practice/jobs.js";
-import { chooseRecord, comesOn, dropPick, flipLeave, openSlots, picksOn, recordersOf, setPick, sideOf, withHelpers, withPicks } from "../../domain/practice/picks.js";
+import { comesOn, dropPick, flipLeave, openSlots, picksOn, recordersOf, setPick, sideOf, withHelpers, withPicks } from "../../domain/practice/picks.js";
 import { POSITIONS } from "../../domain/team/ability.js";
 import { TALLY_ITEMS, countOn } from "../../domain/practice/tally.js";
 import { teamOn } from "../../domain/practice/rank.js";
 import { BackHead } from "../components/BackHead.jsx";
 import { Row } from "../components/Row.jsx";
 import { SendButton } from "../components/SendButton.jsx";
-import { Count, Drills, PlanEditor, TallyForm, WeekPick, WhoComes } from "./PracticeParts.jsx";
+import { Count, DateStrip, Drills, PlanEditor, TallyForm, WeekPick, WhoComes } from "./PracticeParts.jsx";
 import { JobPanel } from "./JobPanel.jsx";
 import { PairPick } from "./PairPick.jsx";
 import { PubPanel } from "./PubPanel.jsx";
-import { HelperAsk, SideList } from "./SidePick.jsx";
+import { SideList } from "./SidePick.jsx";
 import { SquadPanel } from "./SquadPanel.jsx";
 import { C } from "../../foundation/constants.js";
 import { act, choose, field, flat, link, note, plainBtn } from "../theme.js";
@@ -26,27 +26,6 @@ const stampText = (x, today) => {
   const when = day === today ? new Date(x.at).toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false }) : dayText(day).split("（")[0];
   return `${x.name} ${when}`;
 };
-
-function DateStrip({ dates, date, today, label, onPick }) {
-  const box = useRef(null);
-  useEffect(() => {
-    const el = box.current && box.current.querySelector("[aria-pressed=true]");
-    if (el) box.current.scrollLeft = el.offsetLeft - box.current.offsetLeft - 4;
-  }, [date, dates.length]);
-  return (
-    <div ref={box} role="group" aria-label="哪一次練習" className="flex" style={{ gap: 6, overflowX: "auto", paddingBottom: 6 }}>
-      {dates.map((d) => {
-        const n = daysTo(today, d);
-        return (
-          <button key={d} aria-pressed={d === date} aria-label={dayText(d)} onClick={() => onPick(d)} style={{ ...choose(d === date), flex: "1 0 62px", minHeight: 54, padding: "4px 2px" }}>
-            <span style={{ display: "block", fontSize: 17 }}>{dayText(d).split("（")[0]}</span>
-            <span style={{ display: "block", fontSize: 14, fontWeight: 400, ...(label(d) === "缺人" ? { color: C.red, fontWeight: 700 } : {}) }}>{label(d) || (n === 0 ? "今天" : n === 1 ? "明天" : n < 0 ? "練過了" : WEEK[weekdayOf(d)])}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 function Lost({ practice, roster, date, onFix }) {
   const lost = lostOn(practice, roster, date);
@@ -86,13 +65,12 @@ function Publish({ practice, roster, date, me, onPractice, onManagers, onDrills 
 
 const TITLES = { who: "誰會來", drills: "練什麼", squads: "分隊和站位", tally: "記顆數", side: "場邊的人" };
 
-export function PracticePage({ team, games, me, start = null, at = null, lineup, levelOf, serving, values, missOf, lateOf, worth = null, onPractice, onGames, onLineup, onOpen, onRecord = () => {}, onManage = () => {}, onTally, onBalls, onAnalysis, whoDid = () => null, newsOf, helpers = [], roundOn = () => null }) {
+export function PracticePage({ team, games, me, start = null, at = null, lineup, levelOf, serving, values, missOf, lateOf, worth = null, onPractice, onGames, onLineup, onOpen, onRecord = () => {}, onTally, onBalls, onAnalysis, whoDid = () => null, newsOf, helpers = [], roundOn = () => null }) {
   const [today] = useState(() => dateOf());
   const practice = practiceOf(team);
   const { plan } = practice;
   const manage = !me || me.role === "captain";
-  const helper = !!me && me.role === "helper";
-  const member = !!me && (me.role === "member" || helper);
+  const member = !!me && me.role === "member";
   const game = nextGameOf(games, team.id, today);
   const coming = comingDates(plan, today, game);
   const dates = member ? coming : [...pastDates(practice, today), ...coming];
@@ -105,7 +83,7 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
   const date = dates.includes(chosen) ? chosen : coming[0] || dates[dates.length - 1];
   const people = team.roster.filter((e) => e.name);
   const by = { id: me ? me.id : "me", name: me ? me.name : "" };
-  const onLeave = (id, d, away) => onPractice((p) => flipLeave(p, id, d, away ? { ...by, own: !!me && (me.playerId === id || (helper && me.id === id)), at: Date.now() } : null, { ...by, at: Date.now() }));
+  const onLeave = (id, d, away) => onPractice((p) => flipLeave(p, id, d, away ? { ...by, own: !!me && (me.playerId === id), at: Date.now() } : null, { ...by, at: Date.now() }));
   const onPlan = (fn) => onPractice((p) => ({ ...p, plan: fn(p.plan) }));
   const go = (v) => { setView(v); window.scrollTo(0, 0); };
   const top = <Count game={game} left={game ? countLeft(plan, today, game.date) : 0} />;
@@ -139,22 +117,11 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
   const isHelper = (id) => !team.roster.some((e) => e.id === id);
   const choosePick = (id, pick) => onPractice((p) => setPick(p, date, id, { ...pick, ...(isHelper(id) ? { name: nameOf(id) === "？" && me ? me.name : nameOf(id) } : {}) }));
   const powerOf = (id, spot) => (POSITIONS[spot] && levelOf ? powerAt({ id }, spot, levelOf) : 0);
-  const myRecord = recordersOf(full).find((r) => me && r.id === (helper ? me.id : me.playerId));
+  const myRecord = recordersOf(full).find((r) => me && r.id === me.playerId);
   const startRecord = (i, what) => { if (i === null) go("pair"); else onRecord(date, i, what); };
   if (view === "pair" && sentPub && sentPub.teams.length > 2) return <div style={flat}><BackHead text={`${dayText(date)}記錄`} onBack={() => go(null)} /><PairPick teams={sentPub.teams} r={myRecord || { side: 0, what: "all" }} round={roundOn(date)} onGo={(i, more) => onRecord(date, i, (myRecord || { what: "all" }).what, more)} /></div>;
   const pubbed = (id) => <PubPanel key={date} pub={practice.pubs[date]} roster={team.roster} picks={picks} powerOf={powerOf} onPick={id && date >= today ? (x) => choosePick(id, x) : null} playerId={id} away={!!(id && leaveOf(practice, id, date))} onOpen={(i, k) => onOpen(date, i, k)} onRecord={startRecord} />;
   if (peek) return <div style={flat}><BackHead text="大家看到的樣子" onBack={() => setPeek(false)} />{top}{strip(() => "")}{pubbed(me && me.playerId)}</div>;
-  if (helper) {
-    const mine = picks[me.id];
-    return (
-      <div style={flat}>
-        {top}{strip((d) => (comesOn(practice, me.id, d) === false ? "不會來" : ""))}
-        <HelperAsk date={dayText(date)} id={me.id} comes={comesOn(practice, me.id, date)} pick={mine ? mine.do : ""} pub={full} ready={!!sentPub}
-          onComes={(yes) => onLeave(me.id, date, !yes)} onDo={(k) => choosePick(me.id, k === "record" ? chooseRecord(full) : { do: k })} onManage={onManage} onRecord={(r) => startRecord(r.team === undefined ? null : r.team, r.what, r)} />
-        {pubbed(null)}
-      </div>
-    );
-  }
   if (member) {
     const away = me.playerId && leaveOf(practice, me.playerId, date);
     return (

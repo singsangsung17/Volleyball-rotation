@@ -17,36 +17,36 @@ describe("場邊的人自己選", () => {
     expect(openSlots(p)).toMatchObject({ lack: 2, have: 0 });
     const picks = {};
     ["x", "y", "z"].forEach((id, i) => { picks[id] = { ...chooseRecord(p), at: i }; p = withPicks(two, picks); });
-    expect(who(p)).toEqual(["x 第 1 隊，每一球都記", "y 第 2 隊，每一球都記", "z 第 1 隊，只記接發"]);
+    expect(who(p)).toEqual(["x 第 1 隊記分", "y 第 2 隊記分", "z 第 1 隊記接發"]);
     expect(openSlots(p).lack).toBe(0);
   });
   it("只有一隊：第二個人記接發", () => {
     const p = withPicks(one, { x: rec(0, 1), y: rec(1, 2) });
-    expect(who(p)).toEqual(["x 第 1 隊，每一球都記", "y 只記接發"]);
+    expect(who(p)).toEqual(["x 記分", "y 記接發"]);
     expect(openSlots(p).lack).toBe(0);
     expect(openSlots(withPicks(one, { y: rec(1, 2) }))).toMatchObject({ lack: 1, missing: [{ what: "all" }] });
   });
   it("兩個人同時按到同一份，先按的留著，後按的換下一份", () => {
-    expect(who(withPicks(two, { y: rec(0, 2), x: rec(0, 1) }))).toEqual(["x 第 1 隊，每一球都記", "y 第 2 隊，每一球都記"]);
+    expect(who(withPicks(two, { y: rec(0, 2), x: rec(0, 1) }))).toEqual(["x 第 1 隊記分", "y 第 2 隊記分"]);
   });
   it("有人不記了，其他人記的不會跟著換", () => {
     const p = withPicks(two, { x: { do: "ball", at: 9 }, y: rec(1, 2), z: rec(2, 3) });
-    expect(who(p)).toEqual(["y 第 2 隊，每一球都記", "z 第 1 隊，只記接發"]);
+    expect(who(p)).toEqual(["y 第 2 隊記分", "z 第 1 隊記接發"]);
     expect(openSlots(p)).toMatchObject({ lack: 1, missing: [{ side: 0, what: "all" }] });
   });
   it("管理層先排好的算人數，自己選的會蓋過去", () => {
     const pub = { ...two, record: [{ id: "x", note: "", team: 1, what: "all" }, { id: "y", note: "" }] };
     expect(openSlots(withPicks(pub, {}))).toMatchObject({ lack: 1, missing: [{ side: 0 }] });
-    expect(who(withPicks(pub, { y: rec(0, 1) }))).toEqual(["x 第 2 隊，每一球都記", "y 第 1 隊，每一球都記"]);
+    expect(who(withPicks(pub, { y: rec(0, 1) }))).toEqual(["x 第 2 隊記分", "y 第 1 隊記分"]);
     expect(recordersOf(withPicks(pub, { x: { do: "ball", at: 1 } }))).toEqual([]);
     expect(recordersOf(withPicks(pub, { x: { do: "job", at: 1 } })).length).toBe(1);
   });
   it("三隊：在隊上的人也能選記錄；兩隊時已經上場的不算", () => {
-    expect(who(withPicks(three, { a: rec(0, 1), x: rec(1, 2) }))).toEqual(["a 先選的那一隊，每一球都記", "x 另一隊，每一球都記"]);
+    expect(who(withPicks(three, { a: rec(0, 1), x: rec(1, 2) }))).toEqual(["a 先選的那一隊記分", "x 另一隊記分"]);
     expect(recordersOf(withPicks(two, { a: rec(0, 1) }))).toEqual([]);
   });
   it("球經有選記錄才算", () => {
-    expect(who(withPicks(two, { mb1: rec(0, 1, { name: "小青" }) }))).toEqual(["mb1 第 1 隊，每一球都記"]);
+    expect(who(withPicks(two, { mb1: rec(0, 1, { name: "小青" }) }))).toEqual(["mb1 第 1 隊記分"]);
     expect(recordersOf(withPicks(two, { mb1: { do: "rest", name: "小青", at: 1 } }))).toEqual([]);
   });
   it("選了記錄又請假，位置空出來；其他選擇不動", () => {
