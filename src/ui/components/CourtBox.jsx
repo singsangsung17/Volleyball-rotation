@@ -62,13 +62,17 @@ export function ModeSelect({ mode, onMode, disabled }) {
 }
 
 export function CourtTools({ lineup, onTurn, onSwap, onSheet, onMore, news = "", onNews }) {
-  const tool = { ...plainBtn, width: "100%", maxWidth: 160, minHeight: 46, padding: "4px 2px", fontSize: 15 };
+  const tool = { ...plainBtn, minHeight: 46, padding: "4px 2px", fontSize: 15 };
+  const row = (n) => ({ display: "grid", gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, gap: 6 });
+  const pairs = samePairs(lineup);
   return (
     <>
-      <div role="group" aria-label="換位置" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(84px, 1fr))", gap: 6, marginTop: 10 }}>
-        <button onClick={() => onTurn(-1)} style={tool}>逆轉一格</button>
-        <button onClick={() => onTurn(1)} style={tool}>輪轉一格</button>
-        {samePairs(lineup).map(({ role, ids }) => <button key={role} onClick={() => onSwap(...ids)} style={tool}>{role}互換</button>)}
+      <div role="group" aria-label="換位置" style={{ display: "grid", gap: 6, marginTop: 10 }}>
+        <div style={row(2)}>
+          <button onClick={() => onTurn(-1)} style={tool}>逆轉一格</button>
+          <button onClick={() => onTurn(1)} style={tool}>輪轉一格</button>
+        </div>
+        {pairs.length > 0 && <div style={row(pairs.length)}>{pairs.map(({ role, ids }) => <button key={role} onClick={() => onSwap(...ids)} style={tool}>{role}互換</button>)}</div>}
       </div>
       <div className="flex flex-wrap" style={{ columnGap: 22 }}>
         <button onClick={onSheet} style={{ ...link, minHeight: 44 }}>看六輪全圖</button>
