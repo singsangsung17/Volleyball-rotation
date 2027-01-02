@@ -9,10 +9,10 @@ const seatsOf = ({ lineup }) => [...lineup.court.map((id, z) => [id, roleOfSeat(
   .filter(([id, pos]) => id && POSITION_KEYS.includes(pos));
 const namesOf = (list) => `${list.slice(0, SHOWN).map((e) => e.name).join("、")}${list.length > SHOWN ? `等 ${list.length} 個人` : ""}`;
 
-export const reasonOf = (team, rest, roster, values) => {
+export const reasonOf = (team, rest, roster, values, must = []) => {
   const seats = seatsOf(team);
   if (!seats.some(([id]) => values.seen(id))) return null;
-  const edges = seats.filter(([id]) => values.seen(id)).flatMap(([id, pos]) => {
+  const edges = seats.filter(([id]) => values.seen(id) && !must.includes(id)).flatMap(([id, pos]) => {
     const e = roster.find((x) => x.id === id);
     const rivals = e ? rest.filter((x) => values.seen(x.id) && sureOf(x, pos) && sureOf(x, pos) === sureOf(e, pos)) : [];
     if (!rivals.length) return [];

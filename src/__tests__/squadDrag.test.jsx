@@ -25,7 +25,7 @@ const drag = (from, to, { type = "mouse", wait = 0 } = {}) => {
   pointer("pointerup", el, 90, 300, type);
   fireEvent.click(el);
 };
-beforeEach(() => { vi.useFakeTimers(); now = null; render(<Box />); fireEvent.click(at("發給大家")); fireEvent.click(at("不寫，直接發給大家")); });
+beforeEach(() => { vi.useFakeTimers(); now = null; render(<Box />); fireEvent.click(at("都讓系統排")); fireEvent.click(at("發給大家")); fireEvent.click(at("不寫，直接發給大家")); });
 afterEach(() => { cleanup(); vi.useRealTimers(); delete document.elementFromPoint; });
 
 describe("分隊：拖人交換位置", () => {
