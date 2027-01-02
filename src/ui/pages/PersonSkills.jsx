@@ -2,11 +2,10 @@ import { C } from "../../foundation/constants.js";
 import { ABILITIES, abilityOf } from "../../domain/team/ability.js";
 import { FEW, RATED, rankItem, STRONG_PR, WEAK_PR } from "../../domain/match/rating.js";
 import { serveOf, receiveOf, spikeOf, spikeRateOf, settingOf, steadyRank } from "../../domain/match/skill.js";
-import { btn, title, hint, pick } from "../theme.js";
+import { btn, title, hint } from "../theme.js";
 import { Level } from "../components/Level.jsx";
 
-const ORDER = ["srv", "rcv", "dig", "atk", "set", "iq", "std"];
-const STEPS = [[null, "還沒設定"], [1, "一步"], [2, "兩步"], [3, "三步"]];
+const ORDER = ["srv", "rcv", "atk", "set", "iq", "std"];
 const pctText = (r) => (r.pct === null ? "—" : `${r.pct}%`);
 const countText = (r) => (r.total ? `${r.part}／${r.total}` : "還沒有資料");
 
@@ -41,7 +40,7 @@ function Lines({ label, list, nameOf, tail }) {
   );
 }
 
-export function PersonSkills({ e, roster, sets, levelOf, alone = false, onPatch, onItem }) {
+export function PersonSkills({ e, roster, sets, levelOf, alone = false, onItem }) {
   const nameOf = (id) => (roster.find((x) => x.id === id) || {}).name || "已刪除的球員";
   const few = (k) => !!RATED[k] && rankItem(k, roster, sets).length < FEW;
   const level = (k) => (alone || few(k) ? null : !onItem ? <Level v={levelOf(e.id, k)} /> : (
@@ -58,14 +57,6 @@ export function PersonSkills({ e, roster, sets, levelOf, alone = false, onPatch,
   const body = {
     srv: <Rates list={[["成功率", serve.ok], ["得分率", serve.point], ["有效發球", serve.good]]} />,
     rcv: <Rates list={[["到位率", receive.good], ["失誤率", receive.miss]]} />,
-    dig: (
-      <div className="flex items-center gap-1 flex-wrap" role="group" aria-label="防守範圍">
-        <span style={{ fontSize: 14, marginRight: 4 }}>防守範圍</span>
-        {STEPS.map(([v, l]) => (
-          <button key={l} aria-pressed={(e.steps || null) === v} disabled={!onPatch} onClick={() => onPatch(e.id, { steps: v })} style={pick((e.steps || null) === v)}>{l}</button>
-        ))}
-      </div>
-    ),
     atk: <Rates list={[["得分率", spike.point], ["失誤率", spike.miss], ["打下率", rate]]} />,
     set: (
       <>
@@ -90,7 +81,7 @@ export function PersonSkills({ e, roster, sets, levelOf, alone = false, onPatch,
       </ol>
     ),
   };
-  const has = { srv: serve.ok.total, rcv: receive.miss.total, atk: spike.point.total || rate.total, set: setting.team.total || setting.setters.length, std: steady.length, dig: e.steps };
+  const has = { srv: serve.ok.total, rcv: receive.miss.total, atk: spike.point.total || rate.total, set: setting.team.total || setting.setters.length, std: steady.length };
   const shown = ORDER.filter((k) => has[k]);
   const empty = ORDER.filter((k) => !has[k]);
   const why = (k) => {
@@ -123,7 +114,7 @@ export function PersonSkills({ e, roster, sets, levelOf, alone = false, onPatch,
           {empty.map((k) => (
             <section key={k} aria-label={abilityOf(k).name} style={{ marginTop: 12 }}>
               <div style={{ ...title, fontSize: 15, marginBottom: 6 }}>{abilityOf(k).name}</div>
-              {k === "dig" || k === "iq" ? body[k] : <div style={hint}>記了比賽就會算出來。</div>}
+              {k === "iq" ? body[k] : <div style={hint}>記了比賽就會算出來。</div>}
             </section>
           ))}
         </details>

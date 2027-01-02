@@ -24,7 +24,7 @@ describe("頁數整理", () => {
   it("管理層五頁，陣容在球員和比賽中間", () => {
     expect(nav()).toEqual(["練習", "球員", "陣容", "比賽", "分析"]);
     press("陣容");
-    ["輪轉一格", "舉球互換", "看六輪全圖", "其他設定"].forEach((n) => expect(has(n)).toBe(true));
+    ["逆轉一格", "輪轉一格", "舉球互換", "看六輪全圖", "其他設定"].forEach((n) => expect(has(n)).toBe(true));
     press("看六輪全圖");
     expect(screen.getByText(/幾個人接/)).toBeTruthy();
     expect(screen.getByText("顯示：")).toBeTruthy();

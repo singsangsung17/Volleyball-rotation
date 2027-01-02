@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { AnalysisPage } from "../ui/pages/AnalysisPage.jsx";
-import { drillFirst, lostOf, recentOf, worthOf } from "../domain/match/worth.js";
+import { drillFirst, giftsOf, lostOf, recentOf, worthOf } from "../domain/match/worth.js";
 import { firstUp } from "../domain/practice/first.js";
 import { adviceOf } from "../domain/practice/rank.js";
 import { valuesOf } from "../domain/match/value.js";
@@ -29,6 +29,13 @@ describe("從比賽看", () => {
     expect(rows.reduce((n, r) => n + r.per, 0)).toBe(all);
     expect(lostOf([])).toMatchObject({ all: 0, ours: 0 });
     expect(lostOf([set("g1", [ra(true, false, "serveMiss"), ra(false, false, "recvMiss")], { input: "draw" })]).rows.map((r) => [r.key, r.per])).toEqual([["usGift", 1], ["themKill", 1]]);
+  });
+  it("我們能改的細項：舊紀錄分得出發球失誤，記了原因就分得更細，人只列前三個", () => {
+    expect(giftsOf([set("g2", balls)])).toEqual({ rows: [{ label: "發球失誤", per: 8 }, { label: "其他", per: 12 }], people: ["x2", "s1"] });
+    const how = (n, k, who) => times(n, ra(false, false, "usGift", "good", { how: k, who }));
+    const more = giftsOf([set("g2", [...how(4, "atk", "x1"), ...how(3, "set", "s1"), ...how(2, "call", "__team"), ...how(1, "blk", "m1"), ...how(1, "none", "x2"), ...how(1, "atk", "gone")])], (id) => id !== "gone");
+    expect(more.rows).toEqual([{ label: "攻擊失誤", per: 5 }, { label: "舉球失誤", per: 3 }, { label: "沒喊到", per: 2 }, { label: "其他", per: 2 }]);
+    expect(more.people).toEqual(["x1", "s1", "m1"]);
   });
   it("先練少四分之一失誤以後，每局多最多分的那一項", () => {
     const worth = worthOf(recentOf(sets.slice(1), games).sets, odds);
@@ -58,6 +65,11 @@ describe("從比賽看", () => {
     const page = (drills) => <AnalysisPage roster={roster} sets={all} all={all} games={games} mode="砲中(雙)" values={valuesOf(roster, all)} next={{ date: "2027-01-05", drills }} onDrill={onDrill} onSee={() => {}} />;
     const { rerender } = render(page([]));
     expect(screen.getByText("每局丟 64 分，20 分是我們能改的")).toBeTruthy();
+    expect(screen.queryByText("最多的是")).toBe(null);
+    press("我們能改的細項");
+    expect(screen.getByRole("group", { name: "我們能改的細項" }).textContent).toBe("發球失誤8.0 分其他12.0 分最多的是x2、s1");
+    press("我們能改的細項");
+    expect(screen.queryByText("最多的是")).toBe(null);
     expect(screen.queryByRole("group", { name: "全隊比賽趨勢" })).toBe(null);
     press("看最近的變化和每一輪");
     expect(screen.getByRole("group", { name: "全隊比賽趨勢" })).toBeTruthy();

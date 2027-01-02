@@ -33,7 +33,7 @@ import { setId, isHeld, isLooker, putTeams, putSets, putGames, wearLineup, squad
 import { levelsOf } from "./domain/match/rating.js";
 import { servingOf } from "./domain/practice/serving.js";
 import { newGame, videoFor, countedSets } from "./domain/match/game.js";
-import { QUICK, TEAM, firstChoices, changeRally, starRally, keepStars, dropRally, addRally, flipServe, stepBack, reopenSet, recordQuick, nameLast, markFirst, waitingFor, needsName, rankPlayers, turnText } from "./domain/match/quick.js";
+import { QUICK, TEAM, firstChoices, changeRally, starRally, keepStars, dropRally, addRally, flipServe, stepBack, reopenSet, recordQuick, nameLast, howLast, HOW, markFirst, waitingFor, needsName, rankPlayers, turnText } from "./domain/match/quick.js";
 import { clashFixes, lendPairs, pairOf, splitAt } from "./domain/match/pairs.js";
 import { openRound, startOf } from "./domain/match/rounds.js";
 import { joinParts, isPart, endBall, noteBall, noteLabel, stepBackPart, savePart, partDone, patchBalls, openPart, PARTS } from "./domain/match/parts.js";
@@ -614,8 +614,16 @@ export default function RotationBoard() {
   };
   const quickWho = (who) => {
     remember("點名字");
-    setMatch(nameLast(match, who));
-    tell(match, `✓ 記到了：${personName(who)}`);
+    const next = nameLast(match, who);
+    setMatch(next);
+    tell(match, `✓ 記到了：${personName(who)}${waitingFor(next.rallies[next.rallies.length - 1]) ? "" : `。${turnText(match, serverName(match))}`}`);
+  };
+  const quickHow = (how) => {
+    remember("怎麼失誤的");
+    const next = howLast(match, how);
+    const last = next.rallies[next.rallies.length - 1];
+    setMatch(next);
+    tell(match, how === "serve" ? `✓ ${last.who ? personName(last.who) : ""}發球失誤。${turnText(match, serverName(match))}` : how === "none" ? "✓ 原因不確定" : `✓ 記到了：${HOW[how]}`);
   };
   const quickFirst = (first, by) => {
     remember("第一球");
@@ -1601,7 +1609,7 @@ export default function RotationBoard() {
               {mReady && !showSub && !showFix && match.input === "quick" && match.page !== "done" && (
                 <QuickRecord match={match} lineupAt={(i) => entriesAt(match, i, byId)} liberoId={mLiberoId} roster={roster} server={server}
                   skipped={skipped} onSkip={quickSkip} onSub={() => setSubbing(true)} said={said} undoLabel={undoLabel} onFix={() => setFixing(true)}
-                  onResult={quickResult} onWho={quickWho} onFirst={quickFirst} onUndo={undo} onStar={star} />
+                  onResult={quickResult} onHow={quickHow} onWho={quickWho} onFirst={quickFirst} onUndo={undo} onStar={star} />
               )}
 
               {mReady && isPart(match) && !showSub && !showFix && (

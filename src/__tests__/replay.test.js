@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { applyAction, replay } from "../domain/match/match.js";
-import { recordQuick, nameLast, markFirst, changeRally, dropRally, addRally, flipServe, stepBack, summaryOf, reopenSet, QUICK, TEAM } from "../domain/match/quick.js";
+import { recordQuick, nameLast, howLast, markFirst, waitingFor, firstChoices, changeRally, dropRally, addRally, flipServe, stepBack, summaryOf, reopenSet, QUICK, TEAM } from "../domain/match/quick.js";
 
 const COURT = ["a", "b", "c", "d", "e", "f"];
 const serverAt = (rot) => COURT[rot % 6];
@@ -56,6 +56,40 @@ describe("改記錯的球", () => {
     for (let s = stepBack(m, serverAt); s; s = stepBack(m, serverAt)) { labels.push(s.label); m = s.run(); }
     expect(labels).toEqual(["第一球", "點名字", "我們能改", "撿到"]);
     expect(facts(m)).toEqual(facts(begin("quick", false)));
+  });
+
+  const last = (m) => m.rallies[m.rallies.length - 1];
+  it("我們能改先問原因：發球點一下就記完，接發點完人就記完，其他照舊問第一球", () => {
+    const miss = quick(true, ["usGift"]);
+    expect(waitingFor(last(miss))).toBe("how");
+    const served = howLast(miss, "serve");
+    expect([waitingFor(last(served)), last(served).who, last(served).first]).toEqual([null, "a", "miss"]);
+    expect(stepBack(served, serverAt).label).toBe("發球失誤");
+    expect(waitingFor(last(stepBack(served, serverAt).run()))).toBe("how");
+
+    const got = howLast(quick(false, ["usGift"]), "recv");
+    expect(waitingFor(last(got))).toBe("who");
+    const named = nameLast(got, "c");
+    expect([waitingFor(last(named)), last(named).first, last(named).firstBy]).toEqual([null, "miss", "c"]);
+    expect("firstBy" in last(nameLast(got, TEAM))).toBe(false);
+    expect(waitingFor(last(stepBack(named, serverAt).run()))).toBe("who");
+
+    const hit = nameLast(howLast(quick(false, ["usGift"]), "atk"), "b");
+    expect([waitingFor(last(hit)), firstChoices(last(hit)).map(([k]) => k)]).toEqual(["first", ["good", "plain"]]);
+    const labels = [];
+    for (let m = hit, s = stepBack(m, serverAt); s; s = stepBack(m, serverAt)) { labels.push(s.label); m = s.run(); }
+    expect(labels).toEqual(["點名字", "怎麼失誤的", "我們能改"]);
+  });
+
+  it("事後改原因，是誰和第一球跟著對；改成別的結果或換人發球，不會留下不合的原因", () => {
+    const m = howLast(quick(true, ["usGift"]), "serve");
+    const hit = last(changeRally(m, 0, { how: "atk" }, serverAt));
+    expect([hit.how, hit.who, hit.first]).toEqual(["atk", "a", "none"]);
+    expect(last(changeRally(changeRally(m, 0, { how: "atk" }, serverAt), 0, { how: "serve" }, serverAt))).toMatchObject({ how: "serve", who: "a", first: "miss" });
+    expect("how" in last(changeRally(m, 0, { end: "themKill" }, serverAt))).toBe(false);
+    expect(last(flipServe(m, serverAt))).toMatchObject({ how: "none", first: "none" });
+    const got = nameLast(howLast(quick(false, ["usGift"]), "recv"), "c");
+    expect(last(changeRally(got, 0, { who: "d" }, serverAt))).toMatchObject({ who: "d", first: "miss", firstBy: "d" });
   });
 
   it("全隊的失誤算進我們能改，不算在任何人身上", () => {

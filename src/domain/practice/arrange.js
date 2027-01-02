@@ -390,7 +390,7 @@ export const placeAt = (teams, id, i, z) => teams.map((t, j) => reseat(t,
   j === i && z === "libero" ? id : t.lineup.liberoId === id ? null : t.lineup.liberoId));
 
 const patchAt = (teams, i, fn) => teams.map((t, j) => (j === i ? fn(t) : t));
-export const turnSquad = (teams, i) => patchAt(teams, i, (t) => ({ ...t, lineup: rotateTeam(t.lineup, 1) }));
+export const turnSquad = (teams, i, step = 1) => patchAt(teams, i, (t) => ({ ...t, lineup: rotateTeam(t.lineup, step) }));
 const shapeOf = ({ mode, court, liberoId, slotRot }) => ({ mode, court: mode === MODE_TURN ? rotateBack({ court, slotRot: slotRot || 0 }) : court, liberoId: liberoId || null });
 const originOf = (t) => {
   const { from } = t;

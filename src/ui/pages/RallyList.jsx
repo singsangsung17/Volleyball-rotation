@@ -1,7 +1,7 @@
 import { Fragment, useState } from "react";
 import { C } from "../../foundation/constants.js";
 import { END_LABEL } from "../../domain/match/match.js";
-import { QUICK, QUICK_WIN, QUICK_LOSE, TEAM, groupOf, whoOf, firstChoices, needsName } from "../../domain/match/quick.js";
+import { QUICK, QUICK_WIN, QUICK_LOSE, TEAM, groupOf, whoOf, HOW, firstChoices, howChoices, fixedFirst, needsName } from "../../domain/match/quick.js";
 import { subRows } from "../../domain/match/court.js";
 import { btn, field, hint, pick, title } from "../theme.js";
 
@@ -35,7 +35,7 @@ export function RallyList({ match, roster, busy, onChange, onDrop, onAdd, onServ
     <div style={{ display: "grid", gap: 6, gridTemplateColumns: "1fr 1fr" }}>
       {[QUICK_WIN, QUICK_LOSE].map((ks, n) => (
         <div key={n} style={{ display: "grid", gap: 6 }}>
-          {ks.map((k) => <button key={k} onClick={() => run(k)} aria-pressed={value === k} style={{ ...pick(value === k), color: value === k ? C.paper : QUICK[k].won ? C.green : C.red, fontWeight: 700 }}>{QUICK[k].label}</button>)}
+          {ks.map((k) => <button key={k} onClick={() => run(k)} aria-pressed={value === k} style={{ ...pick(value === k), ...(value === k ? {} : { color: QUICK[k].won ? C.green : C.red }), fontWeight: 700 }}>{QUICK[k].label}</button>)}
         </div>
       ))}
     </div>
@@ -62,7 +62,7 @@ export function RallyList({ match, roster, busy, onChange, onDrop, onAdd, onServ
                 style={{ ...btn, flex: 1, minWidth: 0, border: "none", textAlign: "left", minHeight: 44, opacity: busy ? 0.5 : 1 }}>
                 <span style={{ color: C.muted, minWidth: 48 }}>第 {i + 1} 球</span>
                 <b style={{ minWidth: 48 }}>{a}：{b}</b>
-                <span style={{ flex: 1, fontWeight: 700, color: ra.won ? C.green : C.red }}>{quick ? QUICK[k].label : END_LABEL[ra.end]}{who ? `・${nameOf(who)}` : needsName(ra) ? "・是誰？" : ""}</span>
+                <span style={{ flex: 1, wordBreak: "keep-all", fontWeight: 700, color: ra.won ? C.green : C.red }}>{quick ? QUICK[k].label : END_LABEL[ra.end]}{HOW[ra.how] ? `・${HOW[ra.how]}` : ""}{who ? `・${nameOf(who)}` : needsName(ra) ? "・是誰？" : ""}</span>
                 <span style={{ color: C.muted }}>{on ? "收起" : "改"}</span>
               </button>
             </div>
@@ -71,7 +71,17 @@ export function RallyList({ match, roster, busy, onChange, onDrop, onAdd, onServ
                 <div style={{ fontSize: 14, fontWeight: 700 }}>這一球是</div>
                 {kinds(ra.end, (kind) => { if (kind !== ra.end) onChange(i, { end: kind }); })}
                 {!quick && ra.marks.length > 0 && <div style={hint}>改了結果，這一球畫的記號會拿掉。</div>}
-                {QUICK[ra.end] && QUICK[ra.end].ask && (
+                {quick && ra.end === "usGift" && (
+                  <div role="group" aria-label={`第 ${i + 1} 球怎麼失誤的`}>
+                    <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 4 }}>怎麼失誤的？</div>
+                    <div className="flex gap-1 flex-wrap">
+                      {[...howChoices(ra), ["none", "不確定"]].map(([h, l]) => (
+                        <button key={h} onClick={() => onChange(i, { how: h })} aria-pressed={(ra.how || "none") === h} style={pick((ra.how || "none") === h)}>{l}</button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {QUICK[ra.end] && QUICK[ra.end].ask && ra.how !== "serve" && (
                   <label style={{ fontSize: 14, fontWeight: 700 }}>{QUICK[ra.end].ask}
                     <select aria-label={`第 ${i + 1} 球是誰`} value={ra.who || ""} onChange={(ev) => onChange(i, { who: ev.target.value || null })} style={{ ...field, marginTop: 4 }}>
                       <option value="">不確定</option>
@@ -81,7 +91,7 @@ export function RallyList({ match, roster, busy, onChange, onDrop, onAdd, onServ
                     </select>
                   </label>
                 )}
-                {quick && (
+                {quick && !fixedFirst(ra) && (
                   <div>
                     <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 4 }}>{ra.serving ? "我們的發球，對方一傳呢？" : "誰接發？接得怎麼樣？"}</div>
                     <div className="flex gap-1 flex-wrap">
