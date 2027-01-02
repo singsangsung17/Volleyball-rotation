@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { newTeam, PRESETS, rotateTeam, roundsAhead } from "../domain/team/team.js";
-import { formation, liberoClash, onCourt, SCENES } from "../domain/rotation/rotation.js";
+import { formation, liberoClash, onCourt, SCENES, showsReach, takesBall } from "../domain/rotation/rotation.js";
 import { DEFAULT_ANCHORS } from "../domain/team/anchors.js";
 
 const ids = ["a", "b", "c", "d", "e", "f"];
@@ -49,5 +49,23 @@ describe("自由球員一次只換一個人", () => {
       }
       expect(onCourt(L, r, false).filter((x) => x.lib).length).toBeLessThanOrEqual(1);
     }
+  });
+});
+
+describe("接發的防守範圍只畫接球的人", () => {
+  const count = (mode, recv) => [0, 1, 2, 3, 4, 5].map((r) => {
+    const fm = formation(PRESETS[mode].map((role, i) => ({ id: `p${i}`, name: `${i}`, role })), r, "recv", DEFAULT_ANCHORS, recv, {}, "def", undefined, null, mode);
+    return fm.spots.filter(takesBall).length;
+  });
+  it("4-2 五人接發畫五個，三人和四人接發都畫四個", () => {
+    expect(count("砲中(雙)", "R5")).toEqual([5, 5, 5, 5, 5, 5]);
+    expect(count("砲中(雙)", "R4")).toEqual([4, 4, 4, 4, 4, 4]);
+    expect(count("砲中(雙)", "R3")).toEqual([4, 4, 4, 4, 4, 4]);
+  });
+  it("單舉三人接發，舉球在前排畫四個，在後排畫三個", () => {
+    expect(count("單舉", "R3").sort()).toEqual([3, 3, 3, 4, 4, 4]);
+  });
+  it("發球的圖不畫", () => {
+    expect(["serve", "recv", "d1", "d2", "d3"].filter(showsReach)).toEqual(["recv", "d1", "d2", "d3"]);
   });
 });

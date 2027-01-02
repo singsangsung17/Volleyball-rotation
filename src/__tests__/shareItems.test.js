@@ -7,7 +7,7 @@ import { newTeam, newPlayer } from "../domain/team/team.js";
 
 const team = () => ({
   ...newTeam("測試隊"), id: "t1", court: ["p1", "p2", null, null, null, null], liberoId: "p2",
-  roster: [newPlayer({ id: "p1", name: "甲", role: "舉球", number: 7, height: 170, note: "加油", steps: 2 }), newPlayer({ id: "p2", name: "乙", libero: true, back: "L" })],
+  roster: [newPlayer({ id: "p1", name: "甲", role: "舉球", number: 7, height: 170, note: "加油", steps: 2, fastSteps: 0 }), newPlayer({ id: "p2", name: "乙", libero: true, back: "L" })],
 });
 const set = (at, by = "g1") => ({ gameId: by, setNo: 1, startedAt: at, teamId: "t1", us: 25, them: 20, rallies: [{ won: true }], names: { p1: "甲" } });
 const state = () => ({ teams: [team()], activeId: "t1", match: null, sets: [set(1)], games: [{ id: "g1", teamId: "t1", name: "系際盃", date: "2026-12-29" }] });
@@ -28,8 +28,8 @@ describe("分享的資料：拆開和合回去", () => {
   it("身體數值、志願、一句話只放在個人那一份", () => {
     const items = toItems(state(), "t1", captain);
     const open = JSON.stringify(Object.entries(items).filter(([k]) => splitKey(k).kind !== "body"));
-    ["height", "note", "加油", "steps", "wish1", "reach"].forEach((w) => expect(open).not.toContain(w));
-    expect(items["body:p1"]).toMatchObject({ height: 170, note: "加油", steps: 2 });
+    ["height", "note", "加油", "steps", "fastSteps", "wish1", "reach"].forEach((w) => expect(open).not.toContain(w));
+    expect(items["body:p1"]).toMatchObject({ height: 170, note: "加油", steps: 2, fastSteps: 0 });
   });
 
   it("隊員不會送出名單和身體數值", () => {
