@@ -25,6 +25,9 @@ export const NET_TOUCH = 0.09;
 // 這是容許的手誤：畫到 y 還差一點點也認。覺得太鬆或太緊就改這個數字
 export const NET_TOUCH_INK = 0.02;
 export const FRONT_SLOTS = ["FL", "FC", "FR"];
+const ATTACK_LINE = 1 / 3;
+export const showsReach = (scene) => scene === "recv" || !!DEF_MAP[scene];
+export const takesBall = (s) => (s.recv ? s.recv === "pass" && s.xy[1] > ATTACK_LINE : s.xy[1] > NET_TOUCH);
 
 // 後排三格分配，三層優先序：
 // ① 個人指定的格子 → ② 依基本輪轉順序遞補
@@ -232,7 +235,7 @@ export function formation(lineup, r, sceneId, A, recvMode, pri, backMode, weServ
     if (!set) return { ok: false, reason: `沒有「舉球在${sp}號位」的定點` };
     return {
       ok: true,
-      spots: [1, 2, 3, 4, 5, 6].map((p) => ({ pos: p, e: occ[p], xy: set[p], lib: liberoIn(occ[p], p, false) })),
+      spots: [1, 2, 3, 4, 5, 6].map((p) => ({ pos: p, e: occ[p], xy: set[p], lib: liberoIn(occ[p], p, false), recv: p === sp ? "set" : "pass" })),
     };
   }
 

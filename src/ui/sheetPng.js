@@ -1,5 +1,5 @@
 import { moveNotes } from "../domain/rotation/moves.js";
-import { NET_TOUCH } from "../domain/rotation/rotation.js";
+import { takesBall } from "../domain/rotation/rotation.js";
 import { BALL_X, C, FONT, ROLE_ABBR } from "../foundation/constants.js";
 import { HEAD, markArrows } from "./marks.js";
 import { nameOfSpot, placeNames } from "./spots.js";
@@ -57,7 +57,7 @@ export const drawCourt = (ctx, x, y, width, { spots, base = spots, ball = null, 
     ctx.clip();
     ctx.globalAlpha = 0.2;
     ctx.fillStyle = SOFT_EDGE;
-    spots.filter((s) => s.xy[1] > NET_TOUCH && reach(s)).forEach((s) => {
+    spots.filter((s) => takesBall(s) && reach(s)).forEach((s) => {
       ctx.beginPath();
       ctx.arc(s.xy[0] * 100, s.xy[1] * 100, reach(s), 0, Math.PI * 2);
       ctx.fill();

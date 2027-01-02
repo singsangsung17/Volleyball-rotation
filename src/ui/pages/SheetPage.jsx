@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { C, FONT, recvChoices, recvLabel } from "../../foundation/constants.js";
 import { DEF_MAP } from "../../domain/team/anchors.js";
-import { checkLegal } from "../../domain/rotation/rotation.js";
+import { checkLegal, showsReach } from "../../domain/rotation/rotation.js";
 import { NameCourt } from "../components/NameCourt.jsx";
 import { ACCENT, btn, card, choose, field, link, note, pick, plainBtn } from "../theme.js";
 
@@ -57,7 +57,7 @@ export function SheetPage({ mode, form, base = form, changed, moved = changed, s
     const fm = form(r, k);
     if (!fm.ok) return <div style={{ aspectRatio: "1", border: `1px dashed ${C.edge}`, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", fontSize: 14, color: C.muted, padding: 8 }}>{fm.reason}</div>;
     const old = base(r, k);
-    return <NameCourt spots={fm.spots} base={old.ok ? old.spots : fm.spots} byRole={show === "role"} ball={DEF_MAP[k]} reachOf={DEF_MAP[k] ? reachOf : null} red={k === "recv" && checkLegal(fm.spots).length > 0} {...more} />;
+    return <NameCourt spots={fm.spots} base={old.ok ? old.spots : fm.spots} byRole={show === "role"} ball={DEF_MAP[k]} reachOf={showsReach(k) ? reachOf : null} red={k === "recv" && checkLegal(fm.spots).length > 0} {...more} />;
   };
   return (
     <div style={{ ...card, fontFamily: FONT }}>
@@ -81,7 +81,7 @@ export function SheetPage({ mode, form, base = form, changed, moved = changed, s
           </button>
         ))}
       </div>
-      <div style={{ ...note, marginTop: 12 }}>{ROUNDS.some((r) => moved(r, scene)) && "黃底是移動過的人，箭頭從原本的位置出發。"}藍字是自由球員。點一張可以放大{lookOnly ? "" : "，也可以改站位"}。{tab === "def" && "藍色箭頭是對方打過來的地方，淺藍色是防守範圍，在「球員」點名字就能設定。這是我們發球之後的防守，發球的人留在場上，自由球員不會替這個人。"}</div>
+      <div style={{ ...note, marginTop: 12 }}>{ROUNDS.some((r) => moved(r, scene)) && "黃底是移動過的人，箭頭從原本的位置出發。"}藍字是自由球員。點一張可以放大{lookOnly ? "" : "，也可以改站位"}。{tab === "recv" && "淺藍色是接球的人的防守範圍，在「球員」點名字就能設定。這一輪的舉球和站在三米線前面的人不畫。"}{tab === "def" && "藍色箭頭是對方打過來的地方，淺藍色是防守範圍，在「球員」點名字就能設定。這是我們發球之後的防守，發球的人留在場上，自由球員不會替這個人。"}</div>
       <div className="no-print" style={{ borderTop: `1px solid ${C.edge}`, marginTop: 14, paddingTop: 12 }}>
         {!lookOnly && tab === "recv" && (
           <label className="flex items-center" style={{ gap: 10, fontSize: 16, marginBottom: 10 }}>幾個人接發球

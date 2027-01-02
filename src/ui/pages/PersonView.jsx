@@ -22,7 +22,7 @@ function Steps({ e, onPatch }) {
   return (
     <div role="group" aria-label="防守範圍" style={{ marginTop: 18 }}>
       <b style={{ fontSize: 17 }}>防守範圍</b>
-      <div style={{ ...hint, marginTop: 2 }}>能接到幾步內的球，防守的圖會照著畫。</div>
+      <div style={{ ...hint, marginTop: 2 }}>能接到幾步內的球，接發和防守的圖會照著畫。</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6, marginTop: 8 }}>
         {STEPS.map(([v, l]) => (
           <button key={l} aria-pressed={now === v} disabled={!onPatch} onClick={() => onPatch(e.id, { steps: v })} style={{ ...choose(now === v), minHeight: 44, padding: "4px 2px", fontSize: 15 }}>{l}</button>

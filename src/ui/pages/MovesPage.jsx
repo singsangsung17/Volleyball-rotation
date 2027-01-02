@@ -1,5 +1,6 @@
 import { C, MODE_LABEL, recvLabel, ROLE_ABBR } from "../../foundation/constants.js";
 import { DEF_MAP } from "../../domain/team/anchors.js";
+import { showsReach } from "../../domain/rotation/rotation.js";
 import { seenId, shotsOf } from "../../domain/team/moved.js";
 import { moveNotes, movesOf } from "../../domain/rotation/moves.js";
 import { dayText } from "../../domain/practice/practice.js";
@@ -67,7 +68,7 @@ export function MovesPage({ news, sets, mode, form, reachOf, whyOf, nameBy, onPu
       <div style={{ ...note, marginBottom: 10 }}>{empty ? "沒有還沒看過的。" : "黃底是移動過的人，箭頭從移動前的位置出發。"}</div>
       {shots.map(({ list, r, scene, base, spots, last, lines }) => (
         <Shot key={`${r}:${scene}`} title={`第 ${r + 1} 輪 ${SCENE[scene]}`} sign={`${names(list)} ${whenText(last.at)}`} spots={spots} base={base}
-          ball={DEF_MAP[scene]} reachOf={DEF_MAP[scene] ? reachOf : null} lines={lines} why={whyOf(r, scene)} onBack={() => onPutBack(list)} />
+          ball={DEF_MAP[scene]} reachOf={showsReach(scene) ? reachOf : null} lines={lines} why={whyOf(r, scene)} onBack={() => onPutBack(list)} />
       ))}
       {sets.length > 0 && (
         <div style={{ borderTop: `1px solid ${C.edge}`, paddingTop: 12 }}>

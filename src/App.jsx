@@ -2,7 +2,7 @@ import { useState, useMemo, useRef, useEffect, useLayoutEffect, useSyncExternalS
 import { flushSync } from "react-dom";
 import { ROLE_ABBR, recvOf, recvLabel, FRONT, BACK, ZONE_NAME, C, FONT, MONO } from "./foundation/constants.js";
 import { DEF_MAP, anchorsOf } from "./domain/team/anchors.js";
-import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, backRuleText, KEEP_ZONE_TEXT, backConflicts, fillSlots, occupancy, roleTagsAt, formation, liberoClash, checkLegal, setterPos, SCENES } from "./domain/rotation/rotation.js";
+import { PIN_NAME, NET_TOUCH, NET_TOUCH_INK, FRONT_SLOTS, showsReach, backRuleText, KEEP_ZONE_TEXT, backConflicts, fillSlots, occupancy, roleTagsAt, formation, liberoClash, checkLegal, setterPos, SCENES } from "./domain/rotation/rotation.js";
 import { END_LABEL, WIN_ENDS, LOSE_ENDS, NO_BLAME, SRC_LABEL, statsOf, blameOf, clock, attackByPlayer, attackOf, labelOf, applyAction, inRally } from "./domain/match/match.js";
 import { recognize } from "./domain/match/gesture.js";
 import { practiceOf, dayText, comingDates, nextGameOf } from "./domain/practice/practice.js";
@@ -952,7 +952,7 @@ export default function RotationBoard() {
             }
             const old = baseForm(r, sc.id).spots;
             anyMoved = anyMoved || movesOf(old, fm.spots).length > 0;
-            drawCourt(ctx, ox, oy + 10, CW, { spots: fm.spots, base: old, ball: sc.ball && DEF_MAP[sc.id], reach: sc.ball ? reachOf : null, showRole });
+            drawCourt(ctx, ox, oy + 10, CW, { spots: fm.spots, base: old, ball: sc.ball && DEF_MAP[sc.id], reach: showsReach(sc.id) ? reachOf : null, showRole });
           });
         }
 
@@ -969,7 +969,7 @@ export default function RotationBoard() {
     setTimeout(() => {
       try {
         const title = `${squad ? `${dayText(squad.date)}${squadName(squad.i)}` : team.name || "未命名"} ${label}`;
-        const url = drawSheet({ title, scene, form: (r, k) => form(chart, r, k), base: baseForm, ball: DEF_MAP[scene], reach: DEF_MAP[scene] ? reachOf : null, showRole, whyOf });
+        const url = drawSheet({ title, scene, form: (r, k) => form(chart, r, k), base: baseForm, ball: DEF_MAP[scene], reach: showsReach(scene) ? reachOf : null, showRole, whyOf });
         setPng({ url, name: title.replace(/[\\/:*?"<>|：\s]/g, "-"), one: true });
       } catch {
         setPng({ error: true });

@@ -1,4 +1,4 @@
-import { NET_TOUCH } from "../../domain/rotation/rotation.js";
+import { takesBall } from "../../domain/rotation/rotation.js";
 import { BALL_X, C, FONT, ROLE_ABBR } from "../../foundation/constants.js";
 import { nameOfSpot, placeNames, roleOfSpot } from "../spots.js";
 import { HEAD, markArrows } from "../marks.js";
@@ -28,7 +28,7 @@ export function NameCourt({ spots, base = spots, size = 9.3, ball = null, reachO
   return (
     <svg ref={svgRef} viewBox={`0 ${-top} 100 ${100 + top + low}`} style={{ display: "block", width: "100%", height: "auto", fontFamily: FONT, touchAction: onDown ? "none" : "auto" }}>
       <rect x="0.3" y="0.3" width="99.4" height="99.4" fill="#FAFBFC" stroke={red ? C.red : C.edge} strokeWidth="0.6" />
-      {reachOf && spots.filter((s) => s.xy[1] > NET_TOUCH && reachOf(s)).map((s, i) => (
+      {reachOf && spots.filter((s) => takesBall(s) && reachOf(s)).map((s, i) => (
         <circle key={i} className="reach" cx={s.xy[0] * 100} cy={s.xy[1] * 100} r={reachOf(s)} fill={SOFT_EDGE} opacity="0.2" />
       ))}
       <line x1="0" y1="33.3" x2="100" y2="33.3" stroke={C.edge} strokeWidth="0.7" strokeDasharray="2 1.6" />
