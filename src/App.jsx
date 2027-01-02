@@ -20,6 +20,7 @@ import { ModePick } from "./ui/pages/ModePick.jsx";
 import { setupStep, GUIDE, MEMBER_GUIDE } from "./ui/steps.js";
 import { TabBar, SubTabs } from "./ui/components/TabBar.jsx";
 import { PracticePage } from "./ui/pages/PracticePage.jsx";
+import { RecordPage } from "./ui/pages/RecordPage.jsx";
 import { AnalysisPage } from "./ui/pages/AnalysisPage.jsx";
 import { BackHead } from "./ui/components/BackHead.jsx";
 import { SettingsList } from "./ui/components/SettingsList.jsx";
@@ -86,6 +87,7 @@ const wearSquad = (team, squad, whole = false) => {
   return { ...wearLineup(team, { ...t.lineup, name: team.name, anchors: team.anchors }), pickLimit: team.pickLimit, squadNo: squad.i + 1, squadIds: t.ids };
 };
 
+const HELPER_TRY = { id: "helper-try", name: "球經", role: "helper", playerId: null };
 const practiceGame = (teamId, date) => `gm-practice-${teamId}-${date}`;
 
 export default function RotationBoard() {
@@ -100,10 +102,11 @@ export default function RotationBoard() {
   const [rawTab, setRawTab] = useState(null);
   const [tool, setTool] = useState(null);
   const [asMember, setAsMember] = useState(false);
+  const [asHelper, setAsHelper] = useState(false);
   const [trying, setTrying] = useState(false);
   const sharedHere = shared.on && !!shared.team && shared.team.id === activeId;
-  const viewRole = asMember ? "member" : sharedHere ? (shared.me.role === "helper" ? "member" : shared.me.role) : "captain";
-  const isHelper = !asMember && sharedHere && shared.me.role === "helper";
+  const viewRole = asMember || asHelper ? "member" : sharedHere ? (shared.me.role === "helper" ? "member" : shared.me.role) : "captain";
+  const isHelper = asHelper || (!asMember && sharedHere && shared.me.role === "helper");
   const onlyLook = viewRole === "member" && (asMember || !trying);
   const matchDay = viewRole !== "coach" && !isHelper && (nextGameOf(games, activeId, dateOf()) || {}).date === dateOf();
   const wanted = rawTab || (matchDay ? "match" : viewRole === "member" || setupStep(teams.find((t) => t.id === activeId) || { roster: [], court: [] }).at > 0 ? "practice" : "players");
@@ -563,6 +566,25 @@ export default function RotationBoard() {
   const roundOn = (date, pair = null) => (baseTeam ? openRound({ gameId: practiceGame(activeId, date), lives: inShared ? freshLive(shared) : [], sets, by: (x) => (shared.on && shared.meta[`set:${setId(x)}`] ? nameBy(shared.meta[`set:${setId(x)}`].by) : "有人"), pair }) : null);
   const squadTeams = squad && !squad.fixed ? ((practiceOf(baseTeam)[squad.pub ? "pubs" : "days"][squad.date] || {}).teams || []).length : 0;
   const pairing = startOf(squad, squadTeams, squad && squadTeams > 1 ? (pair) => roundOn(squad.date, pair) : () => null);
+  const canReopen = (x) => !!x.court && idsOf(x).every((id) => byId[id]);
+  const recordBy = (x) => (inShared ? (shared.meta[`set:${setId(x)}`] || {}).by || (match && setId(x) === setId(match) ? keeper.id : null) : keeper.id);
+  const keeper = asHelper || !inShared ? HELPER_TRY : shared.me;
+  const keptOf = (x) => ({
+    id: setId(x), name: x.name, by: recordBy(x), mine: recordBy(x) === keeper.id, squad: x.squad, setNo: x.setNo, us: x.us, them: x.them, at: x.startedAt || 0, ...(isPart(x) ? { part: x.part } : {}),
+    unnamed: isPart(x) || !canReopen(x) ? 0 : x.rallies.filter(needsName).length,
+  });
+  const practiceSets = sets.filter((x) => x.teamId === activeId && setId(x) !== heldId && (x.gameId || "").startsWith(practiceGame(activeId, "")));
+  const keptOn = (date) => practiceSets.filter((x) => x.gameId === practiceGame(activeId, date)).map(keptOf);
+  const livesOn = (date) => [
+    ...(match && match.gameId === practiceGame(activeId, date) ? [{ ...keptOf(match), ended: !!match.winner }] : []),
+    ...(inShared ? freshLive(shared) : []).filter((x) => x.gameId === practiceGame(activeId, date) && !x.hand).map((x) => ({ ...x, by: x.id })),
+  ];
+  const personOf = (id) => {
+    if (id === keeper.id || !inShared) return id;
+    const p = shared.people.find((x) => !x.revoked && (x.id === id || x.playerId === id));
+    return p ? p.id : null;
+  };
+  const newTo = (id) => inShared && !Object.entries(shared.meta).some(([k, x]) => k.startsWith("set:") && x.by === id);
   const recordSquad = (to = null) => {
     const { date } = to || squad;
     const id = practiceGame(activeId, date);
@@ -1113,6 +1135,12 @@ export default function RotationBoard() {
           <button onClick={() => { setAsMember(false); setSquadSel(null); toPractice(); }} style={btn}>回到管理</button>
         </div>
       )}
+      {team && asHelper && (
+        <div role="note" className="no-print flex items-center gap-2" style={{ ...card, padding: 10, marginBottom: 8, borderColor: SOFT_EDGE, fontSize: 14, fontWeight: 700 }}>
+          <span style={{ flex: 1 }}>這是球經看到的樣子。</span>
+          <button onClick={() => { setAsHelper(false); setSquadSel(null); toPractice(); }} style={btn}>回到管理</button>
+        </div>
+      )}
       {team && tool === "anchor" && (
         <>
           <BackHead text="每種陣形預設站哪裡" onBack={() => setTool("settings")} />
@@ -1127,6 +1155,7 @@ export default function RotationBoard() {
             ...(SYNC_ENABLED ? [] : [["大家的連結", "傳連結給隊友，一起更新", () => setTool("share")]]),
             ["資料備份", "存一份檔案，或從檔案還原", () => setTool("backup")],
             ...(!asMember && viewRole !== "member" ? [["看隊員看到的樣子", "確認學妹看得到什麼", () => { setAsMember(true); setSquadSel(null); setMView("games"); toPractice(); }]] : []),
+            ...(FRESH && viewRole !== "member" ? [["看球經看到的樣子", "試試看「記錄」那一頁", () => { setAsHelper(true); setSquadSel(null); setMView("games"); toPractice(); }]] : []),
             ...(!asMember && viewRole !== "member" ? [["每種陣形預設站哪裡", "整套一起改，平常不用動", () => setTool("anchor")]] : []),
             ["怎麼用", "每件事的步驟", () => setTool("help")],
           ]} /> : tool === "help" ? <Guide list={viewRole === "member" ? MEMBER_GUIDE : GUIDE} onGo={goMain} /> : tool === "share" ? FRESH ? <div style={{ marginTop: 14, fontSize: 14 }}>從頭試用不會連到大家的資料，所以這裡不能共用。</div> : loaded && <SharePanel shared={shared} teams={teams} /> : backupBox}
@@ -1198,14 +1227,23 @@ export default function RotationBoard() {
         </div>
       )}
 
+      {team && tab === "record" && isHelper && (
+        <RecordPage key={`${team.id}-${practiceAt.n}`} team={team} games={games} me={keeper} helpers={inShared ? shared.people.filter((p) => p.role === "helper" && !p.revoked) : []}
+          setsOn={keptOn} livesOn={livesOn} personOf={personOf} newTo={newTo} nameBy={nameBy}
+          late={practiceSets.filter((x) => x.gameId < practiceGame(activeId, dateOf())).map(keptOf).filter((x) => x.mine && x.unnamed)}
+          onPractice={patchPractice} onResume={() => { setMView("live"); setTab("match"); }}
+          onRecord={(date, r) => (r.team === undefined ? toPractice(date, "pair") : recordSquad({ date, i: r.team, what: r.what }))}
+          onNames={(id) => { const x = sets.find((y) => setId(y) === id); setOpenGame(x.gameId); setAsking({ id, saved: false }); setMView("names"); setTab("match"); window.scrollTo(0, 0); }} />
+      )}
+
       {team && tab === "practice" && (
-        <PracticePage key={`${team.id}-${practiceAt.n}`} team={team} games={games} me={asMember ? { id: "me", name: "", playerId: null, ...(inShared ? shared.me : {}), role: "member" } : inShared ? shared.me : null}
+        <PracticePage key={`${team.id}-${practiceAt.n}`} team={team} games={games} me={asHelper ? HELPER_TRY : asMember ? { id: "me", name: "", playerId: null, ...(inShared ? shared.me : {}), role: "member" } : inShared ? shared.me : null}
           start={practiceAt.date} at={practiceAt.view} lineup={squadLineup(team)} levelOf={levels()} serving={servingNow()} values={valuesNow()} missOf={missNow()} lateOf={lateNow()} worth={worthNow()}
           onOpen={(date, i, k) => { setSquadSel({ team: activeId, date, i, pub: true }); setSelZone(null); setTab(k); }}
           onRecord={(date, i, what, more = {}) => recordSquad({ date, i, what, ...(more.vs === undefined ? {} : { vs: more.vs, serve: more.serve, round: more.round }) })} roundOn={roundOn}
           newsOf={(t, i) => newsText(t, i === 0)}
           onLineup={(date, i, k) => { setSquadSel({ team: activeId, date, i }); setSelZone(null); if (k === "moves") openNews("squads"); else setTab(k); }}
-          onPractice={patchPractice} helpers={inShared ? shared.people.filter((p) => p.role === "helper" && !p.revoked) : []}
+          onManage={() => goMain("record")} onPractice={patchPractice} helpers={inShared ? shared.people.filter((p) => p.role === "helper" && !p.revoked) : []}
           whoDid={(ids) => {
             const [x] = inShared ? ids.map((id) => shared.meta[`day:${id}`]).filter(Boolean).sort((a, b) => b.at - a.at) : [];
             return x ? { name: nameBy(x.editor), at: x.at } : null;
@@ -1224,7 +1262,7 @@ export default function RotationBoard() {
       )}
 
       {arranging && !showNews && <BackHead text={`${dayText(squad.date)}${squadName(squad.i)}${tab === "setup" ? "的其他設定" : "六輪全圖"}`} onBack={() => toPractice(squad.date, "squads")} />}
-      {squad && !squad.fixed && !arranging && (
+      {squad && !squad.fixed && !arranging && tab !== "record" && (
         <SquadBar i={squad.i} date={dayText(squad.date)} seeOnly={!!squad.pub} onBack={() => toPractice(squad.date, squad.pub ? null : "squads")}
           recording={tab === "match"} onRecord={() => recordSquad()} onFormal={() => setSquadSel(null)}
           note={((squad.pub ? practiceOf(baseTeam).pubs[squad.date] : dayOf(practiceOf(baseTeam), squad.date)).teams[squad.i] || {}).note || ""} />
@@ -1521,7 +1559,7 @@ export default function RotationBoard() {
                 guard("game", id, () => { setGames((G) => G.filter((g) => g.id !== id)); setSets((S) => S.filter((x) => x.gameId !== id)); setPicked([]); });
               }}
               onImport={(next) => setGames((G) => next.map((g) => (may("game", g.id) ? g : G.find((x) => x.id === g.id) || g)))}
-              onReopen={(idx) => guardSet(idx, () => reopen(idx))} canReopen={(x) => !!x.court && idsOf(x).every((id) => byId[id])}
+              onReopen={(idx) => guardSet(idx, () => reopen(idx))} canReopen={canReopen}
               onStart={startMatch} onResume={() => setMView("live")} onLineup={arrange} formal={{ ...setupStep(baseTeam), mode: baseTeam.mode, own: inShared && shared.own }} onFormal={() => { setSquadSel(null); setSelZone(null); setTab(onlyLook ? "flow" : "lineup"); }} parts={sets.map((x, i) => ({ ...x, _i: i })).filter((x) => isPart(x) && x.teamId === activeId && setId(x) !== heldId)}
               onRepair={(idx, balls) => guardSet(idx, () => setSets((S) => S.map((x, i) => (i === idx ? patchBalls(x, balls) : x))))}
               pairing={pairing} onNextPair={() => toPractice(squad.date, "pair")} mineSet={(x) => !inShared || (shared.meta[`set:${setId(x)}`] || { by: shared.me.id }).by === shared.me.id}
@@ -2445,7 +2483,7 @@ export default function RotationBoard() {
 
       {team && (
         <TabBar now={mainTab} onGo={goMain}
-          tabs={viewRole === "member" ? [["practice", "練習"], ["match", "比賽"], ...(isHelper ? [] : [["players", "我的"]])] : [["practice", "練習"], ["players", "球員"], ["lineup", "陣容"], ["match", "比賽"], ["analysis", "分析"]]} />
+          tabs={viewRole === "member" ? [["practice", "練習"], ...(isHelper ? [["record", "記錄"]] : []), ["match", "比賽"], ...(isHelper ? [] : [["players", "我的"]])] : [["practice", "練習"], ["players", "球員"], ["lineup", "陣容"], ["match", "比賽"], ["analysis", "分析"]]} />
       )}
       </div>
     </div>

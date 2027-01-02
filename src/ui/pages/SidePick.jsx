@@ -102,11 +102,11 @@ export function SideList({ pub, helpers, nameOf, isAway, manage, onPick }) {
   );
 }
 
-export function AssignRecord({ pub, me, nameOf, onPick }) {
+export function AssignRecord({ pub, me, nameOf, onPick, start = null }) {
   const n = pub.teams.length;
   const open = openSlots(pub);
   const held = recordersOf(pub);
-  const [at, setAt] = useState(null);
+  const [at, setAt] = useState(start);
   const [who, setWho] = useState(null);
   const extra = open.free.find((s) => !open.missing.some((m) => m.slot === s.slot));
   const rows = [...held.map((r) => ({ key: r.id, r })), ...open.missing.map((s) => ({ key: `s${s.slot}`, s })), ...(!open.lack && extra ? [{ key: `s${extra.slot}`, s: extra }] : [])]
@@ -139,7 +139,7 @@ export function AssignRecord({ pub, me, nameOf, onPick }) {
   );
 }
 
-export function HelperAsk({ date, comes, pick, pub, ready, onComes, onDo, onAssign, onRecord, id }) {
+export function HelperAsk({ date, comes, pick, pub, ready, onComes, onDo, onManage, onRecord, id }) {
   const open = openSlots(pub);
   const rec = ready && recordersOf(pub).find((x) => x.id === id);
   const pair = (label, list) => <div role="group" aria-label={label} style={{ ...grid(2), marginTop: 8 }}>{list.map(([on, l, run]) => <button key={l} aria-pressed={on} onClick={run} style={nameCell(on)}>{l}</button>)}</div>;
@@ -154,9 +154,9 @@ export function HelperAsk({ date, comes, pick, pub, ready, onComes, onDo, onAssi
           {pair("能幫忙記錄嗎", [[pick === "rest", "想休息", () => onDo(pick === "rest" ? "" : "rest")], [pick === "record", "可以", () => onDo(pick === "record" ? "" : "record")]])}
           <div style={{ ...note, marginTop: 8 }}>{open.lack ? `還缺 ${open.lack} 個人` : "人夠了"}</div>
           {rec && <StartRecord pub={pub} r={rec} onRecord={onRecord} />}
-          {ready ? <button onClick={onAssign} style={{ ...plainBtn, marginTop: 10 }}>分配記錄</button> : <div style={note}>隊伍排好以後，這裡可以分配誰來記錄。</div>}
         </>
       )}
+      <button onClick={onManage} style={{ ...plainBtn, marginTop: 14 }}>去「記錄」分配誰來記</button>
     </div>
   );
 }

@@ -15,7 +15,7 @@ import { Count, Drills, PlanEditor, TallyForm, WeekPick, WhoComes } from "./Prac
 import { JobPanel } from "./JobPanel.jsx";
 import { PairPick } from "./PairPick.jsx";
 import { PubPanel } from "./PubPanel.jsx";
-import { AssignRecord, HelperAsk, SideList } from "./SidePick.jsx";
+import { HelperAsk, SideList } from "./SidePick.jsx";
 import { SquadPanel } from "./SquadPanel.jsx";
 import { C } from "../../foundation/constants.js";
 import { act, choose, field, flat, link, note, plainBtn } from "../theme.js";
@@ -86,7 +86,7 @@ function Publish({ practice, roster, date, me, onPractice, onManagers, onDrills 
 
 const TITLES = { who: "誰會來", drills: "練什麼", squads: "分隊和站位", tally: "記顆數", side: "場邊的人" };
 
-export function PracticePage({ team, games, me, start = null, at = null, lineup, levelOf, serving, values, missOf, lateOf, worth = null, onPractice, onGames, onLineup, onOpen, onRecord = () => {}, onTally, onBalls, onAnalysis, whoDid = () => null, newsOf, helpers = [], roundOn = () => null }) {
+export function PracticePage({ team, games, me, start = null, at = null, lineup, levelOf, serving, values, missOf, lateOf, worth = null, onPractice, onGames, onLineup, onOpen, onRecord = () => {}, onManage = () => {}, onTally, onBalls, onAnalysis, whoDid = () => null, newsOf, helpers = [], roundOn = () => null }) {
   const [today] = useState(() => dateOf());
   const practice = practiceOf(team);
   const { plan } = practice;
@@ -144,14 +144,13 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
   if (view === "pair" && sentPub && sentPub.teams.length > 2) return <div style={flat}><BackHead text={`${dayText(date)}記錄`} onBack={() => go(null)} /><PairPick teams={sentPub.teams} r={myRecord || { side: 0, what: "all" }} round={roundOn(date)} onGo={(i, more) => onRecord(date, i, (myRecord || { what: "all" }).what, more)} /></div>;
   const pubbed = (id) => <PubPanel key={date} pub={practice.pubs[date]} roster={team.roster} picks={picks} powerOf={powerOf} onPick={id && date >= today ? (x) => choosePick(id, x) : null} playerId={id} away={!!(id && leaveOf(practice, id, date))} onOpen={(i, k) => onOpen(date, i, k)} onRecord={startRecord} />;
   if (peek) return <div style={flat}><BackHead text="大家看到的樣子" onBack={() => setPeek(false)} />{top}{strip(() => "")}{pubbed(me && me.playerId)}</div>;
-  if (helper && view === "assign" && sentPub) return <div style={flat}><BackHead text="誰來記錄" onBack={() => go(null)} /><AssignRecord pub={full} me={me} nameOf={nameOf} onPick={choosePick} /></div>;
   if (helper) {
     const mine = picks[me.id];
     return (
       <div style={flat}>
         {top}{strip((d) => (comesOn(practice, me.id, d) === false ? "不會來" : ""))}
         <HelperAsk date={dayText(date)} id={me.id} comes={comesOn(practice, me.id, date)} pick={mine ? mine.do : ""} pub={full} ready={!!sentPub}
-          onComes={(yes) => onLeave(me.id, date, !yes)} onDo={(k) => choosePick(me.id, k === "record" ? chooseRecord(full) : { do: k })} onAssign={() => go("assign")} onRecord={(r) => startRecord(r.team === undefined ? null : r.team, r.what, r)} />
+          onComes={(yes) => onLeave(me.id, date, !yes)} onDo={(k) => choosePick(me.id, k === "record" ? chooseRecord(full) : { do: k })} onManage={onManage} onRecord={(r) => startRecord(r.team === undefined ? null : r.team, r.what, r)} />
         {pubbed(null)}
       </div>
     );
