@@ -128,7 +128,7 @@ export function SquadPanel({ practice: stored, roster, date, lineup, manage, lev
             onTap={manage ? tap : null} onGap={manage ? (z) => (picked ? edit([picked].filter((x) => off.includes(x)), (ts) => placeAt(ts, picked, i, z)) : setSel(gap && gap.i === i && gap.z === z ? null : { i, z })) : null} />
           {i === 0 && manage && <div style={small}>按住名字拖到另一格，兩個人就交換。</div>}
           <Why lines={[i === 0 && reason, opener(t.lineup)]} />
-          {manage && <CourtTools lineup={t.lineup} onTurn={() => shape((ts) => turnSquad(ts, i))} onSwap={(a, b) => shape((ts) => swapPeople(ts, a, b))} onSheet={() => open(i, "sheet")} onMore={() => open(i, "setup")} news={saved ? newsOf(t.lineup, i) : ""} onNews={() => open(i, "moves")} />}
+          {manage && <CourtTools lineup={t.lineup} onTurn={(step) => shape((ts) => turnSquad(ts, i, step))} onSwap={(a, b) => shape((ts) => swapPeople(ts, a, b))} onSheet={() => open(i, "sheet")} onMore={() => open(i, "setup")} news={saved ? newsOf(t.lineup, i) : ""} onNews={() => open(i, "moves")} />}
           {t.note && !together && <div style={small}>提醒：{t.note}</div>}
           {stampOf(i) && <div style={{ color: C.muted, fontSize: 12 }}>{stampOf(i)}</div>}
         </div>

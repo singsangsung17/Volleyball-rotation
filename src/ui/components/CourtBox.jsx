@@ -64,8 +64,9 @@ export function CourtTools({ lineup, onTurn, onSwap, onSheet, onMore, news = "",
   const tool = { ...plainBtn, width: "100%", maxWidth: 160, minHeight: 46, padding: "4px 2px", fontSize: 15 };
   return (
     <>
-      <div role="group" aria-label="換位置" style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6, marginTop: 10 }}>
-        <button onClick={onTurn} style={tool}>輪轉一格</button>
+      <div role="group" aria-label="換位置" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(84px, 1fr))", gap: 6, marginTop: 10 }}>
+        <button onClick={() => onTurn(-1)} style={tool}>逆轉一格</button>
+        <button onClick={() => onTurn(1)} style={tool}>輪轉一格</button>
         {samePairs(lineup).map(({ role, ids }) => <button key={role} onClick={() => onSwap(...ids)} style={tool}>{role}互換</button>)}
       </div>
       <div className="flex flex-wrap" style={{ columnGap: 22 }}>

@@ -78,6 +78,11 @@ describe("分隊只有一個畫面", () => {
     render(<Box />);
     const mode = () => now.days[D].teams[0].lineup;
     press("輪轉一格");
+    const once = mode();
+    press("逆轉一格");
+    expect(mode().court).toEqual([once.court[5], ...once.court.slice(0, 5)]);
+    press("輪轉一格");
+    expect(mode()).toEqual(once);
     const turned = mode().court;
     press("大砲互換");
     const spotOf = (id) => turned.indexOf(id);

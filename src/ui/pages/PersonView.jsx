@@ -4,7 +4,7 @@ import { playerRecord, rankPlayers } from "../../domain/match/quick.js";
 import { tagOf } from "../../domain/practice/positions.js";
 import { moveOf, oneAdvice } from "../../domain/practice/rank.js";
 import { LATELY, TALLY_ITEMS, tallyTrend } from "../../domain/practice/tally.js";
-import { btn, hint, pick, field } from "../theme.js";
+import { btn, choose, hint, pick, field } from "../theme.js";
 import { PlayerForm } from "../components/PlayerForm.jsx";
 import { AblePick } from "./AblePick.jsx";
 import { PersonSkills } from "./PersonSkills.jsx";
@@ -14,6 +14,23 @@ import { StarBalls } from "../components/StarBalls.jsx";
 
 const box = { background: C.paper, borderRadius: 10, padding: "8px 10px" };
 const COLS = [["sets", "局數"], ["kill", "打下"], ["gift", "能改"], ["net", "打下減能改"], ["lost", "難球"]];
+
+const STEPS = [[null, "還沒設定"], [1, "一步"], [2, "兩步"], [3, "三步"]];
+
+function Steps({ e, onPatch }) {
+  const now = e.steps || null;
+  return (
+    <div role="group" aria-label="防守範圍" style={{ marginTop: 18 }}>
+      <b style={{ fontSize: 17 }}>防守範圍</b>
+      <div style={{ ...hint, marginTop: 2 }}>能接到幾步內的球，防守的圖會照著畫。</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6, marginTop: 8 }}>
+        {STEPS.map(([v, l]) => (
+          <button key={l} aria-pressed={now === v} disabled={!onPatch} onClick={() => onPatch(e.id, { steps: v })} style={{ ...choose(now === v), minHeight: 44, padding: "4px 2px", fontSize: 15 }}>{l}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function Recent({ e }) {
   const { text, first } = oneAdvice(e);
@@ -82,6 +99,7 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy,
       )}
 
       {!hidden && !own && <Recent e={e} />}
+      {!hidden && <Steps e={e} onPatch={locked ? null : onPatch} />}
       <div style={{ marginTop: 14, borderTop: `1px solid ${C.edge}` }}>
         {!hidden && (
           <Fold name="比賽的數字" text={rec.total.sets ? `${rec.total.sets} 局，打下 ${rec.total.kill} 分` : "還沒有比賽記錄"} {...fold("numbers")}>
@@ -99,7 +117,7 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy,
               </div>
               <div style={{ marginTop: 14 }}><TrendPanel sets={sets} games={games} playerId={e.id} heading={own ? "跟之前的自己比" : `${e.name}的趨勢`} /></div>
             </>)}
-            <PersonSkills e={e} roster={roster} sets={sets} levelOf={levelOf} alone={!!seeOnly} onPatch={locked ? null : onPatch} onItem={onItem} />
+            <PersonSkills e={e} roster={roster} sets={sets} levelOf={levelOf} alone={!!seeOnly} onItem={onItem} />
           </Fold>
         )}
         {!hidden && rec.total.sets > 0 && (

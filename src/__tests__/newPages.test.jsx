@@ -248,7 +248,6 @@ describe("看人、看項目、看位置", () => {
     expect(screen.getByText("1/7")).toBeTruthy();
     press("下一位");
     expect(screen.getByText("2/7")).toBeTruthy();
-    unfold(/^比賽的數字/);
     press("兩步");
     toSheet();
     expect(document.querySelectorAll("circle.reach").length).toBeGreaterThan(0);
@@ -257,7 +256,6 @@ describe("看人、看項目、看位置", () => {
     expect(saved().teams.find((x) => x.name === "新隊").roster[1].steps).toBe(2);
     press("球員"); press("看甲");
     press("下一位");
-    unfold(/^比賽的數字/);
     press("三步");
     toSheet();
     expect([...document.querySelectorAll("circle.reach")].map((x) => x.getAttribute("r"))).toContain("27");
@@ -285,7 +283,6 @@ describe("排陣容", () => {
     press("球員"); press("看甲");
     press(/^換人/);
     press("庚");
-    unfold(/^比賽的數字/);
     press("三步");
     toSheet();
     expect(radii()).toEqual(["27"]);

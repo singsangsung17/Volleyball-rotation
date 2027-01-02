@@ -81,7 +81,7 @@ export function SheetPage({ mode, form, base = form, changed, moved = changed, s
           </button>
         ))}
       </div>
-      <div style={{ ...note, marginTop: 12 }}>{ROUNDS.some((r) => moved(r, scene)) && "黃底是移動過的人，箭頭從原本的位置出發。"}藍字是自由球員。點一張可以放大{lookOnly ? "" : "，也可以改站位"}。{tab === "def" && "藍色箭頭是對方打過來的地方，淺藍色是防守範圍。這是我們發球之後的防守，發球的人留在場上，自由球員不會替這個人。"}</div>
+      <div style={{ ...note, marginTop: 12 }}>{ROUNDS.some((r) => moved(r, scene)) && "黃底是移動過的人，箭頭從原本的位置出發。"}藍字是自由球員。點一張可以放大{lookOnly ? "" : "，也可以改站位"}。{tab === "def" && "藍色箭頭是對方打過來的地方，淺藍色是防守範圍，在「球員」點名字就能設定。這是我們發球之後的防守，發球的人留在場上，自由球員不會替這個人。"}</div>
       <div className="no-print" style={{ borderTop: `1px solid ${C.edge}`, marginTop: 14, paddingTop: 12 }}>
         {!lookOnly && tab === "recv" && (
           <label className="flex items-center" style={{ gap: 10, fontSize: 16, marginBottom: 10 }}>幾個人接發球
