@@ -12,7 +12,7 @@ const NAMES = ["小琪", "小芸", "小晴", "小葵", "小雨", "小安"];
 const lineupOf = (mode) => PRESETS[mode].map((role, i) => ({ id: NAMES[i], name: NAMES[i], role }));
 const formOf = (mode, recv) => (r, scene) => formation(lineupOf(mode), r, scene, DEFAULT_ANCHORS, recv, {}, "def", undefined, undefined, mode);
 const press = (name) => fireEvent.click(screen.getByRole("button", { name }));
-const page = (more = {}) => render(<SheetPage mode="砲中(雙)" form={formOf("砲中(雙)", "R3")} changed={() => false} reachOf={() => 0} show="name" onShow={() => {}} recvMode="R3" onRecv={() => {}} onMove={() => {}} onUndo={() => {}} onExport={() => {}} {...more} />);
+const page = (more = {}) => render(<SheetPage mode="砲中(雙)" form={formOf("砲中(雙)", "R3")} changed={() => false} reachOf={() => null} show="name" onShow={() => {}} recvMode="R3" onRecv={() => {}} onMove={() => {}} onUndo={() => {}} onExport={() => {}} {...more} />);
 afterEach(cleanup);
 
 describe("六輪全圖", () => {

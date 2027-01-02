@@ -60,7 +60,7 @@ export function SheetPage({ mode, form, base = form, changed, moved = changed, s
   const [side, setSide] = useState("d3");
   const [zoom, setZoom] = useState(null);
   const scene = tab === "def" ? side : tab;
-  const more = paces ? `，放大可以看${tab === "recv" ? "快球" : "慢球"}，在「球員」的「防守範圍」設定。` : "。";
+  const more = paces ? `，放大可以看${tab === "recv" ? "快球" : "慢球"}，在「球員」的「防守範圍」設定。虛線的圈是還不確定的人。` : "。";
   const draw = (r, k, { pace = paceOf(k), ...more } = {}) => {
     const fm = form(r, k);
     if (!fm.ok) return <div style={{ aspectRatio: "1", border: `1px dashed ${C.edge}`, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", fontSize: 14, color: C.muted, padding: 8 }}>{fm.reason}</div>;

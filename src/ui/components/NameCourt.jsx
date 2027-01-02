@@ -28,8 +28,8 @@ export function NameCourt({ spots, base = spots, size = 9.3, ball = null, reachO
   return (
     <svg ref={svgRef} viewBox={`0 ${-top} 100 ${100 + top + low}`} style={{ display: "block", width: "100%", height: "auto", fontFamily: FONT, touchAction: onDown ? "none" : "auto" }}>
       <rect x="0.3" y="0.3" width="99.4" height="99.4" fill="#FAFBFC" stroke={red ? C.red : C.edge} strokeWidth="0.6" />
-      {reachOf && spots.filter((s) => takesBall(s) && reachOf(s)).map((s, i) => (
-        <circle key={i} className="reach" cx={s.xy[0] * 100} cy={s.xy[1] * 100} r={reachOf(s)} fill={SOFT_EDGE} opacity="0.2" />
+      {reachOf && spots.filter(takesBall).map((s) => [s, reachOf(s)]).filter(([, a]) => a).map(([s, a], i) => (
+        <circle key={i} className={a.sure ? "reach" : "reach unsure"} cx={s.xy[0] * 100} cy={s.xy[1] * 100} r={a.r} fill={SOFT_EDGE} fillOpacity={a.sure ? 0.2 : 0} stroke={a.sure ? "none" : SOFT_EDGE} strokeWidth="0.7" strokeDasharray="2 1.6" />
       ))}
       <line x1="0" y1="33.3" x2="100" y2="33.3" stroke={C.edge} strokeWidth="0.7" strokeDasharray="2 1.6" />
       <rect x="0" y="0" width="100" height="2.2" fill={C.ink} />

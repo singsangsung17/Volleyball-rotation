@@ -44,7 +44,7 @@ import { AnchorPage } from "./ui/pages/AnchorPage.jsx";
 import { clipNow } from "./ui/youtube.js";
 import { VideoPanel } from "./ui/components/VideoPanel.jsx";
 import { lateMiss, receiveOf, serveOf } from "./domain/match/skill.js";
-import { paceOf, reachRadius } from "./domain/match/reach.js";
+import { paceOf, reachArea } from "./domain/match/reach.js";
 import { ACCENT, SOFT, SOFT_EDGE, btn as baseBtn, card as baseCard, lit, tint } from "./ui/theme.js";
 import { SheetPage } from "./ui/pages/SheetPage.jsx";
 import { drawCourt, drawSheet } from "./ui/sheetPng.js";
@@ -510,8 +510,8 @@ export default function RotationBoard() {
 
   const reachOf = (s, pace) => {
     const e = s.lib ? byId[liberoId] : s.e;
-    if (!s.lib && (!e || e.placeholder)) return 0;
-    return reachRadius(e, pace, s.lib || viewRole !== "member");
+    if (!s.lib && (!e || e.placeholder)) return null;
+    return reachArea(e, pace, s.lib || viewRole !== "member");
   };
   const reachIn = (scene) => (showsReach(scene) ? (s) => reachOf(s, paceOf(scene)) : null);
   const settersNow = () => [0, 1, 2, 3, 4, 5].map((r) => {

@@ -14,7 +14,7 @@ export function ReachView({ roster, onPatch }) {
           <button key={k} aria-pressed={pace === k} onClick={() => setPace(k)} style={{ border: "none", borderBottom: `3px solid ${pace === k ? ACCENT : "transparent"}`, background: "none", fontFamily: "inherit", cursor: "pointer", minHeight: 44, padding: "0 0 4px", fontSize: 20, fontWeight: pace === k ? 700 : 400, color: pace === k ? C.ink : C.muted }}>{x.name}</button>
         ))}
       </div>
-      <div style={{ ...hint, fontSize: 15, marginBottom: 10 }}>越往右，接得到越遠。只改不一樣的人。</div>
+      <div style={{ ...hint, fontSize: 15, marginBottom: 10 }}>越往右，接得到越遠。還不知道的人，留著「不確定」就好。</div>
       {roster.map((e) => <ReachBar key={e.id} e={e} pace={pace} label={e.name || "？"} onPatch={onPatch} />)}
     </div>
   );

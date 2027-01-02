@@ -55,12 +55,15 @@ export const drawCourt = (ctx, x, y, width, { spots, base = spots, ball = null, 
     ctx.beginPath();
     ctx.rect(0, 0, 100, 100);
     ctx.clip();
-    ctx.globalAlpha = 0.2;
     ctx.fillStyle = SOFT_EDGE;
-    spots.filter((s) => takesBall(s) && reach(s)).forEach((s) => {
+    ctx.strokeStyle = SOFT_EDGE;
+    ctx.lineWidth = 0.7;
+    ctx.setLineDash([2, 1.6]);
+    spots.filter(takesBall).map((s) => [s, reach(s)]).filter(([, a]) => a).forEach(([s, a]) => {
       ctx.beginPath();
-      ctx.arc(s.xy[0] * 100, s.xy[1] * 100, reach(s), 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(s.xy[0] * 100, s.xy[1] * 100, a.r, 0, Math.PI * 2);
+      ctx.globalAlpha = a.sure ? 0.2 : 1;
+      if (a.sure) ctx.fill(); else ctx.stroke();
     });
     ctx.restore();
   }
