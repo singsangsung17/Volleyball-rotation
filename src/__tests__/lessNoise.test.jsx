@@ -48,7 +48,7 @@ describe("少一點雜訊", () => {
   });
   it("第 2 隊換了陣形就說缺什麼，照平常打就不說", () => {
     const people = ["舉球", "大砲", "大砲", "攔中", "攔中", "大砲"].map((p, i) => ({ id: String(i), name: p, able: { [p]: 2 } }));
-    expect(secondSay(people, "砲中(雙)", { mode: "輪舉" })).toBe("這幾個人打 4-2 舉砲中少 1 個舉球，先排輪舉。");
+    expect(secondSay(people, "砲中(雙)", { mode: "輪舉" })).toBe("這幾個人打 4-2 砲中（舉砲中）少 1 個舉球，先排輪舉。");
     expect(secondSay(people, "砲中(雙)", { mode: "單舉" })).toBe(null);
   });
   it("陣容頁也可以拖人交換", () => {
