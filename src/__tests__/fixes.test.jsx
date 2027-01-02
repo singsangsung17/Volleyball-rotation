@@ -202,7 +202,7 @@ describe("完整測試找到的問題", () => {
     press("匯入 2 場、3 支影片");
     await flush(900);
     expect(saved().games.map((g) => [g.name, g.date, g.opponent])).toEqual([["系際盃", "2026-12-05", "資工"], ["系際盃", "2026-12-06", "電機"]]);
-    press(/^對 資工/);
+    press(/^vs 資工/);
     press("我們先發球");
   press("跟場上一樣，開始");
     await flush(900);

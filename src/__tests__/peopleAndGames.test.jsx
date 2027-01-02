@@ -39,9 +39,9 @@ describe("比賽清單", () => {
     const won = { gameId: "2", setNo: 1, us: 25, them: 20, rallies: [] };
     render(<GamesPage team={{ id: "t", roster: [] }} games={games} sets={[won]} match={null} openId={null} setOpenId={() => {}} formal={{ at: 3 }} />);
     const cup = within(screen.getByRole("group", { name: "冬季盃" }));
-    expect(cup.getAllByRole("button").map((b) => b.textContent.slice(0, 4))).toEqual(["對 藍隊", "對 紅隊"]);
+    expect(cup.getAllByRole("button").map((b) => b.textContent.slice(0, 5))).toEqual(["vs 藍隊", "vs 紅隊"]);
     expect(cup.getByText("贏 1 場，輸 0 場")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^對 灰隊/ }).textContent).toContain("週末賽");
+    expect(screen.getByRole("button", { name: /^vs 灰隊/ }).textContent).toContain("週末賽");
     expect(screen.getByRole("button", { name: /^沒對手/ })).toBeTruthy();
   });
 });
@@ -87,7 +87,7 @@ describe("一場比賽：重點在最上面", () => {
   const show = (sets) => render(<GamesPage team={{ id: "t", roster: [{ id: "a", name: "甲" }], court: [] }} games={[game]} sets={sets} match={null} openId="g" setOpenId={() => {}} formal={{ at: 3 }} canReopen={() => true} onPractice={() => {}} onNames={() => {}} />);
   it("打完的：比分、輸在哪、下次練什麼在前，其他收起來，刪除在 ⋯ 裡", () => {
     show([set(1, 25, 21), set(2, 25, 15)]);
-    expect(screen.getByRole("heading", { name: "對 藍隊" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "vs 藍隊" })).toBeTruthy();
     expect(screen.getByLabelText("局數").textContent).toBe("2：0");
     const text = document.body.textContent;
     expect(["分數丟在哪", "下次練什麼", "要討論的球", "每個人", "每一輪", "每一局"].map((x) => text.indexOf(x)).every((n, i, all) => n > 0 && (!i || n > all[i - 1]))).toBe(true);
