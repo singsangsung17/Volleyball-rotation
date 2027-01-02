@@ -45,6 +45,7 @@ describe("分隊：換人和一次安排好幾個", () => {
   it("點場上的大砲，會打大砲的人排前面", () => {
     render(<Box />);
     press(/^分隊和站位/);
+    press("都讓系統排");
     const on = ["小琪", "小葵", "小荷"].filter((n) => !bench().includes(n));
     expect(bench()[0]).not.toBe("小荷");
     press(on[0]);
@@ -54,6 +55,7 @@ describe("分隊：換人和一次安排好幾個", () => {
   it("一次選三個人幫忙練陣型；學習先列同位置的人", () => {
     render(<Box />);
     press(/^分隊和站位/);
+    press("都讓系統排");
     const all = bench();
     expect(all).toHaveLength(3);
     all.forEach((n) => press(n));
