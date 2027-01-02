@@ -33,6 +33,15 @@ export const receiveOf = (id, sets) => {
   };
 };
 
+const LATE = 3;
+export const lateMiss = (id, sets) => {
+  const by = {};
+  sets.forEach((x) => { const k = x.gameId || `s${x.startedAt || x.at || 0}`; by[k] = [...(by[k] || []), x]; });
+  const at = (list) => Math.max(...list.map((x) => x.startedAt || x.at || 0));
+  const late = Object.values(by).sort((a, b) => at(b) - at(a)).map((list) => receiveOf(id, list).miss).filter((x) => x.total).slice(0, LATE);
+  return { part: late.reduce((n, x) => n + x.part, 0), total: late.reduce((n, x) => n + x.total, 0), games: late.length };
+};
+
 export const spikeOf = (id, sets) => {
   const mine = marksOf(sets.flatMap((x) => x.rallies || []), "atk", id);
   const n = (kind) => mine.filter((m) => m.kind === kind).length;

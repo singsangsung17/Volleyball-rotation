@@ -17,22 +17,27 @@ function Box({ start, people = roster }) {
   useEffect(() => see(practice), [practice]);
   return <SquadPanel practice={practice} roster={people} date={D} lineup={{ court: [] }} manage onPractice={(fn) => set(fn)} onLineup={() => {}} />;
 }
+const auto = () => fireEvent.click(screen.getByRole("button", { name: "都讓系統排" }));
 const press = (name) => fireEvent.click(screen.getByRole("button", { name }));
 const seats = (name) => within(screen.getByRole("group", { name })).getAllByRole("button").map((b) => b.getAttribute("aria-label") || b.textContent).filter((x) => spots[x]);
 afterEach(cleanup);
 
 describe("分隊只有一個畫面", () => {
-  it("打開就排好；看一看不會存；按發給大家才存和發布", () => {
+  it("先問誰一定要上；都不點就由系統排；按發給大家才發布", () => {
     render(<Box />);
+    expect(screen.getByText("誰一定要上？")).toBeTruthy();
+    expect(now.days[D]).toBe(undefined);
+    auto();
     expect(seats("第 1 隊").sort()).toEqual(["小安", "小晴", "小琪", "小葵", "小雨", "小恩", "小柔"].sort());
     expect(seats("還沒上場")).toEqual(["小沐", "小荷", "小栗", "小芸", "小寧", "小夏"]);
-    expect(now.days[D]).toBe(undefined);
+    expect(now.pubs[D]).toBe(undefined);
     press("發給大家"); press("不寫，直接發給大家");
     expect(now.pubs[D].teams[0].ids).toHaveLength(7);
     expect(screen.getByRole("button", { name: "發給大家了" }).disabled).toBe(true);
   });
   it("點兩個名字就對調，發過的要再發一次", () => {
     render(<Box />);
+    auto();
     press("發給大家"); press("不寫，直接發給大家");
     press("小荷");
     press("小葵");
@@ -46,6 +51,7 @@ describe("分隊只有一個畫面", () => {
   });
   it("打開心分兩隊；切回練比賽，改過的還在", () => {
     render(<Box />);
+    auto();
     press("小荷");
     press("小葵");
     press("打開心");
@@ -56,6 +62,7 @@ describe("分隊只有一個畫面", () => {
   });
   it("剩 6 個人可以湊第 2 隊，也可以不要", () => {
     render(<Box />);
+    auto();
     press("湊第 2 隊");
     expect(now.days[D].teams).toHaveLength(2);
     expect(now.days[D].teams[1].lineup.court.filter(Boolean).length).toBeGreaterThan(3);
@@ -64,6 +71,7 @@ describe("分隊只有一個畫面", () => {
   });
   it("排好才請假：空出來，點一個人補上去", () => {
     render(<Box />);
+    auto();
     press("發給大家"); press("不寫，直接發給大家");
     const p = setLeave(now, "小琪", D, { id: "m" });
     cleanup();
@@ -76,6 +84,7 @@ describe("分隊只有一個畫面", () => {
   });
   it("陣形、輪轉、同位置互換都在名字下面，按了就存", () => {
     render(<Box />);
+    auto();
     const mode = () => now.days[D].teams[0].lineup;
     press("輪轉一格");
     const turned = mode().court;
@@ -97,6 +106,7 @@ describe("分隊只有一個畫面", () => {
   });
   it("只有名字、沒有人來，都不會壞", () => {
     render(<Box people={roster.map(({ id, name }) => ({ id, name }))} />);
+    auto();
     expect(screen.getByText(/還不知道誰會舉球/)).toBeTruthy();
     cleanup();
     render(<Box people={[]} />);
@@ -104,6 +114,7 @@ describe("分隊只有一個畫面", () => {
   });
   it("發給大家以後，學妹看得到陣形和自己站哪裡；沒上場的人看得到每一隊", () => {
     render(<Box start={setFocus(practiceOf({}), D, "先喊再動")} />);
+    auto();
     press("發給大家");
     const pub = now.pubs[D];
     const text = pubText(pub, D, roster);

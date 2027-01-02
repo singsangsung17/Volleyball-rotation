@@ -6,7 +6,7 @@ const SEATS = [3, 2, 1, 4, 5, 0];
 const cellStyle = { border: "none", background: "none", fontFamily: "inherit", color: C.ink, minHeight: 64, padding: "6px 2px", borderRadius: 8, textAlign: "center", width: "100%" };
 const small = { display: "block", fontSize: 14, color: C.muted, fontWeight: 400, minHeight: 19 };
 
-export function CourtBox({ lineup, nameOf, me = null, picked = null, gap = null, onTap = null, onGap = null, keyOf = null, drag = null, tagFor = null }) {
+export function CourtBox({ lineup, nameOf, me = null, picked = null, gap = null, onTap = null, onGap = null, keyOf = null, drag = null, tagFor = null, kept = [] }) {
   const { court, liberoId } = lineup;
   const tag = (z) => [roleOfSeat(lineup, z) || (tagFor && court[z] ? tagFor(court[z]) : ""), z === 0 ? "先發球" : ""].filter(Boolean).join("・");
   const guards = court.filter((id) => id && ((lineup.who || {})[id] || {}).libero);
@@ -14,18 +14,19 @@ export function CourtBox({ lineup, nameOf, me = null, picked = null, gap = null,
     const id = z === "libero" ? liberoId : court[z];
     const on = id ? picked === id : gap === z;
     const mine = !!id && id === me;
+    const own = !!id && !picked && gap === null && kept.includes(id);
     const key = keyOf ? keyOf(id, z) : undefined;
-    const style = { ...cellStyle, ...(keyOf && id ? GRAB : {}), ...(z === "libero" ? { minHeight: 44 } : {}), ...(on ? { background: SOFT } : {}), ...(mine ? { background: ACCENT, color: "#fff" } : {}), ...(drag && drag.key === key ? held : drag && drag.over === key ? target : {}) };
+    const style = { ...cellStyle, ...(keyOf && id ? GRAB : {}), ...(z === "libero" ? { minHeight: 44 } : {}), ...(on || own ? { background: SOFT } : {}), ...(mine ? { background: ACCENT, color: "#fff" } : {}), ...(drag && drag.key === key ? held : drag && drag.over === key ? target : {}) };
     const inner = (
       <>
-        <span style={{ display: "block", fontSize: 20, lineHeight: 1.3, fontWeight: on || mine ? 700 : 400, overflowWrap: "anywhere", ...(id ? {} : { fontSize: 17, color: on || picked ? ACCENT : z === "libero" || !onGap ? C.muted : C.red }) }}>
+        <span style={{ display: "block", fontSize: 20, lineHeight: 1.3, fontWeight: on || mine || own ? 700 : 400, overflowWrap: "anywhere", ...(id ? {} : { fontSize: 17, color: on || picked ? ACCENT : z === "libero" || !onGap ? C.muted : C.red }) }}>
           {id ? nameOf(id) || "？" : picked ? "放這裡" : z === "libero" ? "沒有" : onGap ? "缺人" : "還沒排"}
         </span>
         {z !== "libero" && <span style={{ ...small, ...(mine ? { color: "#fff" } : {}) }}>{text}</span>}
       </>
     );
     return onTap ? (
-      <button key={z} data-drag={key} aria-pressed={on} aria-label={id ? nameOf(id) : `${label}空位`} onClick={() => (id ? onTap(id) : onGap(z))} style={{ ...style, cursor: "pointer" }}>{inner}</button>
+      <button key={z} data-drag={key} aria-pressed={on} aria-description={own ? "你點的人" : undefined} aria-label={id ? nameOf(id) : `${label}空位`} onClick={() => (id ? onTap(id) : onGap(z))} style={{ ...style, cursor: "pointer" }}>{inner}</button>
     ) : <div key={z} style={style}>{inner}</div>;
   };
   const spare = roleOfSeat(lineup, 0) || liberoId;
@@ -34,8 +35,8 @@ export function CourtBox({ lineup, nameOf, me = null, picked = null, gap = null,
     <div>
       <div role="group" aria-label="場上的位置" style={{ border: `1px solid ${C.edge}`, borderRadius: "0 0 10px 10px", borderTop: "none", background: "#FAFBFC" }}>
         <div style={{ borderTop: `4px solid ${C.ink}`, textAlign: "center", fontSize: 13, color: C.muted, paddingTop: 2 }}>網子</div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", padding: "0 4px 2px" }}>{SEATS.slice(0, 3).map((z) => cell(z, roleOfSeat(lineup, z), tag(z)))}</div>
-        <div style={{ borderTop: `1px dashed ${C.edge}`, display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", padding: "2px 4px 4px" }}>{SEATS.slice(3).map((z) => cell(z, roleOfSeat(lineup, z), tag(z)))}</div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 4, padding: "0 4px 2px" }}>{SEATS.slice(0, 3).map((z) => cell(z, roleOfSeat(lineup, z), tag(z)))}</div>
+        <div style={{ borderTop: `1px dashed ${C.edge}`, display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 4, padding: "2px 4px 4px" }}>{SEATS.slice(3).map((z) => cell(z, roleOfSeat(lineup, z), tag(z)))}</div>
       </div>
       {spare && (liberoId || onGap) && (
         <div className="flex items-center" style={{ gap: 12, marginTop: 4 }}>

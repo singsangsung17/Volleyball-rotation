@@ -43,7 +43,7 @@ import { stampClip, resumeAt, alignSets } from "./domain/match/video.js";
 import { AnchorPage } from "./ui/pages/AnchorPage.jsx";
 import { clipNow } from "./ui/youtube.js";
 import { VideoPanel } from "./ui/components/VideoPanel.jsx";
-import { REACH_RADIUS, LIBERO_STEPS, receiveOf, serveOf } from "./domain/match/skill.js";
+import { REACH_RADIUS, LIBERO_STEPS, lateMiss, receiveOf, serveOf } from "./domain/match/skill.js";
 import { ACCENT, SOFT, SOFT_EDGE, btn as baseBtn, card as baseCard, lit, tint } from "./ui/theme.js";
 import { SheetPage } from "./ui/pages/SheetPage.jsx";
 import { drawCourt, drawSheet } from "./ui/sheetPng.js";
@@ -826,6 +826,7 @@ export default function RotationBoard() {
     const [date] = comingDates(practice.plan, dateOf(), nextGameOf(games, activeId, dateOf()));
     return date ? { date, drills: drillsOf(practice, date).map((d) => d.name) } : null;
   };
+  const lateNow = () => { const counted = ownSets(); return (id) => lateMiss(id, counted); };
   const missNow = () => { const counted = ownSets(); return (id) => receiveOf(id, counted).miss; };
   const applyPreset = (key) => { if (key !== teamMode) changeShape((t) => switchMode(t, key), null, "陣形"); };
   const [armedSet, setArmedSet] = useState(null);
@@ -1187,7 +1188,7 @@ export default function RotationBoard() {
 
       {team && tab === "practice" && (
         <PracticePage key={`${team.id}-${practiceAt.n}`} team={team} games={games} me={asMember ? { id: "me", name: "", playerId: null, ...(inShared ? shared.me : {}), role: "member" } : inShared ? shared.me : null}
-          start={practiceAt.date} at={practiceAt.view} lineup={squadLineup(team)} levelOf={levels()} serving={servingNow()} values={valuesNow()} missOf={missNow()} worth={worthNow()}
+          start={practiceAt.date} at={practiceAt.view} lineup={squadLineup(team)} levelOf={levels()} serving={servingNow()} values={valuesNow()} missOf={missNow()} lateOf={lateNow()} worth={worthNow()}
           onOpen={(date, i, k) => { setSquadSel({ team: activeId, date, i, pub: true }); setSelZone(null); setTab(k); }}
           onRecord={(date, i, what, more = {}) => recordSquad({ date, i, what, ...(more.vs === undefined ? {} : { vs: more.vs, serve: more.serve, round: more.round }) })} roundOn={roundOn}
           newsOf={(t, i) => newsText(t, i === 0)}

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { dateOf } from "../../domain/match/game.js";
 import { WEEK, practiceOf, awayOn, comingDates, countLeft, dayText, daysTo, lastLeave, leaveOf, nextGameOf, pastDates, weekdayOf } from "../../domain/practice/practice.js";
 import { drillsOf, FOCUS, lostOn, readyOn, showManagers, pubState, pubText, publish, squadName, squadsOn } from "../../domain/practice/squads.js";
-import { holdTeams, isArranged, powerAt } from "../../domain/practice/arrange.js";
+import { powerAt } from "../../domain/practice/arrange.js";
 import { isWaiting, setJob } from "../../domain/practice/jobs.js";
 import { chooseRecord, comesOn, dropPick, flipLeave, openSlots, picksOn, recordersOf, setPick, sideOf, withHelpers, withPicks } from "../../domain/practice/picks.js";
 import { POSITIONS } from "../../domain/team/ability.js";
@@ -86,7 +86,7 @@ function Publish({ practice, roster, date, me, onPractice, onManagers, onDrills 
 
 const TITLES = { who: "誰會來", drills: "練什麼", squads: "分隊和站位", tally: "記顆數", side: "場邊的人" };
 
-export function PracticePage({ team, games, me, start = null, at = null, lineup, levelOf, serving, values, missOf, worth = null, onPractice, onGames, onLineup, onOpen, onRecord = () => {}, onTally, onBalls, onAnalysis, whoDid = () => null, newsOf, helpers = [], roundOn = () => null }) {
+export function PracticePage({ team, games, me, start = null, at = null, lineup, levelOf, serving, values, missOf, lateOf, worth = null, onPractice, onGames, onLineup, onOpen, onRecord = () => {}, onTally, onBalls, onAnalysis, whoDid = () => null, newsOf, helpers = [], roundOn = () => null }) {
   const [today] = useState(() => dateOf());
   const practice = practiceOf(team);
   const { plan } = practice;
@@ -193,10 +193,10 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
     const roster = people.filter((e) => !leaveOf(practice, e.id, date) || TALLY_ITEMS.some(([k]) => countOn([e], date, k)));
     return (
       <div style={flat}>
-        <BackHead text={`${dayText(date)}${TITLES[view]}`} onBack={() => { if (view === "squads" && manage && people.length && !isArranged(practice, date)) onPractice((p) => holdTeams(p, team.roster, date, lineup, levelOf, serving && serving.scoreOf, values)); go(null); }} />
+        <BackHead text={`${dayText(date)}${TITLES[view]}`} onBack={() => go(null)} />
         {view === "who" && <WhoComes practice={practice} people={people} date={date} lineup={lineup} manage={manage} mayFlip={(id) => manage || me.playerId === id} onLeave={onLeave} />}
         {view === "drills" && <Drills worth={worth} practice={practice} people={people.filter((e) => !leaveOf(practice, e.id, date))} date={date} lineup={lineup} manage={manage} onPractice={onPractice} />}
-        {view === "squads" && <SquadPanel key={date} newsOf={newsOf} practice={practice} roster={team.roster} date={date} lineup={lineup} levelOf={levelOf} serving={serving} values={values} missOf={missOf} manage={manage} stampOf={(i) => stampText(whoDid([`squad${i + 1}@${date}`]), today)} onPractice={onPractice} onSent={() => go(null)} onDrills={() => go("drills")} onLineup={(i, k) => onLineup(date, i, k)} onJob={(kind, ids) => { setFrom(window.scrollY); setJobAt({ kind, ids }); window.scrollTo(0, 0); }} />}
+        {view === "squads" && <SquadPanel key={date} newsOf={newsOf} practice={practice} roster={team.roster} date={date} lineup={lineup} levelOf={levelOf} serving={serving} values={values} missOf={missOf} lateOf={lateOf} manage={manage} stampOf={(i) => stampText(whoDid([`squad${i + 1}@${date}`]), today)} onPractice={onPractice} onSent={() => go(null)} onDrills={() => go("drills")} onLineup={(i, k) => onLineup(date, i, k)} onJob={(kind, ids) => { setFrom(window.scrollY); setJobAt({ kind, ids }); window.scrollTo(0, 0); }} />}
         {view === "side" && sentPub && <SideList pub={full} nameOf={nameOf} manage={manage && date >= today} isAway={(id) => !!leaveOf(practice, id, date)} onPick={choosePick}
           helpers={helpers.map((h) => ({ ...h, text: helperText(h.id) }))} />}
         {view === "tally" && <TallyForm people={roster} date={date} manage={manage} onTally={onTally} onBalls={onBalls} onSee={onAnalysis} />}
