@@ -208,6 +208,7 @@ const turnCourt = (people) => {
   return court;
 };
 
+export const recvFor = (mode, recvMode) => (mode === LEFT && (!recvMode || recvMode === "R5") ? "R3" : recvMode || "R5");
 export const lineupFor = (base, mode, court, liberoId = null) => {
   const sameShape = base.mode === mode;
   const who = {};
@@ -216,7 +217,7 @@ export const lineupFor = (base, mode, court, liberoId = null) => {
   const kept = (key) => (!base[key] ? {} : { [key]: sameShape ? turned(base[key]) : {} });
   return {
     ...base, mode, slotRot: 0, court, liberoId, who, pri: {}, tweaks: sameShape ? turned(base.tweaks) : {}, ...kept("moved"), ...kept("why"),
-    recvMode: mode === LEFT && (!base.recvMode || base.recvMode === "R5") ? "R3" : base.recvMode || "R5",
+    recvMode: recvFor(mode, base.recvMode),
   };
 };
 

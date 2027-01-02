@@ -61,7 +61,7 @@ export function ModeSelect({ mode, onMode, disabled }) {
   );
 }
 
-export function CourtTools({ lineup, onTurn, onSwap, onSheet, onMore, news = "", onNews }) {
+export function CourtTools({ lineup, onTurn, onSwap, onSheet, onMore, onFlow = null, news = "", onNews }) {
   const tool = { ...plainBtn, minHeight: 46, padding: "4px 2px", fontSize: 15 };
   const row = (n) => ({ display: "grid", gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, gap: 6 });
   const pairs = samePairs(lineup);
@@ -76,6 +76,7 @@ export function CourtTools({ lineup, onTurn, onSwap, onSheet, onMore, news = "",
       </div>
       <div className="flex flex-wrap" style={{ columnGap: 22 }}>
         <button onClick={onSheet} style={{ ...link, minHeight: 44 }}>看六輪全圖</button>
+        {onFlow && <button onClick={onFlow} style={{ ...link, minHeight: 44 }}>一球一球走</button>}
         <button onClick={onMore} style={{ ...link, minHeight: 44, color: C.muted }}>其他設定</button>
       </div>
       {news && <button onClick={onNews} style={{ ...link, display: "block", minHeight: 44, color: C.muted }}>{news} ›</button>}
