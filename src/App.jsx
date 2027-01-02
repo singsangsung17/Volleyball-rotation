@@ -96,6 +96,7 @@ export default function RotationBoard() {
   const [renameSet, setRenameSet] = useState(null);
 
   const shared = useSyncExternalStore(share.subscribe, share.get, share.get);
+  const [games, setGames] = useState([]);
   const [rawTab, setRawTab] = useState(null);
   const [tool, setTool] = useState(null);
   const [asMember, setAsMember] = useState(false);
@@ -104,7 +105,8 @@ export default function RotationBoard() {
   const viewRole = asMember ? "member" : sharedHere ? (shared.me.role === "helper" ? "member" : shared.me.role) : "captain";
   const isHelper = !asMember && sharedHere && shared.me.role === "helper";
   const onlyLook = viewRole === "member" && (asMember || !trying);
-  const wanted = rawTab || (viewRole === "member" || setupStep(teams.find((t) => t.id === activeId) || { roster: [], court: [] }).at > 0 ? "practice" : "players");
+  const matchDay = viewRole !== "coach" && !isHelper && (nextGameOf(games, activeId, dateOf()) || {}).date === dateOf();
+  const wanted = rawTab || (matchDay ? "match" : viewRole === "member" || setupStep(teams.find((t) => t.id === activeId) || { roster: [], court: [] }).at > 0 ? "practice" : "players");
   const tab = tool ? "tool" : onlyLook && ["lineup", "setup"].includes(wanted) ? "sheet" : viewRole === "member" && wanted === "analysis" ? "players" : wanted;
   const setTab = (k) => { setRawTab(k); setTool(null); };
   const [selZone, setSelZone] = useState(null);
@@ -125,7 +127,6 @@ export default function RotationBoard() {
   const [pickSet, setPickSet] = useState(false);
   const [match, setMatch] = useState(null);
   const [sets, setSets] = useState([]);
-  const [games, setGames] = useState([]);
   const heldId = match ? setId(match) : null;
   const shownSets = useMemo(() => lendPairs(joinParts(heldId ? sets.map((x) => (setId(x) === heldId ? { ...x, gameId: null, teamId: null } : x)) : sets)), [sets, heldId]);
   const revising = !!match && sets.some((x) => isHeld(match, setId(x)));

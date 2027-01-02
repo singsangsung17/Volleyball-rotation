@@ -161,12 +161,14 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
     return (
       <div style={flat}>
         {top}{strip((d) => (me.playerId && leaveOf(practice, me.playerId, d) ? "請假" : ""))}
-        {me.playerId ? (
+        {sentPub && me.playerId && !away ? (
+          <div className="flex items-center" style={{ fontSize: 16 }}><span style={{ flex: 1 }}>你這次會來</span><button onClick={() => onLeave(me.playerId, date, true)} style={{ ...link, minHeight: 44 }}>改成請假</button></div>
+        ) : me.playerId ? (
           <div role="group" aria-label={`${dayText(date)}會不會來`} className="flex gap-2" style={{ marginTop: 8 }}>
             {[[false, "會來"], [true, "請假"]].map(([k, l]) => <button key={l} aria-pressed={!!away === k} onClick={() => onLeave(me.playerId, date, k)} style={{ ...choose(!!away === k), flex: 1, minHeight: 46, fontSize: 16 }}>{l}</button>)}
           </div>
         ) : <div style={{ ...note, marginTop: 8 }}>你的連結沒有對到名單上的人，請管理員從名單上點你的名字，產生新的連結。</div>}
-        <div style={{ ...note, marginTop: 6 }}>之後的也可以先填。同學看不到誰請假，只有管理員和教練看得到。</div>
+        {!(sentPub && me.playerId && !away) && <div style={{ ...note, marginTop: 6 }}>之後的也可以先填。同學看不到誰請假，只有管理員和教練看得到。</div>}
         {pubbed(me.playerId)}
       </div>
     );
@@ -214,7 +216,9 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
   const others = [["學習", learn.length], ["練球", help.filter((x) => x.do === "ball").length], ["幫忙練陣型", help.filter((x) => x.do === "form").length], ["記錄", record.length - waiting], ["還沒上場", waiting]].filter(([, n]) => n);
   const counted = TALLY_ITEMS.map(([k, l, good]) => [k === "serve" ? `${l}進` : `${l}${good}`, teamOn(people, date, k)]).filter(([, x]) => x);
   const lostAt = (d) => manage && d >= today && lostOn(practice, team.roster, d).length > 0;
-  const main = date < today ? (counted.length ? null : ["tally", "記這次的顆數"]) : !written && !teams.length && !practice.pubs[date] ? ["who", "開始排這次練習"] : null;
+  const asked = written || teams.length > 0 || people.some((e) => { const x = leaveOf(practice, e.id, date); return x && !x.own; });
+  const todo = manage && date >= today ? [[asked, "who", "登記請假"], [written, "drills", "寫練什麼"], [teams.length, "squads", "分隊和站位"]].filter(([ok]) => !ok).map(([, k, l]) => [k, l]) : [];
+  const main = date < today ? (counted.length ? null : ["tally", "記這次的顆數"]) : !written && !teams.length && !practice.pubs[date] ? todo[0] : null;
   const sent = !main && date >= today && !teams.length && pubState(practice, team.roster, date) === "same";
   const spare = openSlots(full);
   const side = sideOf(full, (id) => !!leaveOf(practice, id, date));
@@ -224,7 +228,8 @@ export function PracticePage({ team, games, me, start = null, at = null, lineup,
   return (
     <div style={flat}>
       {top}{strip((d) => (lostAt(d) ? "缺人" : ""))}
-      <Row name="誰會來" text={`${away.length ? `${away.map((e) => e.name).join("、")}請假` : "沒有人請假"}${here.length ? `，球經${here.map((h) => h.name).join("、")}會來` : ""}`} right={`${people.length - away.length} 人`} stamp={stampText(lastLeave(practice, people, date), today)} onClick={() => go("who")} />
+      {todo.length > 0 && <div style={{ margin: "14px 0 4px" }}><div style={{ fontSize: 22, fontWeight: 800 }}>{dayText(date)}還有 {todo.length} 件沒弄</div><div style={{ fontSize: 16, marginTop: 2 }}>{todo.map(([, l]) => l).join("、")}</div></div>}
+      <Row name="誰會來" text={`${away.length ? `${away.map((e) => e.name).join("、")}請假` : todo.some(([k]) => k === "who") ? "還沒有人登記請假" : "沒有人請假"}${here.length ? `，球經${here.map((h) => h.name).join("、")}會來` : ""}`} right={`${people.length - away.length} 人`} stamp={stampText(lastLeave(practice, people, date), today)} onClick={() => go("who")} />
       <Row name="練什麼" text={drills.length ? drills.map((d) => d.name).join("、") : written ? "只寫了要注意什麼" : "還沒寫"} right={drills.length ? `${drills.length} 項` : ""} stamp={drills.length ? stampText(whoDid([`drills@${date}`]), today) : null} onClick={() => go("drills")} />
       <Row name="分隊和站位" text={teams.length ? `${teams.map((t, i) => `${squadName(i)} ${t.ids.length} 人`).join("，")}${others.map(([l, n]) => `，${l} ${n} 人`).join("")}${empty ? "，還缺人" : ""}` : "還沒分隊"} right={teams.length ? `${teams.length} 隊` : ""} stamp={teams.length ? stampText(whoDid([1, 2, 3].map((n) => `squad${n}@${date}`).concat(date)), today) : null} onClick={() => go("squads")} />
       {sentPub && sentPub.teams.length > 0 && date >= today && <Row name="場邊的人" text={sideText} right={`記錄 ${spare.have}／${spare.need}`} onClick={() => go("side")} />}

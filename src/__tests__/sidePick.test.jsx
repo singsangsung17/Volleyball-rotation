@@ -46,7 +46,7 @@ describe("場邊的人：畫面", () => {
     press(/在旁邊練球/);
     expect(picksOn(now(), D).x.do).toBe("ball");
     press(/幫忙記錄/);
-    press("請假");
+    press("改成請假");
     expect(picksOn(now(), D).x.do).toBe("");
   });
   it("沒填位置的人，先選要看誰", () => {
