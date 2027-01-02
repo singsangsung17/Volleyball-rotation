@@ -13,7 +13,7 @@ describe("快球和慢球的防守範圍", () => {
     expect(["recv", "d1", "d2", "d3"].map(paceOf)).toEqual(["slow", "fast", "fast", "fast"]);
     expect([reachArea({}, "fast"), reachArea({ steps: null }, "slow")]).toEqual([{ r: 8, sure: false }, { r: 22, sure: false }]);
     expect([0, 1, 2, 3].map((fastSteps) => reachArea({ fastSteps }, "fast"))).toEqual([null, { r: 8, sure: true }, { r: 11, sure: true }, { r: 16, sure: true }]);
-    expect([1, 2, 3].map((steps) => reachArea({ steps }, "slow").r)).toEqual([11, 22, 27]);
+    expect([1, 2, 3, 4].map((steps) => reachArea({ steps }, "slow").r)).toEqual([11, 22, 27, 33]);
     expect([isSure({ fastSteps: 0 }, "fast"), reachArea({}, "slow", false)]).toEqual([true, null]);
   });
   it("沒填過是不確定；選中間那一格就確定，按不確定會清掉", () => {

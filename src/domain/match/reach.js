@@ -6,9 +6,10 @@ export const REACH = {
     { value: 3, r: 16, name: "一大步", say: "跨大步接得到" },
   ] },
   slow: { key: "steps", name: "慢球", usual: 2, levels: [
-    { value: 1, r: 11, name: "一步", say: "一步內接得到" },
-    { value: 2, r: 22, name: "兩步", say: "跑兩步接得到" },
-    { value: 3, r: 27, name: "三步", say: "跑三步也接得到" },
+    { value: 1, r: 11, name: "一步", say: "動作穩定" },
+    { value: 2, r: 22, name: "兩步", say: "動作+腳步穩定" },
+    { value: 3, r: 27, name: "三步", say: "動作+腳步穩定" },
+    { value: 4, r: 33, name: "三步以上", say: "動作+腳步穩定" },
   ] },
 };
 

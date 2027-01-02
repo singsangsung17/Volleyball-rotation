@@ -43,7 +43,7 @@ export function ReachBar({ e, pace, label, onPatch }) {
         )}
       </div>
       <div className="flex items-center" style={{ marginLeft: 84, gap: 8, fontSize: 15, lineHeight: 1.5 }}>
-        <span style={{ flex: 1 }}>{sure ? <><b style={{ color: ACCENT }}>{now.name}</b><span style={{ color: C.muted, marginLeft: 12 }}>{now.say}</span></> : <span style={{ color: C.muted }}>圖上先用虛線畫「{now.name}」</span>}</span>
+        <span style={{ flex: 1 }}>{sure ? <><b style={{ color: ACCENT }}>{now.name}</b><span style={{ color: C.muted, marginLeft: 8 }}>{now.say}</span></> : <span style={{ color: C.muted }}>圖上先用虛線畫「{now.name}」</span>}</span>
         {onPatch && <button aria-pressed={!sure} aria-label={`${e.name || "？"}的${name}不確定`} onClick={() => { if (sure) onPatch(e.id, { [key]: null }); }} style={{ ...choose(!sure), minHeight: 44, padding: "0 10px", fontSize: 15, whiteSpace: "nowrap" }}>不確定</button>}
       </div>
     </div>
