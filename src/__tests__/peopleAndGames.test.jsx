@@ -14,7 +14,8 @@ describe("球員名單", () => {
   it("寫出會打、在練和志願；沒填的會說", () => {
     const roster = [{ id: "a", name: "甲", number: 10, able: { 大砲: 2, 副攻: 1 }, wish1: "大砲", wish2: "副攻" }, { id: "b", name: "乙" }];
     render(<PlayersPage roster={roster} sets={[]} games={[]} keepWhy={() => null} />);
-    expect(screen.getByRole("button", { name: "看甲" }).textContent).toContain("#10會打大砲，在練副攻・志願 大砲、副攻");
+    const lines = [...screen.getByRole("button", { name: "看甲" }).querySelectorAll('span[style*="block"]')].map((x) => x.textContent);
+    expect(lines).toEqual(["會打：大砲", "在練：副攻", "志願：大砲、副攻"]);
     expect(screen.getByRole("button", { name: "看乙" }).textContent).toContain("還沒勾會打的位置");
   });
 });

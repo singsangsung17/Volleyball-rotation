@@ -12,13 +12,13 @@ import { PositionView } from "./PositionView.jsx";
 
 const VIEWS = [["person", "看人"], ["ability", "看項目"], ["position", "看位置"]];
 
-const placeText = (e) => {
+const placeLines = (e) => {
   const learns = learnsOf(e);
   const plays = playsOf(e);
   const wish = [e.wish1, e.wish2].filter(Boolean);
-  const marked = [plays.length && `會打${plays.join("、")}`, learns.length && `在練${learns.join("、")}`].filter(Boolean).join("，");
+  const marked = [plays.length && `會打：${plays.join("、")}`, learns.length && `在練：${learns.join("、")}`];
   const able = Object.values(e.able || {}).some(Boolean);
-  return [able ? marked : e.role ? `位置 ${e.role}` : "還沒勾會打的位置", wish.length && `志願 ${wish.join("、")}`].filter(Boolean).join("・");
+  return [...(able ? marked : [e.role ? `位置：${e.role}` : "還沒勾會打的位置"]), wish.length && `志願：${wish.join("、")}`].filter(Boolean);
 };
 
 export function PlayersPage({ roster, sets, games, keepWhy, locked = false, seeOnly = null, onAdd, onAddNames, onImport, onPatch, onRemove }) {
@@ -93,7 +93,7 @@ export function PlayersPage({ roster, sets, games, keepWhy, locked = false, seeO
             {view === "person" && !seeOnly && !roster.some((e) => e.id === who) && roster.map((e) => (
               <button key={e.id} onClick={() => setWho(e.id)} aria-label={`看${e.name || "？"}`} className="flex items-center gap-2"
                 style={{ ...btn, width: "100%", border: "none", borderTop: `1px solid ${C.edge}`, borderRadius: 0, background: "none", textAlign: "left", padding: "10px 2px" }}>
-                <span style={{ flex: 1 }}><b style={{ fontSize: 17 }}>{e.name || "還沒有名字"}</b>{Number.isInteger(e.number) && <span style={{ ...hint, marginLeft: 8 }}>#{e.number}</span>}<span style={{ ...hint, display: "block" }}>{placeText(e)}</span></span>
+                <span style={{ flex: 1 }}><b style={{ fontSize: 17 }}>{e.name || "還沒有名字"}</b>{Number.isInteger(e.number) && <span style={{ ...hint, marginLeft: 8 }}>#{e.number}</span>}{placeLines(e).map((x) => <span key={x} style={{ ...hint, display: "block" }}>{x}</span>)}</span>
                 <span aria-hidden style={{ color: C.muted, fontSize: 18 }}>›</span>
               </button>
             ))}
