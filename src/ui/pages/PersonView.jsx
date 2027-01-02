@@ -135,7 +135,7 @@ export function PersonView({ roster, sets, levelOf, games, who, setWho, keepWhy,
                     <tr key={r.gameId || "none"} style={{ borderTop: `1px solid ${C.edge}` }}>
                       <td style={{ padding: "8px 4px", minWidth: 110 }}>
                         <b>{r.game ? r.game.name : "沒有比賽資料"}</b>
-                        {r.game && <div style={hint}>{r.game.date}{r.game.opponent && `・對 ${r.game.opponent}`}</div>}
+                        {r.game && <div style={hint}>{r.game.date}{r.game.opponent && `・vs ${r.game.opponent}`}</div>}
                       </td>
                       {COLS.map(([k]) => <td key={k} style={{ ...cell, fontWeight: 700 }}>{r[k]}</td>)}
                     </tr>

@@ -9,6 +9,7 @@ import { ACCENT, SOFT_EDGE, act, btn, primary, card, field, flat, note, sub, tit
 import { onCourt } from "../../domain/rotation/rotation.js";
 import { Field } from "../components/Field.jsx";
 import { Row } from "../components/Row.jsx";
+import { Versus } from "../components/Versus.jsx";
 import { ImportList } from "./ImportList.jsx";
 import { ClashCard } from "./ClashCard.jsx";
 import { clashesOf } from "../../domain/match/pairs.js";
@@ -284,7 +285,7 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
           ) : (
             <>
               <div className="flex items-center" style={{ gap: 8 }}>
-                <h1 style={{ flex: 1, fontSize: 22, fontWeight: 800, margin: 0 }}>{game.opponent ? `對 ${game.opponent}` : game.name}</h1>
+                <h1 style={{ flex: 1, fontSize: 22, fontWeight: 800, margin: 0 }}>{game.opponent ? <Versus team={game.opponent} /> : game.name}</h1>
                 {may("game", game.id) && <button onClick={() => { setTools(!tools); setArmed(null); }} aria-label="這場比賽的更多功能" aria-expanded={tools} style={{ ...btn, minHeight: 44, minWidth: 44, fontWeight: 800 }}>⋯</button>}
               </div>
               <div className="flex items-baseline flex-wrap" style={{ gap: 14 }}>
@@ -368,7 +369,7 @@ export function GamesPage({ team, games, sets, match, openId, setOpenId, onCreat
   const cups = groupCups(played);
   const dateIn = (d) => (daysTo(d, today) > 300 ? d : dayText(d));
   const row = (g, inCup = false) => (
-    <Row key={g.id} name={g.opponent ? `對 ${g.opponent}` : g.name} right={scoreOf(g)} onClick={() => open(g.id)}
+    <Row key={g.id} name={g.opponent ? <Versus team={g.opponent} /> : g.name} right={scoreOf(g)} onClick={() => open(g.id)}
       text={<span style={note}>{[!inCup && g.opponent && g.name, dateIn(g.date), !inCup && (g.kind || "沒分類"), BEST_LABEL[g.bestOf]].filter(Boolean).join("・")}</span>} />
   );
   const winText = (list) => {
