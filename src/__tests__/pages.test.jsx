@@ -31,10 +31,10 @@ describe("頁數整理", () => {
     press("隊伍設定"); press(/^每種陣形預設站哪裡/);
     expect(screen.getByText(/按住圓圈拖動/)).toBeTruthy();
   });
-  it("隊員三頁，只能看陣容，不能改", () => {
+  it("隊員四頁，正式陣容只能看，不能改", () => {
     press("隊伍設定");
     press(/^看隊員看到的樣子/);
-    expect(nav()).toEqual(["練習", "比賽", "我的"]);
+    expect(nav()).toEqual(["練習", "比賽", "我的", "陣容"]);
     press("比賽"); press(/^正式陣容/); press("六輪全圖");
     expect(has("輪轉一格")).toBe(false);
     expect(screen.queryByLabelText("幾個人接發球")).toBe(null);
