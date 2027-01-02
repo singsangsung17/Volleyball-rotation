@@ -20,7 +20,7 @@ export const MODE_VARIANTS = {
   輪舉: ["A"],
 };
 export const MODE_KEYS = Object.keys(MODE_VARIANTS);
-export const MODE_ORDER = ["輪舉", "砲背(雙)", "中砲(雙)", "砲中(雙)", "單舉", "砲中背(雙)"];
+export const MODE_ORDER = ["輪舉", "砲背(雙)", "中砲(雙)", "砲中(雙)", "砲中背(雙)", "單舉"];
 export const MODE_LABEL = {
   "砲中(雙)": "4-2 砲中（舉砲中）",
   "中砲(雙)": "4-2 砲中（舉中砲）",
