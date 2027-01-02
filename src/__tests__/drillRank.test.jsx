@@ -68,7 +68,7 @@ describe("練什麼的排名", () => {
     press("接發排名");
     const order = () => [...screen.getByRole("group", { name: "誰最需要練" }).querySelectorAll("b")].map((x) => x.textContent).filter((t) => !t.includes("%"));
     expect(order()).toEqual(["學砲", "砲", "沒勾"]);
-    expect(document.body.textContent).toContain("打 4-2 舉砲中，攔中不用接發");
+    expect(document.body.textContent).toContain("打 4-2 砲中（舉砲中），攔中不用接發");
     press("看全部 4 人");
     expect(order()).toEqual(["學砲", "砲", "沒勾", "攔"]);
     press("發球排名");

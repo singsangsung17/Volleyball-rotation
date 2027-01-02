@@ -46,7 +46,7 @@ describe("系統先排一版", () => {
     expect([p.mode, p.lack]).toEqual(["砲背(雙)", ["攔中", "攔中"]]);
     const plan = planOn(practiceOf({}), team, D, { court: [], mode: LEFT });
     const [t] = go(team, "game", () => 0, { court: [], mode: LEFT });
-    expect(adviceOf(plan, t.lineup, none)).toBe("平常打 4-2 舉砲中，這次少 2 個攔中，先排 4-2 兩邊。");
+    expect(adviceOf(plan, t.lineup, none)).toBe("平常打 4-2 砲中（舉砲中），這次少 2 個攔中，先排 4-2 兩邊。");
     expect(planFor(quick, "砲背(雙)").mode).toBe("砲背(雙)");
     expect(adviceOf(planOn(practiceOf({}), quick, D, { mode: LEFT }), go(quick, "game", () => 0, { court: [], mode: LEFT })[0].lineup, none)).toBe(null);
   });
@@ -123,7 +123,7 @@ describe("系統先排一版", () => {
     expect(say(12, 40)).toBe("接發球每 10 球失誤 3 球，偏多，可以先打 4-2 兩邊。");
     expect([say(8, 40), say(20, 29)]).toEqual([null, null]);
     const sides = { court: [], mode: "砲背(雙)" };
-    expect(say(4, 40, go(quick, "game", () => 0, sides)[0].lineup, planOn(practiceOf({}), quick, D, sides))).toBe("接發球每 10 球失誤 1 球，很穩，可以試 4-2 舉砲中。");
+    expect(say(4, 40, go(quick, "game", () => 0, sides)[0].lineup, planOn(practiceOf({}), quick, D, sides))).toBe("接發球每 10 球失誤 1 球，很穩，可以試 4-2 砲中（舉砲中）。");
   });
   it("打開心：沒人想舉就輪舉，會舉的隔開；有兩個想舉就讓這兩個舉", () => {
     const all = Array.from({ length: 13 }, (_, i) => mk(`p${i}`, "大砲", i < 6 ? { 舉球: 2, 大砲: 2 } : undefined));

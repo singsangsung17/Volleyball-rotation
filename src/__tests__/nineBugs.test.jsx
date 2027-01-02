@@ -75,7 +75,7 @@ describe("9 個 bug", () => {
     press("下一步");
     press("沒有固定，一天一天加");
     press("陣容");
-    press(/^4-2 舉中砲$/);
+    press(/^4-2 砲中（舉中砲）$/);
     await waitFor(() => expect(stored().teams[1].mode).toBe("中砲(雙)"), { timeout: 3000 });
   });
   it("4. 排過練習的陣容再記正式比賽，用的是正式陣容", async () => {
