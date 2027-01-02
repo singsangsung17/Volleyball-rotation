@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { C } from "../../foundation/constants.js";
-import { WEEK, dayText, flipDate, isPractice, leaveOf, toggleWeek, weekdayOf } from "../../domain/practice/practice.js";
+import { WEEK, dayText, daysTo, flipDate, isPractice, leaveOf, toggleWeek, weekdayOf } from "../../domain/practice/practice.js";
 import { addDrill, addFocus, drillsOf, dropDrill, FOCUS, focusOf, lastNote, patchDrill, setFocus } from "../../domain/practice/squads.js";
 import { lastNext } from "../../domain/practice/review.js";
 import { adviceOf, rankOf } from "../../domain/practice/rank.js";
@@ -207,6 +207,31 @@ export function TallyForm({ people, date, manage, onTally, onBalls, onSee }) {
       </div>
       <button onClick={onSee} style={{ ...act, marginTop: 16 }}>看每個人的變化</button>
     </>
+  );
+}
+
+const LABEL_TONE = { 缺人: C.red, 不會來: C.red, 會來: C.green };
+export function DateStrip({ dates, date, today, label, onPick, game = null }) {
+  const box = useRef(null);
+  useEffect(() => {
+    const el = box.current && box.current.querySelector("[aria-pressed=true]");
+    if (el) box.current.scrollLeft = el.offsetLeft - box.current.offsetLeft - 4;
+  }, [date, dates.length]);
+  const match = game && <div key="game" style={{ ...choose(false), cursor: "default", flex: "1 0 62px", minHeight: 54, padding: "4px 2px", textAlign: "center" }}><span style={{ display: "block", fontSize: 17 }}>{dayText(game.date).split("（")[0]}</span><b style={{ display: "block", fontSize: 14 }}>比賽</b></div>;
+  const gameAt = game ? dates.filter((d) => d < game.date).length : -1;
+  return (
+    <div ref={box} role="group" aria-label="哪一次練習" className="flex" style={{ gap: 6, overflowX: "auto", paddingBottom: 6 }}>
+      {dates.map((d, i) => {
+        const n = daysTo(today, d);
+        return [i === gameAt && match, (
+          <button key={d} aria-pressed={d === date} aria-label={dayText(d)} onClick={() => onPick(d)} style={{ ...choose(d === date), flex: "1 0 62px", minHeight: 54, padding: "4px 2px" }}>
+            <span style={{ display: "block", fontSize: 17 }}>{dayText(d).split("（")[0]}</span>
+            <span style={{ display: "block", fontSize: 14, fontWeight: 400, ...(LABEL_TONE[label(d)] ? { color: LABEL_TONE[label(d)], fontWeight: 700 } : {}) }}>{label(d) || (n === 0 ? "今天" : n === 1 ? "明天" : n < 0 ? "練過了" : WEEK[weekdayOf(d)])}</span>
+          </button>
+        )];
+      })}
+      {gameAt === dates.length && match}
+    </div>
   );
 }
 

@@ -68,6 +68,36 @@ describe("練習頁", () => {
     press("會來");
     expect(last().leaves.p1.dates).toEqual({});
   });
+  it("管理層打開先看到還有幾件沒弄，按鈕帶去做第一件", () => {
+    render(<Host start={planned} me={{ id: "c", name: "隊長", role: "captain", playerId: null }} />);
+    const text = () => document.body.textContent;
+    expect(text()).toContain("還有 3 件沒弄登記請假、寫練什麼、分隊和站位");
+    expect(text()).toContain("還沒有人登記請假");
+    press("登記請假");
+    press("甲會來");
+    press("回到上一頁");
+    expect(text()).toContain("還有 2 件沒弄寫練什麼、分隊和站位");
+    press("寫練什麼");
+    press("加接發");
+    press("回到上一頁");
+    expect(text()).toContain("還有 1 件沒弄分隊和站位");
+    expect(screen.getByRole("button", { name: "發給大家" })).toBeTruthy();
+  });
+  it("學妹自己請假不算登記過；沒有人請假時，寫了練什麼就不再提醒", () => {
+    const own = { ...planned, practice: { ...planned.practice, leaves: { p1: { dates: { "2027-01-02": { id: "m", name: "甲", own: true, at: 1 } } } } } };
+    render(<Host start={own} me={null} />);
+    expect(document.body.textContent).toContain("還有 3 件沒弄");
+    expect(document.body.textContent).toContain("甲請假");
+    cleanup();
+    render(<Host start={{ ...planned, practice: { ...planned.practice, days: { "2027-01-02": { teams: [], record: {}, drills: [{ name: "接發", note: "" }] } } } }} me={null} />);
+    expect(document.body.textContent).toContain("還有 1 件沒弄分隊和站位");
+    expect(document.body.textContent).toContain("沒有人請假");
+  });
+  it("教練的練習頁沒有提醒還有幾件沒弄", () => {
+    render(<Host start={planned} me={{ id: "k", name: "教練", role: "coach", playerId: null }} />);
+    expect(document.body.textContent).not.toContain("件沒弄");
+    expect(document.body.textContent).toContain("沒有人請假");
+  });
   it("發給大家以後有人請假，管理層不用點進去就知道少誰，請假的人看到的是請假", () => {
     const day = "2027-01-02";
     const far = "2027-01-05";

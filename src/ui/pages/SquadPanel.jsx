@@ -79,7 +79,7 @@ export function SquadPanel({ practice: stored, roster, date, lineup, manage, lev
   const jobs = Object.fromEntries([
     ...learn.map((x) => [x.id, { x, tag: "學習", text: learnText(x) }]),
     ...help.map((x) => [x.id, { x, tag: x.do === "ball" ? "在旁邊練球" : "幫忙練陣型", text: helpText(x) }]),
-    ...record.filter((r) => !isWaiting(r)).map((x) => [x.id, { x, tag: "記錄", text: x.what ? `記${squadName(x.team)}，${whatText(x.what)}` : x.note }]),
+    ...record.filter((r) => !isWaiting(r)).map((x) => [x.id, { x, tag: "記錄", text: x.what ? `幫${squadName(x.team)}${whatText(x.what)}` : x.note }]),
   ]);
   const off = [...new Set([...teams.flatMap((t) => t.ids.filter((id) => !seated.includes(id))), ...record.filter(isWaiting).map((r) => r.id), ...Object.keys(jobs)])];
   const waiting = off.filter((id) => !jobs[id]);

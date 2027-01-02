@@ -2,6 +2,7 @@
 import { describe, it, expect, afterEach, beforeEach } from "vitest";
 import { render, screen, fireEvent, cleanup, within } from "@testing-library/react";
 import App from "../App.jsx";
+import { dateOf } from "../domain/match/game.js";
 
 const ids = ["甲", "乙", "丙", "丁", "戊", "己"];
 const save = {
@@ -80,5 +81,23 @@ describe("頁數整理", () => {
     press("回到上一頁");
     expect(has("匯出備份")).toBe(false);
     expect(nav()).toHaveLength(5);
+  });
+});
+
+describe("比賽當天", () => {
+  const on = () => within(screen.getByRole("navigation")).getAllByRole("button").find((b) => b.getAttribute("aria-current")).textContent;
+  const openWith = async (date) => {
+    cleanup();
+    window.localStorage.setItem("volley-squad-v1", JSON.stringify({ ...save, games: [{ id: "g", teamId: "t", name: "新年盃", date, kind: "正式比賽" }] }));
+    render(<App />);
+    await screen.findByRole("navigation");
+  };
+  it("有正式比賽的那天先到比賽，其他天先到練習，也點得回練習", async () => {
+    await openWith("2999-01-01");
+    expect(on()).toBe("練習");
+    await openWith(dateOf());
+    expect(on()).toBe("比賽");
+    press("練習");
+    expect(on()).toBe("練習");
   });
 });

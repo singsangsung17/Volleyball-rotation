@@ -4,6 +4,7 @@ import { isWaiting, jobTrouble, spotsOf, whatText } from "../../domain/practice/
 import { FOCUS, helperLines, squadName } from "../../domain/practice/squads.js";
 import { PARTS } from "../../domain/match/parts.js";
 import { CourtBox } from "../components/CourtBox.jsx";
+import { LearnRecord } from "./RecordLesson.jsx";
 import { RestRecord, SideChoice } from "./SidePick.jsx";
 import { withHelpers, withPicks } from "../../domain/practice/picks.js";
 import { act, btn, link, note, plainBtn, sub } from "../theme.js";
@@ -54,9 +55,10 @@ function Writer({ r, pub, nameOf, onRecord }) {
       <div style={big}>你這次幫忙記錄</div>
       {!t ? <div style={{ fontSize: 16 }}>{r.note || "要記哪一隊，問一下管理員。"}</div> : (
         <>
-          <div style={{ fontSize: 17 }}>記<b>{squadName(r.team)}</b>，<b>{whatText(r.what)}</b></div>
+          <div style={{ fontSize: 17 }}>幫<b>{squadName(r.team)}</b><b>{whatText(r.what)}</b></div>
           <div style={box}><b>一球打完再按</b><div style={note}>{HOW[r.what] || `${PARTS[r.what].tip}比分由另一個人記。`}</div></div>
           {isSet(t) ? <button onClick={() => onRecord(r.team, r.what)} style={{ ...act, marginTop: 12 }}>開始記</button> : <div style={{ ...note, marginTop: 10 }}>這一隊的站位排好以後，這裡會出現「開始記」。</div>}
+          <LearnRecord what={r.what} />
         </>
       )}
     </div>

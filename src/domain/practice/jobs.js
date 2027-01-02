@@ -1,5 +1,6 @@
-export const WHATS = [["all", "每一球都記"], ["score", "只記比分"], ["recv", "只記接發"], ["atk", "只記攻擊"], ["blk", "只記攔網"]];
-export const whatText = (k) => (WHATS.find(([x]) => x === k) || WHATS[0])[1];
+export const WHATS = [["all", "記分"], ["score", "只記比分"], ["recv", "記接發"], ["atk", "記攻擊"], ["blk", "記攔網"]];
+export const SERVE_TEXT = "記發球";
+export const whatText = (k) => (k === "serve" ? SERVE_TEXT : (WHATS.find(([x]) => x === k) || WHATS[0])[1]);
 
 export const jobsOf = (practice, date) => (practice.days[date] || {}).jobs || {};
 export const setJob = (practice, date, id, job) => {

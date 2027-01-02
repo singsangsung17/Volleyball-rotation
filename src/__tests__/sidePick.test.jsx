@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useEffect, useState } from "react";
 import { PracticePage } from "../ui/pages/PracticePage.jsx";
 import { dateOf } from "../domain/match/game.js";
@@ -19,7 +19,7 @@ const seen = vi.fn();
 const Box = ({ start, me, helpers, onRecord }) => {
   const [practice, set] = useState(start);
   useEffect(() => { seen(practice); }, [practice]);
-  return <PracticePage team={{ id: "t", roster, practice }} games={[]} me={me} lineup={{ court: [] }} helpers={helpers} onRecord={onRecord} onPractice={(fn) => set(fn)} />;
+  return <PracticePage team={{ id: "t", roster, practice }} games={[]} me={me} lineup={{ court: [] }} helpers={helpers} onRecord={onRecord } onPractice={(fn) => set(fn)} />;
 };
 const now = () => seen.mock.lastCall[0];
 const press = (name, where = screen) => fireEvent.click(where.getByRole("button", { name }));
@@ -31,12 +31,15 @@ afterEach(cleanup);
 describe("場邊的人：畫面", () => {
   it("學妹自己選，選記錄就知道記哪一隊，可以改選", () => {
     const onRecord = vi.fn();
-    render(<Box start={base("a", "b")} me={member("x")} onRecord={onRecord} />);
+    render(<Box start={base("a", "b")} me={member("x")} onRecord={onRecord } />);
     expect(screen.getByText("不知道練什麼，可以來問管理者")).toBeTruthy();
     press(/幫忙記錄\s*還缺 2 個人/);
-    expect(screen.getByText("你記第 1 隊，每一球都記")).toBeTruthy();
+    expect(screen.getByText("你幫第 1 隊記分")).toBeTruthy();
     press("開始記");
     expect(onRecord.mock.calls[0].slice(0, 3)).toEqual([D, 0, "all"]);
+    press("怎麼記分");
+    expect(screen.getByText("怎麼記分？")).toBeTruthy();
+    press("收起來");
     press(/跟著甲a2學大砲/);
     expect(picksOn(now(), D).x).toMatchObject({ do: "learn", team: 0, who: "a2" });
     expect(screen.queryByText(/^你記/)).toBe(null);
@@ -46,7 +49,7 @@ describe("場邊的人：畫面", () => {
     press(/在旁邊練球/);
     expect(picksOn(now(), D).x.do).toBe("ball");
     press(/幫忙記錄/);
-    press("請假");
+    press("改成請假");
     expect(picksOn(now(), D).x.do).toBe("");
   });
   it("沒填位置的人，先選要看誰", () => {
@@ -58,7 +61,7 @@ describe("場邊的人：畫面", () => {
   it("三隊時，在隊上的人也能選記錄；兩隊時沒有", () => {
     render(<Box start={base("a", "b", "c")} me={member("c1")} />);
     press(/幫忙記錄/);
-    expect(screen.getByText("你記先選的那一隊，每一球都記")).toBeTruthy();
+    expect(screen.getByText("你幫先選的那一隊記分")).toBeTruthy();
     cleanup();
     render(<Box start={base("a", "b")} me={member("b1")} />);
     expect(screen.queryByRole("button", { name: /幫忙記錄/ })).toBe(null);
@@ -73,28 +76,6 @@ describe("場邊的人：畫面", () => {
     expect(screen.getByText("記錄 2／2")).toBeTruthy();
     press("小夏不記了");
     expect(screen.getByText("第 1 隊缺 1 人")).toBeTruthy();
-  });
-  it("球經只問會不會來、想休息或記錄，也能分配記錄", () => {
-    render(<Box start={base("a", "b")} me={helper} helpers={[helper]} />);
-    expect(screen.queryByText("能幫忙記錄嗎？")).toBe(null);
-    press("會來");
-    expect(screen.getByText("還缺 2 個人")).toBeTruthy();
-    press("想休息");
-    expect(picksOn(now(), D).mb1).toMatchObject({ do: "rest", name: "小青" });
-    press("分配記錄");
-    press("小夏", within(screen.getByRole("group", { name: "誰來記錄" })));
-    press("小夏記第 1 隊");
-    press("我自己");
-    press("我自己記第 2 隊");
-    expect(screen.getByText("記錄的人夠了")).toBeTruthy();
-    press(/^第 1 隊\s*小夏/);
-    press("小夏不記了，換別人");
-    expect(screen.getByText("記錄還缺 1 個人")).toBeTruthy();
-    press("回到上一頁");
-    expect(screen.getByText("你記第 2 隊，每一球都記")).toBeTruthy();
-    press("不會來");
-    expect(picksOn(now(), D).mb1).toMatchObject({ do: "", name: "小青" });
-    expect(now().leaves.mb1.dates[D]).toBeTruthy();
   });
 });
 

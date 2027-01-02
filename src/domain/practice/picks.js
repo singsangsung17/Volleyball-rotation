@@ -70,7 +70,11 @@ export const lackText = ({ lack }) => (lack ? `還缺 ${lack} 個人` : "人夠�
 
 const SIDE = ["先選的那一隊", "另一隊"];
 export const slotTeam = (x, n) => (n > 2 && x.team === undefined ? SIDE[x.side] : `第 ${(x.team === undefined ? x.side : x.team) + 1} 隊`);
-export const slotText = (x, n) => `${n === 1 && x.what !== "all" ? "" : `${slotTeam(x, n)}，`}${whatText(x.what)}`;
+export const slotText = (x, n) => `${n === 1 ? "" : slotTeam(x, n)}${whatText(x.what)}`;
+export const recordLine = (pub, nameOf) => {
+  const n = pub.teams.length;
+  return recordersOf(pub).map((r) => `${nameOf(r.id)}${!r.what ? `記${r.note}` : `${n > 1 ? "幫" : ""}${slotText(r, n)}`}`).join("，");
+};
 
 export const chooseRecord = (pub, extra = {}) => {
   const [first] = openSlots(pub).free;

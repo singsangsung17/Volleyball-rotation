@@ -37,7 +37,7 @@ describe("沒分到隊的人：學習或記錄", () => {
     expect(pubState(old, roster, D)).toBe("same");
     const p = setJob(setJob(old, D, "h", learn), D, "i", write);
     expect(pubState(p, roster, D)).toBe("changed");
-    expect(pubText(publish(p, roster, D, 2).pubs[D], D, roster)).toContain("學習：小荷（看第 1 隊的小琪）\n\n記錄：小寧（第 1 隊，只記接發）");
+    expect(pubText(publish(p, roster, D, 2).pubs[D], D, roster)).toContain("學習：小荷（看第 1 隊的小琪）\n\n記錄：小寧（第 1 隊記接發）");
   });
   it("多人共用時送出去再收回來一樣", () => {
     const p = setJob(base, D, "h", learn);
@@ -50,7 +50,7 @@ describe("沒分到隊的人：學習或記錄", () => {
     expect(["b", "a", "c", "g"].map((id) => partnerOf(t, roster, id))).toEqual(["e", "d", "f", "g"]);
     expect(jobTrouble(learn, [t], () => "小琪")).toBe("");
     expect(jobTrouble(learn, [{ ...t, ids: ["a"] }], () => "小琪")).toContain("小琪不在第 1 隊了");
-    expect(WHATS.slice(2).map(([k, l]) => [k, l])).toEqual(Object.entries(PARTS).map(([k, x]) => [k, `只記${x.label}`]));
+    expect(WHATS.slice(2).map(([k, l]) => [k, l])).toEqual(Object.entries(PARTS).map(([k, x]) => [k, `記${x.label}`]));
   });
   it("從分隊頁安排兩個人", () => {
     window.scrollTo = () => {};
@@ -71,10 +71,10 @@ describe("沒分到隊的人：學習或記錄", () => {
     expect(screen.getByText("小荷：學大砲，看第 1 隊的小琪，等一下換小葵")).toBeTruthy();
     press("小寧");
     press("記錄", bar());
-    press("只記接發");
+    press("記接發");
     press("好了");
     press("小寧 記錄");
-    expect(screen.getByText("小寧：記第 1 隊，只記接發")).toBeTruthy();
+    expect(screen.getByText("小寧：幫第 1 隊記接發")).toBeTruthy();
     press("先不安排");
     press("小寧");
     press("幫忙練陣型", bar());

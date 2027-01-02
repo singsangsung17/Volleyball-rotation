@@ -95,7 +95,7 @@ export const readyOn = (practice, date) => {
 };
 export const showManagers = (practice, date, by, at = Date.now()) => putDay(practice, date, { ...dayOf(practice, date), ready: { ...by, at } });
 
-const recordText = (r) => (r.what ? `${r.team === undefined ? "" : `第 ${r.team + 1} 隊，`}${whatText(r.what)}` : r.note);
+const recordText = (r) => (r.what ? `${r.team === undefined ? "" : `第 ${r.team + 1} 隊`}${whatText(r.what)}` : r.note);
 export const helperLines = (pub, roster) => {
   const nameOf = (id) => (roster.find((e) => e.id === id) || {}).name || "？";
   const line = (label, list, text) => (list.length ? [`${label}：${list.map((x) => nameOf(x.id) + (text(x) ? `（${text(x)}）` : "")).join("、")}`] : []);
