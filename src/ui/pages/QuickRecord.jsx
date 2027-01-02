@@ -1,18 +1,19 @@
 import { useState } from "react";
 import { C } from "../../foundation/constants.js";
-import { QUICK, TEAM, QUICK_WIN, QUICK_LOSE, firstChoices, waitingFor, needsName } from "../../domain/match/quick.js";
+import { QUICK, TEAM, QUICK_WIN, QUICK_LOSE, firstChoices, howChoices, askOf, waitingFor, needsName } from "../../domain/match/quick.js";
 import { onCourt } from "../../domain/rotation/rotation.js";
 import { serveRun } from "../../domain/match/court.js";
 import { SOFT_EDGE, btn, primary, hint } from "../theme.js";
 
-export function QuickRecord({ match, lineupAt, liberoId, roster, server, said, skipped, onSkip, onSub, onFix, undoLabel, onResult, onWho, onFirst, onUndo, onStar }) {
+export function QuickRecord({ match, lineupAt, liberoId, roster, server, said, skipped, onSkip, onSub, onFix, undoLabel, onResult, onHow, onWho, onFirst, onUndo, onStar }) {
   const [others, setOthers] = useState(-1);
   const last = match.rallies[match.rallies.length - 1];
   const waiting = skipped ? null : waitingFor(last);
   const asking = waiting === "who";
+  const how = waiting === "how";
   const first = waiting === "first";
   const showOthers = asking && others === match.rallies.length;
-  const spots = asking || first ? onCourt(lineupAt(match.rallies.length - 1), last.rot, last.serving) : onCourt(lineupAt(match.rallies.length), match.rot, match.serving);
+  const spots = waiting ? onCourt(lineupAt(match.rallies.length - 1), last.rot, last.serving) : onCourt(lineupAt(match.rallies.length), match.rot, match.serving);
   const nameById = (id) => (roster.find((e) => e.id === id) || {}).name || "？";
   const people = spots.map((s) => {
     const id = s.lib ? liberoId || "__libero" : s.e.id;
@@ -26,9 +27,9 @@ export function QuickRecord({ match, lineupAt, liberoId, roster, server, said, s
     const col = QUICK[k].won ? C.green : C.red;
     return (
       <button key={k} onClick={() => onResult(k)}
-        style={{ ...btn, minHeight: strong ? 84 : 52, fontSize: strong ? 20 : 14, fontWeight: 800, opacity: asking && last.end !== k ? 0.55 : 1,
+        style={{ ...btn, minHeight: strong ? 84 : 52, fontSize: strong ? 20 : 14, fontWeight: 800, opacity: (asking || how) && last.end !== k ? 0.55 : 1,
           color: strong ? "#fff" : col, background: strong ? col : C.panel, border: `2px solid ${col}` }}>
-        {asking && last.end === k ? "✓ " : ""}{QUICK[k].label}
+        {(asking || how) && last.end === k ? "✓ " : ""}{QUICK[k].label}
       </button>
     );
   };
@@ -39,7 +40,7 @@ export function QuickRecord({ match, lineupAt, liberoId, roster, server, said, s
     </div>
   );
   return (
-    <div className={asking || first ? "quick asking" : "quick"}>
+    <div className={waiting ? "quick asking" : "quick"}>
       <style>{`
         .quick .board { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
         .quick .people { grid-column: 1 / -1; order: 3; }
@@ -68,10 +69,16 @@ export function QuickRecord({ match, lineupAt, liberoId, roster, server, said, s
       <div className="board">
         {side("我們得分", QUICK_WIN, "win")}
         <div className="people">
-          <div style={{ textAlign: "center", fontSize: asking || first ? 20 : 14, fontWeight: 800, marginBottom: 8 }} aria-live="polite">
-            {asking ? QUICK[last.end].ask : !first ? "場上六個人" : last.serving ? `${last.serverId ? nameById(last.serverId) : "我們"}的發球，對方一傳呢？` : "誰接發？接得怎麼樣？"}
+          <div style={{ textAlign: "center", fontSize: waiting ? 20 : 14, fontWeight: 800, marginBottom: 8 }} aria-live="polite">
+            {how ? "怎麼失誤的？" : asking ? askOf(last) : !first ? "場上六個人" : last.serving ? `${last.serverId ? nameById(last.serverId) : "我們"}的發球，對方一傳呢？` : "誰接發？接得怎麼樣？"}
           </div>
-          {first && last.serving ? (
+          {how ? (
+            <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(3, 1fr)" }}>
+              {howChoices(last).map(([k, l]) => (
+                <button key={k} onClick={() => onHow(k)} style={{ ...btn, minHeight: 68, padding: "4px 2px", fontSize: 17, fontWeight: 800, border: `2px solid ${SOFT_EDGE}` }}>{l}</button>
+              ))}
+            </div>
+          ) : first && last.serving ? (
             <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(3, 1fr)" }}>
               {firstChoices(last).map(([k, l]) => (
                 <button key={k} onClick={() => onFirst(k)} style={{ ...btn, minHeight: 68, fontSize: 17, fontWeight: 800, border: `2px solid ${SOFT_EDGE}` }}>{l}</button>
@@ -95,6 +102,7 @@ export function QuickRecord({ match, lineupAt, liberoId, roster, server, said, s
             )))}
           </div>
           )}
+          {how && <button onClick={() => onHow("none")} style={{ ...btn, width: "100%", marginTop: 8, minHeight: 48, fontWeight: 700 }}>不確定</button>}
           {first && (
             <button onClick={() => onFirst("none")} style={{ ...btn, width: "100%", marginTop: 8, minHeight: 48, fontWeight: 700 }}>
               {last.serving ? "不確定，下一球" : "沒有接發或不確定，下一球"}
@@ -110,7 +118,7 @@ export function QuickRecord({ match, lineupAt, liberoId, roster, server, said, s
           {waiting && (
             <button onClick={onSkip} style={{ ...primary, width: "100%", marginTop: 8, minHeight: 52, fontSize: 16 }}>先跳過，記下一球</button>
           )}
-          {asking && <div style={{ ...hint, marginTop: 6, textAlign: "center" }}>等一下補：{later} 球</div>}
+          {(asking || how) && <div style={{ ...hint, marginTop: 6, textAlign: "center" }}>等一下補：{later} 球</div>}
           {showOthers && (
             <div className="flex gap-1 flex-wrap" style={{ marginTop: 8 }}>
               {bench.map((e) => <button key={e.id} onClick={() => onWho(e.id)} style={{ ...btn, minHeight: 44 }}>{e.name || "？"}</button>)}

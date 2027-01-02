@@ -134,6 +134,7 @@ describe("完整測試找到的問題", () => {
     press("乙");
     press("不確定，下一球");
     press("我們能改");
+    press("沒喊到");
     press("全隊");
     expect(screen.getByRole("status").textContent).toBe("✓ 記到了：全隊");
     press("不確定，下一球");

@@ -35,18 +35,37 @@ export const whoOf = (ra) => {
 
 export const recordQuick = (m, end, serverId, at = Date.now()) => applyAction(m, { page: "quick", kind: end, won: QUICK[end].won, serverId, at });
 
-export const nameLast = (m, who) => ({
-  ...m, rallies: m.rallies.map((ra, i) => (i === m.rallies.length - 1 ? { ...ra, who } : ra)),
+export const HOW = { serve: "發球", recv: "接發", atk: "攻擊", set: "舉球", blk: "攔網觸網", call: "沒喊到" };
+const HOW_ASK = { recv: "接發失誤，是誰？", atk: "攻擊失誤，是誰？", set: "舉球失誤，是誰？", blk: "攔網觸網，是誰？", call: "沒喊到，是誰？" };
+export const howChoices = (ra) => Object.entries(HOW).filter(([k]) => k !== (ra.serving ? "recv" : "serve"));
+export const askOf = (ra) => HOW_ASK[ra.how] || QUICK[ra.end].ask;
+export const fixedFirst = (ra) => ra.how === "serve" || ra.how === "recv";
+
+const settle = (ra) => {
+  if (!fixedFirst(ra)) return ra;
+  if ((ra.how === "serve") !== !!ra.serving) return { ...ra, how: "none" };
+  if (ra.how === "recv" && ra.who === undefined) return ra;
+  const next = { ...ra, first: "miss" };
+  delete next.firstBy;
+  if (ra.how === "serve") next.who = ra.serverId || null;
+  else if (ra.who && ra.who !== TEAM) next.firstBy = ra.who;
+  return next;
+};
+const patchLast = (m, patch) => ({
+  ...m, rallies: m.rallies.map((ra, i) => (i === m.rallies.length - 1 ? settle({ ...ra, ...patch }) : ra)),
 });
+export const nameLast = (m, who) => patchLast(m, { who });
+export const howLast = (m, how) => patchLast(m, { how });
 
 export const SERVE_FIRST = { ace: "直接得分", good: "破壞一傳", plain: "沒破壞", miss: "發球失誤" };
 export const RECEIVE_FIRST = { good: "到位", plain: "不到位", miss: "沒接起來" };
 export const firstChoices = (ra) => {
   const words = ra.serving ? SERVE_FIRST : RECEIVE_FIRST;
+  const later = ["atk", "set", "blk"].includes(ra.how) || (ra.serving && ra.how === "call");
   const byServer = !ra.serving || !ra.who || ra.who === ra.serverId;
   return Object.keys(words)
     .filter((k) => (k !== "ace" || (ra.won && byServer))
-      && (k !== "miss" || (!ra.won && byServer && !(ra.serving && ra.end === "themKill")))).map((k) => [k, words[k]]);
+      && (k !== "miss" || (!ra.won && !later && byServer && !(ra.serving && ra.end === "themKill")))).map((k) => [k, words[k]]);
 };
 export const markFirst = (m, first, firstBy = null) => ({
   ...m, rallies: m.rallies.map((ra, i) => (i === m.rallies.length - 1 ? { ...ra, first, ...(firstBy ? { firstBy } : {}) } : ra)),
@@ -64,7 +83,7 @@ export const turnText = (m, server) => {
 
 export const waitingFor = (ra) => {
   if (!ra) return null;
-  if (needsName(ra)) return "who";
+  if (needsName(ra)) return ra.end === "usGift" && ra.how === undefined ? "how" : "who";
   return ra.first === undefined ? "first" : null;
 };
 
@@ -72,7 +91,8 @@ const rebuild = (m, rallies, serverAt, weServe) => {
   const out = replay(m, rallies, serverAt, weServe);
   if (m.input !== "quick") return out;
   return {
-    ...out, rallies: out.rallies.map((ra, i) => {
+    ...out, rallies: out.rallies.map((was, i) => {
+      const ra = settle(was);
       if (ra.first === undefined || ra.first === "none") return ra;
       if (rallies[i].serving === ra.serving && firstChoices(ra).some(([k]) => k === ra.first)) return ra;
       const next = { ...ra, first: "none" };
@@ -90,6 +110,7 @@ export const changeRally = (m, i, patch, serverAt) => rebuild(m, m.rallies.map((
     return next;
   }
   const next = { ...ra, end: patch.end, won: QUICK[patch.end].won, marks: [], touched: 0, touchers: [], blockBy: null, atkSkip: 0 };
+  delete next.how;
   if (!QUICK[patch.end].ask) delete next.who;
   else next.who = ra.who && !(ra.who === TEAM && patch.end !== "usGift") ? ra.who : null;
   return next;
@@ -129,8 +150,11 @@ export const stepBack = (m, serverAt) => {
   const at = m.rallies.length - 1;
   const last = m.rallies[at];
   const without = (key) => ({ ...m, rallies: m.rallies.map((ra, i) => (i === at ? Object.fromEntries(Object.entries(ra).filter(([k]) => !key.includes(k))) : ra)) });
+  if (m.input === "quick" && last.how === "serve") return { label: "發球失誤", run: () => without(["how", "who", "first", "firstBy"]) };
+  if (m.input === "quick" && last.how === "recv" && last.who !== undefined) return { label: "點名字", run: () => without(["who", "first", "firstBy"]) };
   if (m.input === "quick" && last.first !== undefined) return { label: "第一球", run: () => without(["first", "firstBy"]) };
   if (m.input === "quick" && last.who !== undefined) return { label: "點名字", run: () => without(["who"]) };
+  if (m.input === "quick" && last.how !== undefined) return { label: "怎麼失誤的", run: () => without(["how"]) };
   return { label: m.input === "quick" && QUICK[last.end] ? QUICK[last.end].label : END_LABEL[last.end] || "上一球", run: () => replay(m, m.rallies.slice(0, -1), serverAt) };
 };
 

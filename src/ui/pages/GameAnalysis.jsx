@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { C } from "../../foundation/constants.js";
 import { QUICK } from "../../domain/match/quick.js";
-import { WORTH_BALLS, WORTH_LABEL, drillFirst, lostOf, recentOf, worthOf } from "../../domain/match/worth.js";
+import { WORTH_BALLS, WORTH_LABEL, drillFirst, giftsOf, lostOf, recentOf, worthOf } from "../../domain/match/worth.js";
 import { dayText } from "../../domain/practice/practice.js";
 import { firstUp } from "../../domain/practice/first.js";
 import { TrendPanel } from "./TrendPanel.jsx";
-import { ACCENT, btn, choose, flat, link, note } from "../theme.js";
+import { ACCENT, SOFT_EDGE, btn, choose, flat, link, note } from "../theme.js";
 
 const ASKS = [["lost", "丟在哪裡"], ["worth", "先練什麼"], ["first", "誰先上"]];
 const DRILL = { receive: "接發", serve: "發球" };
@@ -16,21 +16,36 @@ const row = { borderTop: `1px solid ${C.edge}`, padding: "12px 0", fontSize: 16 
 function Bars({ rows }) {
   const most = Math.max(...rows.map((r) => r.size), 0.01);
   return rows.map((r) => (
-    <div key={r.label} style={row}>
-      <div className="flex"><b style={{ flex: 1 }}>{r.label}</b><b>{r.text}</b></div>
+    <div key={r.label} style={{ ...row, position: "relative" }}>
+      {r.more && <button aria-expanded={r.open} aria-label={`${r.label}的細項`} onClick={r.onOpen} style={{ position: "absolute", left: 0, right: 0, top: 0, height: 50, background: "none", border: "none", cursor: "pointer" }} />}
+      <div className="flex"><b style={{ flex: 1 }}>{r.label}{r.more && <span style={{ ...note, marginLeft: 10, color: ACCENT, fontWeight: 400 }}>{r.open ? "收起來" : "看細項"}</span>}</b><b>{r.text}</b></div>
       <div style={{ height: 8, marginTop: 6, width: `${(r.size / most) * 100}%`, background: r.quiet ? "#AEB9C6" : ACCENT, borderRadius: "0 4px 4px 0" }} />
+      {r.open && r.more}
     </div>
   ));
 }
 
-function Lost({ recent, all, games }) {
+function Gifts({ rows, names }) {
+  const lines = [...rows.map((r) => [r.label, `${r.per.toFixed(1)} 分`]), ...(names.length ? [["最多的是", names.join("、")]] : [])];
+  return (
+    <div role="group" aria-label="我們能改的細項" style={{ marginTop: 10, borderLeft: `3px solid ${SOFT_EDGE}` }}>
+      {lines.map(([l, t]) => <div key={l} className="flex" style={{ padding: "7px 0 7px 14px", fontSize: 15.5, gap: 12 }}><span style={{ flex: 1, whiteSpace: "nowrap" }}>{l}</span><span style={{ textAlign: "right" }}>{t}</span></div>)}
+    </div>
+  );
+}
+
+function Lost({ roster, recent, all, games }) {
   const [more, setMore] = useState(false);
+  const [open, setOpen] = useState(false);
   const lost = lostOf(recent.sets);
+  const nameOf = (id) => (roster.find((e) => e.id === id) || {}).name;
+  const gifts = giftsOf(recent.sets, nameOf);
+  const giftRow = { more: gifts.rows.length > 0 && <Gifts rows={gifts.rows} names={gifts.people.map(nameOf)} />, open, onOpen: () => setOpen(!open) };
   return (<>
     <div style={flat}>
       <div style={head}>每局丟 {Math.round(lost.all)} 分，{Math.round(lost.ours)} 分是我們能改的</div>
       <div style={{ ...note, marginBottom: 10 }}>最近 {recent.times} 次，共 {recent.sets.length} 局，每局平均。練習時記的比賽也算。</div>
-      <Bars rows={lost.rows.map((r) => ({ label: QUICK[r.key].label, size: r.per, text: `${r.per.toFixed(1)} 分`, quiet: r.key !== "usGift" }))} />
+      <Bars rows={lost.rows.map((r) => ({ label: QUICK[r.key].label, size: r.per, text: `${r.per.toFixed(1)} 分`, quiet: r.key !== "usGift", ...(r.key === "usGift" ? giftRow : {}) }))} />
       <button aria-expanded={more} onClick={() => setMore(!more)} style={{ ...link, width: "100%", minHeight: 44, borderTop: `1px solid ${C.edge}`, borderRadius: 0 }}>{more ? "收起來" : "看最近的變化和每一輪"}</button>
     </div>
     {more && <div style={{ marginTop: 12 }}><TrendPanel sets={all} games={games} heading="全隊比賽趨勢" /></div>}
@@ -94,7 +109,7 @@ export function GameAnalysis({ roster, all, games, mode, values, next, onDrill, 
     <div role="group" aria-label="想知道什麼" className="flex" style={{ gap: 6, marginBottom: 12 }}>
       {ASKS.map(([k, l]) => <button key={k} aria-pressed={ask === k} onClick={() => setAsk(k)} style={{ ...choose(ask === k), flex: 1, minHeight: 46, padding: "8px 4px", fontSize: 16 }}>{l}</button>)}
     </div>
-    {ask === "lost" && <Lost recent={recent} all={all} games={games} />}
+    {ask === "lost" && <Lost roster={roster} recent={recent} all={all} games={games} />}
     {ask === "worth" && <Worth recent={recent} odds={values.odds} next={next} onDrill={onDrill} onSee={onSee} />}
     {ask === "first" && <First roster={roster} mode={mode} values={values} />}
   </>);
