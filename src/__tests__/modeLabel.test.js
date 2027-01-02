@@ -15,7 +15,7 @@ describe("模式顯示名稱", () => {
   });
 
   it("MODE_ORDER 是畫面上的陣形順序，剛好涵蓋每一個模式", () => {
-    expect(MODE_ORDER.map((m) => MODE_LABEL[m])).toEqual(["輪舉", "4-2 兩邊", "4-2 砲中（舉中砲）", "4-2 砲中（舉砲中）", "5-1 單舉", "6-2 砲中背"]);
+    expect(MODE_ORDER.map((m) => MODE_LABEL[m])).toEqual(["輪舉", "4-2 兩邊", "4-2 砲中（舉中砲）", "4-2 砲中（舉砲中）", "6-2 砲中背", "5-1 單舉"]);
     expect([...MODE_ORDER].sort()).toEqual([...MODE_KEYS].sort());
     expect(new Set(MODE_ORDER).size).toBe(MODE_ORDER.length);
   });
